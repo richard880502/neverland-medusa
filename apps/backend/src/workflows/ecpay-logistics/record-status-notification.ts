@@ -1,0 +1,162 @@
+import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
+import {
+  createStep,
+  createWorkflow,
+  StepResponse,
+  WorkflowResponse,
+} from "@medusajs/framework/workflows-sdk"
+
+import { ECPAY_LOGISTICS } from "../../modules/ecpay-logistics"
+import {
+  isDuplicateStatusNotification,
+  shouldAdvanceCurrentStatus,
+} from "../../modules/ecpay-logistics/lib/status"
+import type { StatusNotificationLike } from "../../modules/ecpay-logistics/lib/status"
+import type EcpayLogisticsModuleService from "../../modules/ecpay-logistics/service"
+
+export interface RecordStatusNotificationInput {
+  merchantTradeNo: string
+  allPayLogisticsId?: string
+  rtnCode: string
+  rtnMsg?: string
+  updateStatusDate?: string
+  cvsPaymentNo?: string
+  cvsValidationNo?: string
+  /** 綠界送來的完整原始欄位，原樣存進紀錄表供日後稽核 */
+  payload: Record<string, unknown>
+}
+
+export interface RecordStatusNotificationResult {
+  /** 是否找到對應的物流單 */
+  matched: boolean
+  /** 是否為已處理過的重複通知（綠界沒收到 1|OK 會重送） */
+  duplicate: boolean
+  /** 是否把這筆狀態寫成物流單的目前狀態 */
+  advanced: boolean
+}
+
+/**
+ * 把一筆物流狀態通知寫進紀錄表，必要時更新物流單的目前狀態。
+ *
+ * 冪等的定義在這裡是「同一張物流單 + 同一個狀態碼 + 同一個更新時間」只處理一次。
+ * 不能只用狀態碼判重：7-ELEVEN C2C 二次進店會重新發送狀態通知，同一個代碼會在
+ * 不同時間合法地出現第二次，那是兩個真實事件。
+ *
+ * 這裡**不解讀狀態碼的語意**，只原樣保存。原因見
+ * modules/ecpay-logistics/lib/status.ts 開頭（官方文件對 2067 的說法自相矛盾，
+ * 需先向綠界確認）。
+ */
+const recordStatusNotificationStep = createStep(
+  "ecpay-logistics-record-status-notification",
+  async (input: RecordStatusNotificationInput, { container }) => {
+    const logger = container.resolve(ContainerRegistrationKeys.LOGGER)
+    const service =
+      container.resolve<EcpayLogisticsModuleService>(ECPAY_LOGISTICS)
+
+    const incoming: StatusNotificationLike = {
+      all_pay_logistics_id: input.allPayLogisticsId ?? null,
+      rtn_code: input.rtnCode,
+      update_status_date: input.updateStatusDate ?? null,
+    }
+
+    let order = input.merchantTradeNo
+      ? await service.findOrderByTradeNo(input.merchantTradeNo)
+      : null
+
+    if (!order && input.allPayLogisticsId) {
+      order = await service.findOrderByAllPayLogisticsId(input.allPayLogisticsId)
+    }
+
+    const merchantTradeNo =
+      (order?.merchant_trade_no as string | undefined) ?? input.merchantTradeNo
+
+    if (!order) {
+      // 找不到對應物流單也要留紀錄：可能是資料庫還沒寫入就先收到通知，
+      // 也可能是別的環境的單被送到這裡。丟掉資料會讓事後完全無從追查。
+      await service.appendStatusLog({
+        merchantTradeNo,
+        allPayLogisticsId: input.allPayLogisticsId,
+        rtnCode: input.rtnCode,
+        rtnMsg: input.rtnMsg,
+        updateStatusDate: input.updateStatusDate,
+        source: "notify",
+        payload: input.payload,
+      })
+
+      logger.warn(
+        `[ecpay-logistics] 收到找不到對應物流單的狀態通知，已記錄但未更新：` +
+          `MerchantTradeNo=${input.merchantTradeNo}｜AllPayLogisticsID=${input.allPayLogisticsId ?? "-"}｜RtnCode=${input.rtnCode}`
+      )
+
+      return new StepResponse<RecordStatusNotificationResult>({
+        matched: false,
+        duplicate: false,
+        advanced: false,
+      })
+    }
+
+    const existingLogs = (await service.listStatusLogs(
+      merchantTradeNo
+    )) as unknown as StatusNotificationLike[]
+
+    if (isDuplicateStatusNotification(existingLogs, incoming)) {
+      logger.info(
+        `[ecpay-logistics] 重複的狀態通知，已略過：${merchantTradeNo}｜RtnCode=${input.rtnCode}｜${input.updateStatusDate ?? "-"}`
+      )
+
+      return new StepResponse<RecordStatusNotificationResult>({
+        matched: true,
+        duplicate: true,
+        advanced: false,
+      })
+    }
+
+    await service.appendStatusLog({
+      merchantTradeNo,
+      allPayLogisticsId: input.allPayLogisticsId,
+      rtnCode: input.rtnCode,
+      rtnMsg: input.rtnMsg,
+      updateStatusDate: input.updateStatusDate,
+      source: "notify",
+      payload: input.payload,
+    })
+
+    const advanced = shouldAdvanceCurrentStatus(
+      {
+        current_rtn_code: order.current_rtn_code as string | null,
+        last_status_at: order.last_status_at as string | null,
+      },
+      incoming
+    )
+
+    if (advanced) {
+      await service.updateCurrentStatus(order.id as string, {
+        rtnCode: input.rtnCode,
+        rtnMsg: input.rtnMsg,
+        updateStatusDate: input.updateStatusDate,
+        allPayLogisticsId: input.allPayLogisticsId,
+        cvsPaymentNo: input.cvsPaymentNo,
+        cvsValidationNo: input.cvsValidationNo,
+      })
+    }
+
+    logger.info(
+      `[ecpay-logistics] 狀態通知已記錄：${merchantTradeNo}｜RtnCode=${input.rtnCode}｜` +
+        `RtnMsg=${input.rtnMsg ?? "-"}｜${advanced ? "已更新目前狀態" : "較舊的狀態，只記錄"}`
+    )
+
+    return new StepResponse<RecordStatusNotificationResult>({
+      matched: true,
+      duplicate: false,
+      advanced,
+    })
+  }
+)
+
+export const recordEcpayLogisticsStatusWorkflow = createWorkflow(
+  "ecpay-logistics-record-status-notification",
+  (input: RecordStatusNotificationInput) => {
+    const result = recordStatusNotificationStep(input)
+    return new WorkflowResponse(result)
+  }
+)

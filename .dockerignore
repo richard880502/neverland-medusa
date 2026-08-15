@@ -1,0 +1,14 @@
+.git
+.env
+.env.*
+!.env.template
+node_modules
+**/node_modules
+**/.medusa
+**/dist
+**/coverage
+.DS_Store
+*.log
+docs
+scripts
+apps/storefront

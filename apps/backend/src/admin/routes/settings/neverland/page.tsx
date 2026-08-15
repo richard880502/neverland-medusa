@@ -1,0 +1,247 @@
+import { defineRouteConfig } from "@medusajs/admin-sdk"
+import { CogSixTooth } from "@medusajs/icons"
+import {
+  Alert,
+  Badge,
+  Button,
+  Container,
+  Heading,
+  Input,
+  Label,
+  Select,
+  Switch,
+  Text,
+  toast,
+} from "@medusajs/ui"
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { useEffect, useState } from "react"
+
+import { sdk } from "../../../lib/sdk"
+
+/**
+ * Neverland 設定頁。
+ *
+ * 這一頁刻意**完全依照後端回傳的 schema 動態渲染**，沒有任何針對綠界寫死的欄位。
+ * 之後要新增設定（運費、發票、通知信…）只要改後端的 settings-schema.ts，
+ * 這個檔案不用動。
+ */
+
+type SettingFieldType = "text" | "password" | "select" | "switch" | "url"
+
+interface SettingField {
+  key: string
+  label: string
+  type: SettingFieldType
+  description?: string
+  placeholder?: string
+  options?: Array<{ value: string; label: string }>
+  required?: boolean
+}
+
+interface ResolvedValue {
+  value: string
+  source: "database" | "env" | "empty"
+}
+
+interface SettingGroup {
+  key: string
+  label: string
+  description?: string
+  fields: SettingField[]
+  values: Record<string, ResolvedValue>
+}
+
+const QUERY_KEY = ["neverland-settings"]
+
+const SOURCE_LABEL: Record<ResolvedValue["source"], string> = {
+  database: "已儲存",
+  env: "來自環境變數",
+  empty: "未設定",
+}
+
+const NeverlandSettingsPage = () => {
+  const queryClient = useQueryClient()
+
+  const { data, isLoading, error } = useQuery({
+    queryKey: QUERY_KEY,
+    queryFn: () => sdk.client.fetch<{ groups: SettingGroup[] }>("/admin/neverland-settings"),
+  })
+
+  // 每個群組一份草稿狀態，避免一個群組的編輯影響另一個群組
+  const [drafts, setDrafts] = useState<Record<string, Record<string, string>>>({})
+
+  // 資料載入後（或重新整理後）用伺服器的值重設草稿
+  useEffect(() => {
+    if (!data?.groups) return
+
+    const next: Record<string, Record<string, string>> = {}
+    for (const group of data.groups) {
+      next[group.key] = Object.fromEntries(
+        group.fields.map((f) => [f.key, group.values[f.key]?.value ?? ""])
+      )
+    }
+    setDrafts(next)
+  }, [data])
+
+  const mutation = useMutation({
+    mutationFn: (payload: { group: string; values: Record<string, string> }) =>
+      sdk.client.fetch("/admin/neverland-settings", { method: "POST", body: payload }),
+    onSuccess: (_res, variables) => {
+      const group = data?.groups.find((g) => g.key === variables.group)
+      toast.success(`${group?.label ?? variables.group} 已儲存`, {
+        description: "設定立即生效，不需要重新啟動伺服器。",
+      })
+      queryClient.invalidateQueries({ queryKey: QUERY_KEY })
+    },
+    onError: (err: unknown) => {
+      toast.error("儲存失敗", {
+        description: err instanceof Error ? err.message : "請查看伺服器日誌",
+      })
+    },
+  })
+
+  const setField = (groupKey: string, fieldKey: string, value: string) => {
+    setDrafts((prev) => ({
+      ...prev,
+      [groupKey]: { ...(prev[groupKey] ?? {}), [fieldKey]: value },
+    }))
+  }
+
+  if (isLoading) {
+    return (
+      <Container className="p-6">
+        <Text>載入設定中…</Text>
+      </Container>
+    )
+  }
+
+  if (error) {
+    return (
+      <Container className="p-6">
+        <Alert variant="error">
+          無法載入設定：{error instanceof Error ? error.message : "未知錯誤"}
+        </Alert>
+      </Container>
+    )
+  }
+
+  return (
+    <div className="flex flex-col gap-y-4">
+      {data?.groups.map((group) => {
+        const draft = drafts[group.key] ?? {}
+
+        // 只有真的改過才啟用儲存按鈕，避免使用者以為沒存到而重複點擊
+        const isDirty = group.fields.some(
+          (f) => (draft[f.key] ?? "") !== (group.values[f.key]?.value ?? "")
+        )
+
+        const missingRequired = group.fields
+          .filter((f) => f.required && !(draft[f.key] ?? "").trim())
+          .map((f) => f.label)
+
+        return (
+          <Container key={group.key} className="divide-y p-0">
+            <div className="px-6 py-4">
+              <Heading level="h2">{group.label}</Heading>
+              {group.description && (
+                <Text className="text-ui-fg-subtle mt-1" size="small">
+                  {group.description}
+                </Text>
+              )}
+            </div>
+
+            <div className="flex flex-col gap-y-5 px-6 py-5">
+              {group.fields.map((field) => {
+                const source = group.values[field.key]?.source ?? "empty"
+                const value = draft[field.key] ?? ""
+                const inputId = `${group.key}-${field.key}`
+
+                return (
+                  <div key={field.key} className="flex flex-col gap-y-2">
+                    <div className="flex items-center gap-x-2">
+                      <Label htmlFor={inputId} size="small" weight="plus">
+                        {field.label}
+                        {field.required && <span className="text-ui-fg-error"> *</span>}
+                      </Label>
+                      <Badge size="2xsmall" color={source === "database" ? "green" : "grey"}>
+                        {SOURCE_LABEL[source]}
+                      </Badge>
+                    </div>
+
+                    {field.type === "select" ? (
+                      <Select
+                        value={value}
+                        onValueChange={(v) => setField(group.key, field.key, v)}
+                      >
+                        <Select.Trigger id={inputId}>
+                          <Select.Value placeholder="請選擇…" />
+                        </Select.Trigger>
+                        <Select.Content>
+                          {(field.options ?? []).map((opt) => (
+                            <Select.Item key={opt.value} value={opt.value}>
+                              {opt.label}
+                            </Select.Item>
+                          ))}
+                        </Select.Content>
+                      </Select>
+                    ) : field.type === "switch" ? (
+                      <Switch
+                        id={inputId}
+                        checked={value === "true"}
+                        onCheckedChange={(checked) =>
+                          setField(group.key, field.key, checked ? "true" : "false")
+                        }
+                      />
+                    ) : (
+                      <Input
+                        id={inputId}
+                        type={field.type === "password" ? "password" : "text"}
+                        value={value}
+                        placeholder={field.placeholder}
+                        onChange={(e) => setField(group.key, field.key, e.target.value)}
+                      />
+                    )}
+
+                    {field.description && (
+                      <Text className="text-ui-fg-subtle" size="small">
+                        {field.description}
+                      </Text>
+                    )}
+                  </div>
+                )
+              })}
+            </div>
+
+            <div className="flex items-center justify-between gap-x-4 px-6 py-4">
+              <Text className="text-ui-fg-subtle" size="small">
+                清空欄位並儲存，即可還原成環境變數的預設值。
+              </Text>
+              <div className="flex items-center gap-x-3">
+                {missingRequired.length > 0 && (
+                  <Text className="text-ui-fg-error" size="small">
+                    必填未完成：{missingRequired.join("、")}
+                  </Text>
+                )}
+                <Button
+                  variant="primary"
+                  disabled={!isDirty || mutation.isPending}
+                  isLoading={mutation.isPending && mutation.variables?.group === group.key}
+                  onClick={() => mutation.mutate({ group: group.key, values: draft })}
+                >
+                  儲存
+                </Button>
+              </div>
+            </div>
+          </Container>
+        )
+      })}
+    </div>
+  )
+}
+
+export const config = defineRouteConfig({
+  label: "Neverland 設定",
+  icon: CogSixTooth,
+})
+
+export default NeverlandSettingsPage

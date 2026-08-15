@@ -1,0 +1,164 @@
+import { loadEnv, defineConfig, Modules } from "@medusajs/framework/utils"
+
+loadEnv(process.env.NODE_ENV || "development", process.cwd())
+
+const isProduction = process.env.NODE_ENV === "production"
+const redisUrl = process.env.REDIS_URL
+const localStorageValue = (value: string | undefined, fallback: string) =>
+  value || (isProduction ? undefined : fallback)
+
+module.exports = defineConfig({
+  projectConfig: {
+    databaseUrl: process.env.DATABASE_URL,
+    redisUrl,
+    workerMode: process.env.MEDUSA_WORKER_MODE as
+      | "shared"
+      | "worker"
+      | "server",
+    http: {
+      storeCors: process.env.STORE_CORS!,
+      adminCors: process.env.ADMIN_CORS!,
+      authCors: process.env.AUTH_CORS!,
+      jwtSecret: process.env.JWT_SECRET,
+      cookieSecret: process.env.COOKIE_SECRET,
+    },
+  },
+  admin: {
+    disable: process.env.DISABLE_MEDUSA_ADMIN === "true",
+    backendUrl: process.env.MEDUSA_BACKEND_URL,
+  },
+  modules: [
+    {
+      resolve: "@medusajs/medusa/caching",
+      options: {
+        providers: [
+          {
+            resolve: "@medusajs/caching-redis",
+            id: "caching-redis",
+            is_default: true,
+            options: {
+              redisUrl,
+            },
+          },
+        ],
+      },
+    },
+    {
+      resolve: "@medusajs/medusa/event-bus-redis",
+      options: {
+        redisUrl,
+        jobOptions: {
+          removeOnComplete: { age: 3600, count: 1000 },
+          removeOnFail: { age: 86400, count: 5000 },
+        },
+      },
+    },
+    {
+      resolve: "@medusajs/medusa/workflow-engine-redis",
+      options: {
+        redis: {
+          redisUrl,
+        },
+      },
+    },
+    {
+      resolve: "@medusajs/medusa/locking",
+      options: {
+        providers: [
+          {
+            resolve: "@medusajs/medusa/locking-redis",
+            id: "locking-redis",
+            is_default: true,
+            options: {
+              redisUrl,
+            },
+          },
+        ],
+      },
+    },
+    {
+      // Product media is uploaded from Medusa Admin to an S3-compatible
+      // object store. Local development uses MinIO; production can keep the
+      // same provider and replace only the endpoint and credentials.
+      resolve: "@medusajs/medusa/file",
+      options: {
+        providers: [
+          {
+            resolve: "@medusajs/medusa/file-s3",
+            id: "s3",
+            options: {
+              file_url: localStorageValue(
+                process.env.S3_FILE_URL,
+                "http://localhost:9002/neverland-products"
+              ),
+              access_key_id: localStorageValue(
+                process.env.S3_ACCESS_KEY_ID,
+                "neverland-local"
+              ),
+              secret_access_key: localStorageValue(
+                process.env.S3_SECRET_ACCESS_KEY,
+                "neverland-local-minio-2026"
+              ),
+              region: process.env.S3_REGION || "us-east-1",
+              bucket: localStorageValue(
+                process.env.S3_BUCKET,
+                "neverland-products"
+              ),
+              endpoint: localStorageValue(
+                process.env.S3_ENDPOINT,
+                "http://localhost:9002"
+              ),
+              cache_control: "public, max-age=31536000, immutable",
+              additional_client_config: {
+                forcePathStyle: true,
+              },
+            },
+          },
+        ],
+      },
+    },
+    {
+      // 通用設定儲存，讓後台可以編輯綠界等設定，不必改 .env。
+      // 容器解析 key 是 "neverland_settings"（見該模組的 index.ts）。
+      resolve: "./src/modules/neverland-settings",
+    },
+    {
+      // 綠界超商取貨（C2C）物流。與金流是兩套獨立的 API：不同特店編號、
+      // 不同 HashKey/HashIV、檢查碼演算法也不同（物流 MD5、金流 SHA256）。
+      // 設定值從後台或 ECPAY_LOGISTICS_* 環境變數讀取，見該模組的 lib/config.ts。
+      resolve: "./src/modules/ecpay-logistics",
+    },
+    {
+      // 明確宣告 payment module 是為了掛上自訂的綠界 provider。
+      // 注意：這樣寫**不會**移除 Medusa 內建的 pp_system_default 測試用付款方式，
+      // 它是 payment module 本身自帶的，不在 providers 清單裡。
+      // （Phase 2 的既有測試流程仍可運作。）
+      resolve: "@medusajs/medusa/payment",
+      options: {
+        providers: [
+          {
+            resolve: "./src/modules/ecpay-payment",
+            id: "ecpay",
+            options: {
+              merchantId: process.env.ECPAY_MERCHANT_ID,
+              hashKey: process.env.ECPAY_HASH_KEY,
+              hashIv: process.env.ECPAY_HASH_IV,
+              environment: process.env.ECPAY_ENVIRONMENT || "stage",
+              // 綠界伺服器端回呼，必須是公開網址（localhost 收不到）
+              returnUrl: process.env.ECPAY_RETURN_URL,
+              // 付款後把消費者導回前台（純 UX，付款結果以 returnUrl 為準）
+              orderResultUrl: process.env.ECPAY_ORDER_RESULT_URL,
+              clientBackUrl: process.env.ECPAY_CLIENT_BACK_URL,
+              // ATM／超商條碼的取號通知網址。留空會沿用 returnUrl，
+              // 回呼路由本來就會依 RtnCode 分辨取號與付款完成。
+              paymentInfoUrl: process.env.ECPAY_PAYMENT_INFO_URL,
+              // 非同步付款的繳費期限（天）。留空用綠界預設（ATM 3 天、條碼 7 天）。
+              atmExpireDays: process.env.ECPAY_ATM_EXPIRE_DAYS,
+              barcodeExpireDays: process.env.ECPAY_BARCODE_EXPIRE_DAYS,
+            },
+          },
+        ],
+      },
+    },
+  ],
+})
