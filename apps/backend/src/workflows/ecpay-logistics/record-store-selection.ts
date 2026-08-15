@@ -46,12 +46,12 @@ interface CompensationData {
  * 這裡應改成先驗簽再處理。
  */
 const recordStoreSelectionStep = createStep(
-  "ecpay-logistics-record-store-selection",
+  "record-store-selection",
   async (input: RecordStoreSelectionInput, { container }) => {
     const parsed = parseMapResult(input.payload)
 
     if (!parsed.ok || !parsed.selection) {
-      return new StepResponse<RecordStoreSelectionResult>({
+      return new StepResponse<RecordStoreSelectionResult, CompensationData>({
         ok: false,
         reason: parsed.reason ?? "選店結果無法解析",
       })
@@ -70,7 +70,7 @@ const recordStoreSelectionStep = createStep(
         consumed: "選店識別碼已使用過，請重新選擇門市",
       }
 
-      return new StepResponse<RecordStoreSelectionResult>({
+      return new StepResponse<RecordStoreSelectionResult, CompensationData>({
         ok: false,
         reason: check.usable ? "選店識別碼無效" : reasons[check.reason],
       })
@@ -146,7 +146,7 @@ const recordStoreSelectionStep = createStep(
 )
 
 export const recordEcpayStoreSelectionWorkflow = createWorkflow(
-  "ecpay-logistics-record-store-selection",
+  "record-ecpay-store-selection",
   (input: RecordStoreSelectionInput) => {
     const result = recordStoreSelectionStep(input)
     return new WorkflowResponse(result)

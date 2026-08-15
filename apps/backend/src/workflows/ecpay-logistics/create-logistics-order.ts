@@ -56,7 +56,7 @@ export interface CreateEcpayLogisticsOrderResult {
  * 回滾成「沒有這張物流單」只會讓我們的資料與綠界不一致，反而更難處理。
  */
 const createLogisticsOrderStep = createStep(
-  "ecpay-logistics-create-order",
+  "create-logistics-order",
   async (input: CreateEcpayLogisticsOrderInput, { container }) => {
     const logger = container.resolve(ContainerRegistrationKeys.LOGGER)
     const { config, missing } = await loadLogisticsConfig(container)
@@ -189,7 +189,7 @@ const createLogisticsOrderStep = createStep(
 )
 
 export const createEcpayLogisticsOrderWorkflow = createWorkflow(
-  "ecpay-logistics-create-order",
+  "create-ecpay-logistics-order",
   (input: CreateEcpayLogisticsOrderInput) => {
     const result = createLogisticsOrderStep(input)
     return new WorkflowResponse(result)

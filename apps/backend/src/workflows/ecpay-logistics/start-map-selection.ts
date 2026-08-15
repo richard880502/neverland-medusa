@@ -36,7 +36,7 @@ export interface StartMapSelectionResult {
  * 所以帶出去的是短碼，回來時再查回 cart（見 modules/ecpay-logistics/lib/nonce.ts）。
  */
 const startMapSelectionStep = createStep(
-  "ecpay-logistics-start-map-selection",
+  "start-map-selection",
   async (input: StartMapSelectionInput, { container }) => {
     const { config, missing } = await loadLogisticsConfig(container)
 
@@ -94,7 +94,7 @@ const startMapSelectionStep = createStep(
 )
 
 export const startEcpayMapSelectionWorkflow = createWorkflow(
-  "ecpay-logistics-start-map-selection",
+  "start-ecpay-map-selection",
   (input: StartMapSelectionInput) => {
     const result = startMapSelectionStep(input)
     return new WorkflowResponse(result)

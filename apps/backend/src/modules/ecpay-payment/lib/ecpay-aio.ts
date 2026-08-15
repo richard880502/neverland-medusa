@@ -142,12 +142,24 @@ export function generateMerchantTradeNo(prefix = "NL"): string {
   return `${prefix}${timestamp}${random}`.slice(0, 20)
 }
 
-/** 綠界要求 `yyyy/MM/dd HH:mm:ss`（不是 ISO8601，也不是 Unix timestamp） */
+/**
+ * 綠界要求 `yyyy/MM/dd HH:mm:ss`（不是 ISO8601，也不是 Unix timestamp），
+ * 且時間必須是 **UTC+8**。
+ *
+ * 原本這裡用 `getFullYear()`/`getHours()` 等本機時區方法。那在開發機
+ * （台灣，UTC+8）上結果正確，但部署到 UTC 的容器就會整整少 8 小時 ——
+ * Zeabur 的容器預設就是 UTC（實測 `TZ` 未設、`date` 顯示 UTC）。
+ *
+ * 改用固定位移換算，與伺服器時區無關，本機與雲端結果一致。
+ */
 export function formatTradeDate(date = new Date()): string {
+  const shifted = new Date(date.getTime() + 8 * 60 * 60 * 1000)
   const pad = (n: number) => String(n).padStart(2, "0")
+
   return (
-    `${date.getFullYear()}/${pad(date.getMonth() + 1)}/${pad(date.getDate())} ` +
-    `${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`
+    `${shifted.getUTCFullYear()}/${pad(shifted.getUTCMonth() + 1)}/` +
+    `${pad(shifted.getUTCDate())} ${pad(shifted.getUTCHours())}:` +
+    `${pad(shifted.getUTCMinutes())}:${pad(shifted.getUTCSeconds())}`
   )
 }
 

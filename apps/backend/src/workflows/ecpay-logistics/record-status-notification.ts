@@ -47,7 +47,7 @@ export interface RecordStatusNotificationResult {
  * 需先向綠界確認）。
  */
 const recordStatusNotificationStep = createStep(
-  "ecpay-logistics-record-status-notification",
+  "record-status-notification",
   async (input: RecordStatusNotificationInput, { container }) => {
     const logger = container.resolve(ContainerRegistrationKeys.LOGGER)
     const service =
@@ -154,7 +154,7 @@ const recordStatusNotificationStep = createStep(
 )
 
 export const recordEcpayLogisticsStatusWorkflow = createWorkflow(
-  "ecpay-logistics-record-status-notification",
+  "record-ecpay-logistics-status",
   (input: RecordStatusNotificationInput) => {
     const result = recordStatusNotificationStep(input)
     return new WorkflowResponse(result)

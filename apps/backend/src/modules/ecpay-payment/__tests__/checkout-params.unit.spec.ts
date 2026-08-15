@@ -9,6 +9,7 @@
 import {
   buildCheckoutParams,
   ECPAY_PAYMENT_METHODS,
+  formatTradeDate,
   isAsyncPaymentMethod,
   normalizePaymentMethod,
   type EcpayOptions,
@@ -210,5 +211,37 @@ describe("ECPAY_PAYMENT_METHODS", () => {
       expect(method.label.length).toBeGreaterThan(0)
       expect(method.description.length).toBeGreaterThan(0)
     }
+  })
+})
+
+describe("formatTradeDate", () => {
+  // 綠界的 MerchantTradeDate 必須是 UTC+8。這裡刻意用固定的 UTC 時刻斷言，
+  // 而不是拿 new Date() 去比 —— 否則在 UTC+8 的開發機上，就算實作用的是
+  // 本機時區也會通過，正是這個 bug 當初沒被發現的原因。
+  it("不論伺服器時區，都輸出 UTC+8 的時間", () => {
+    // 2026-08-15T09:32:10Z -> 台灣時間 17:32:10 同日
+    const utc = new Date("2026-08-15T09:32:10.000Z")
+
+    expect(formatTradeDate(utc)).toBe("2026/08/15 17:32:10")
+  })
+
+  it("跨日換算正確", () => {
+    // 2026-08-15T20:00:00Z -> 台灣時間隔天 04:00:00
+    const utc = new Date("2026-08-15T20:00:00.000Z")
+
+    expect(formatTradeDate(utc)).toBe("2026/08/16 04:00:00")
+  })
+
+  it("跨年換算正確", () => {
+    // 2026-12-31T18:00:00Z -> 台灣時間 2027/01/01 02:00:00
+    const utc = new Date("2026-12-31T18:00:00.000Z")
+
+    expect(formatTradeDate(utc)).toBe("2027/01/01 02:00:00")
+  })
+
+  it("補零到兩位數", () => {
+    const utc = new Date("2026-01-05T00:01:02.000Z")
+
+    expect(formatTradeDate(utc)).toBe("2026/01/05 08:01:02")
   })
 })
