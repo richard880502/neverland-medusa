@@ -142,6 +142,24 @@ describe("buildOrderSummaryView", () => {
     })
   })
 
+  it("display_id 是字串時（bigint 欄位常見情況）也正確轉成數字", () => {
+    // 直接對 entity: "order" 查詢時，display_id 的 DTO 型別是 String
+    // （底層是 bigint autoincrement，node-pg 預設用字串回傳避免精度遺失），
+    // 跟 total／quantity／unit_price 可能是字串是同一個原因。
+    const view = buildOrderSummaryView({
+      id: "order_1",
+      display_id: "1042",
+      status: "completed",
+      currency_code: "twd",
+      total: "1280",
+      created_at: "2026-08-15T06:30:00.000Z",
+      items: [],
+    })
+
+    expect(view.display_id).toBe(1042)
+    expect(typeof view.display_id).toBe("number")
+  })
+
   it("email 缺漏時回傳 null，而不是 undefined 外洩到回應裡", () => {
     const view = buildOrderSummaryView({
       id: "order_1",

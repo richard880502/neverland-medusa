@@ -82,10 +82,18 @@ export interface EcpayOrderSummaryView {
   created_at: string
 }
 
-/** query.graph 撈回來的 order 形狀（只列這裡用得到的欄位） */
+/**
+ * query.graph 撈回來的 order 形狀（只列這裡用得到的欄位）。
+ *
+ * display_id 故意寫成 `number | string`：直接對 `entity: "order"` 查詢時，
+ * DTO 型別把它宣告成 `String`（見 @medusajs/order/dist/schema/index.js 的
+ * `Order.display_id: String`），這欄位底層是 bigint 的 autoincrement，
+ * node-pg 對 bigint 預設回傳字串以避免精度遺失 -- 跟 total／quantity／
+ * unit_price 這些數字欄位可能是字串是同一個原因，一律用 Number() 轉型。
+ */
 export interface RawOrderForSummary {
   id: string
-  display_id: number
+  display_id: number | string
   status: string
   email?: string | null
   currency_code: string
@@ -104,7 +112,7 @@ export function buildOrderSummaryView(
 ): EcpayOrderSummaryView {
   return {
     order_id: order.id,
-    display_id: order.display_id,
+    display_id: Number(order.display_id),
     status: order.status,
     email: order.email ?? null,
     currency_code: order.currency_code,
