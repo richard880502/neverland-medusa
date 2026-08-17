@@ -160,5 +160,32 @@ module.exports = defineConfig({
         ],
       },
     },
+    {
+      // 明確宣告 notification module 是為了掛上自訂的統一寄信 provider——
+      // 後台「訂單通知信」設定頁可以切換 Resend／SMTP，不用改這裡的環境變數
+      // 也不用重新部署。這裡的值只是「後台還沒設定時」的環境變數回退，
+      // 見 src/modules/neverland-notification/service.ts 的 resolveConfig()。
+      resolve: "@medusajs/medusa/notification",
+      options: {
+        providers: [
+          {
+            resolve: "./src/modules/neverland-notification",
+            id: "neverland-notification",
+            options: {
+              channels: ["email"],
+              provider: process.env.NOTIFICATION_PROVIDER,
+              from_email: process.env.NOTIFICATION_FROM_EMAIL,
+              reply_to: process.env.NOTIFICATION_REPLY_TO,
+              resend_api_key: process.env.RESEND_API_KEY,
+              smtp_host: process.env.SMTP_HOST,
+              smtp_port: process.env.SMTP_PORT,
+              smtp_secure: process.env.SMTP_SECURE,
+              smtp_user: process.env.SMTP_USER,
+              smtp_password: process.env.SMTP_PASSWORD,
+            },
+          },
+        ],
+      },
+    },
   ],
 })

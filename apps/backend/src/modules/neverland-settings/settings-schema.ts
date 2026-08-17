@@ -275,6 +275,101 @@ export const SETTINGS_SCHEMA: SettingGroup[] = [
       },
     ],
   },
+  {
+    key: "notifications",
+    label: "訂單通知信",
+    description:
+      "訂單成立時自動寄出的確認信。切換「寄信方式」決定實際用哪一組帳號寄信，" +
+      "下面兩組帳號設定可以同時填著，沒被選到的那組不會被使用。",
+    fields: [
+      {
+        key: "provider",
+        label: "寄信方式",
+        type: "select",
+        env: "NOTIFICATION_PROVIDER",
+        description:
+          "Resend 是專門的交易信服務（免費額度每月 3000 封，送達率較穩定）；" +
+          "SMTP 可以接一般信箱帳號（例如 Gmail），跟你們原本用 WP Mail SMTP 的習慣一致，" +
+          "但 Gmail 一般帳號每天限 500 封，且不是設計來寄大量交易通知信的。",
+        options: [
+          { value: "resend", label: "Resend（推薦）" },
+          { value: "smtp", label: "SMTP（例如 Gmail）" },
+        ],
+        required: true,
+      },
+      {
+        key: "from_email",
+        label: "寄件地址",
+        type: "text",
+        env: "NOTIFICATION_FROM_EMAIL",
+        placeholder: "no-reply@neverland-shop.com",
+        description:
+          "客人在信件「發件人」看到的地址。用 Resend 且還沒驗證網域時，" +
+          "先填 onboarding@resend.dev 這個 Resend 官方測試地址即可動作。",
+        required: true,
+      },
+      {
+        key: "reply_to",
+        label: "回覆地址（選填）",
+        type: "text",
+        env: "NOTIFICATION_REPLY_TO",
+        placeholder: "neverland1332@gmail.com",
+        description:
+          "客人按「回覆」時信件會送到這裡。Resend／SMTP 都只負責寄信、不負責收信，" +
+          "填一個你們平常真的在看的信箱（例如既有的 Gmail），客人的回信才有地方去。",
+      },
+      {
+        key: "resend_api_key",
+        label: "Resend API Key",
+        type: "password",
+        env: "RESEND_API_KEY",
+        secret: true,
+        description: "寄信方式選 Resend 時才需要。到 resend.com 的 API Keys 頁面建立。",
+      },
+      {
+        key: "smtp_host",
+        label: "SMTP 主機",
+        type: "text",
+        env: "SMTP_HOST",
+        placeholder: "smtp.gmail.com",
+        description: "寄信方式選 SMTP 時才需要。Gmail 固定是 smtp.gmail.com。",
+      },
+      {
+        key: "smtp_port",
+        label: "SMTP 連接埠",
+        type: "text",
+        env: "SMTP_PORT",
+        placeholder: "587",
+        description: "Gmail：587（STARTTLS，下面「使用 SSL」關閉）或 465（SSL，下面開啟）。",
+      },
+      {
+        key: "smtp_secure",
+        label: "使用 SSL",
+        type: "switch",
+        env: "SMTP_SECURE",
+        description: "連接埠 465 要開啟；587 要關閉（用 STARTTLS，不是這個開關）。",
+      },
+      {
+        key: "smtp_user",
+        label: "SMTP 帳號",
+        type: "text",
+        env: "SMTP_USER",
+        placeholder: "neverland1332@gmail.com",
+        description: "寄信方式選 SMTP 時才需要。",
+      },
+      {
+        key: "smtp_password",
+        label: "SMTP 密碼",
+        type: "password",
+        env: "SMTP_PASSWORD",
+        secret: true,
+        description:
+          "⚠️ Gmail 帳號如果開了兩步驟驗證（建議一定要開），這裡不能填 Gmail 登入密碼，" +
+          "要去 Google 帳戶「應用程式密碼」頁面另外產生一組 16 碼專用密碼。" +
+          "沒開兩步驟驗證的話，Google 已經預設擋掉一般密碼登入 SMTP，一樣寄不出去。",
+      },
+    ],
+  },
 ]
 
 /** 取得某個群組的定義 */

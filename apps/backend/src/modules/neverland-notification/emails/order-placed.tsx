@@ -1,0 +1,321 @@
+/**
+ * 訂單成立確認信的內容模板。
+ *
+ * 用 React Email 元件寫，讓 provider（service.ts）可以直接把這個元件的
+ * render 結果當成信件 HTML 送出——不用自己拼字串組 HTML。
+ *
+ * 金額格式化：這個商店目前只服務台灣（currency_code 一律是 "twd"），跟
+ * WordPress 橋接外掛 `neverland_medusa_format_amount()` 用同一種「NT$ + 千分位、
+ * 無小數」慣例，保持前後台看到的金額格式一致。非 TWD 幣別留一個保守的
+ * fallback（含小數位），但目前實際上不會走到這條路徑。
+ */
+
+import {
+  Body,
+  Container,
+  Head,
+  Heading,
+  Hr,
+  Html,
+  Img,
+  Preview,
+  Section,
+  Text,
+} from "@react-email/components"
+import * as React from "react"
+
+interface OrderPlacedEmailItem {
+  product_title?: string | null
+  variant_title?: string | null
+  quantity: number | string
+  unit_price: number | string
+  thumbnail?: string | null
+}
+
+interface OrderPlacedEmailAddress {
+  first_name?: string | null
+  last_name?: string | null
+  address_1?: string | null
+  address_2?: string | null
+  city?: string | null
+  province?: string | null
+  postal_code?: string | null
+  phone?: string | null
+}
+
+interface OrderPlacedEmailOrder {
+  display_id: number | string
+  email?: string | null
+  currency_code: string
+  total: number | string
+  subtotal?: number | string
+  discount_total?: number | string
+  shipping_total?: number | string
+  tax_total?: number | string
+  items?: OrderPlacedEmailItem[] | null
+  shipping_address?: OrderPlacedEmailAddress | null
+  shipping_methods?: Array<{ name?: string | null }> | null
+  customer?: { first_name?: string | null; last_name?: string | null } | null
+}
+
+export interface OrderPlacedEmailProps {
+  order: OrderPlacedEmailOrder
+}
+
+function formatAmount(amount: number | string | undefined, currencyCode: string): string {
+  const value = Number(amount ?? 0)
+
+  if (currencyCode.toLowerCase() === "twd") {
+    return `NT$${Math.round(value).toLocaleString("zh-TW")}`
+  }
+
+  return new Intl.NumberFormat("zh-TW", {
+    style: "currency",
+    currency: currencyCode.toUpperCase(),
+  }).format(value)
+}
+
+function formatAddress(address?: OrderPlacedEmailAddress | null): string | null {
+  if (!address) {
+    return null
+  }
+
+  const name = [address.first_name, address.last_name].filter(Boolean).join(" ")
+  const line = [
+    address.postal_code,
+    address.city,
+    address.province,
+    address.address_1,
+    address.address_2,
+  ]
+    .filter(Boolean)
+    .join(" ")
+
+  return [name, line, address.phone].filter(Boolean).join(" ・ ")
+}
+
+export function orderPlacedEmail({ order }: OrderPlacedEmailProps) {
+  const items = order.items ?? []
+  const customerName = [order.customer?.first_name, order.customer?.last_name]
+    .filter(Boolean)
+    .join(" ")
+  const shippingAddressLine = formatAddress(order.shipping_address)
+  const shippingMethodName = order.shipping_methods?.[0]?.name ?? null
+
+  return (
+    <Html>
+      <Head />
+      <Preview>{`訂單 #${order.display_id} 已成立，感謝您在 Neverland 購物`}</Preview>
+      <Body style={main}>
+        <Container style={container}>
+          <Heading style={h1}>Neverland</Heading>
+
+          <Text style={paragraph}>
+            {customerName ? `${customerName}，您好！` : "您好！"}
+            <br />
+            感謝您的訂購，我們已經收到您的訂單，以下是明細：
+          </Text>
+
+          <Section style={orderInfoBox}>
+            <Text style={orderInfoText}>
+              訂單編號：<strong>#{order.display_id}</strong>
+            </Text>
+            {shippingMethodName && (
+              <Text style={orderInfoText}>貨運方式：{shippingMethodName}</Text>
+            )}
+            {shippingAddressLine && (
+              <Text style={orderInfoText}>收件資訊：{shippingAddressLine}</Text>
+            )}
+          </Section>
+
+          <Hr style={hr} />
+
+          {items.map((item, index) => (
+            <Section key={index} style={itemRow}>
+              {item.thumbnail && (
+                <Img
+                  src={item.thumbnail}
+                  width="64"
+                  height="64"
+                  alt={item.product_title ?? ""}
+                  style={itemThumbnail}
+                />
+              )}
+              <div style={itemDetails}>
+                <Text style={itemTitle}>{item.product_title ?? "商品"}</Text>
+                {item.variant_title && item.variant_title !== "Default variant" && (
+                  <Text style={itemVariant}>{item.variant_title}</Text>
+                )}
+                <Text style={itemQuantity}>
+                  數量：{item.quantity} × {formatAmount(item.unit_price, order.currency_code)}
+                </Text>
+              </div>
+            </Section>
+          ))}
+
+          <Hr style={hr} />
+
+          <Section>
+            {order.subtotal !== undefined && (
+              <Row label="小計" value={formatAmount(order.subtotal, order.currency_code)} />
+            )}
+            {Number(order.discount_total ?? 0) > 0 && (
+              <Row
+                label="折扣"
+                value={`−${formatAmount(order.discount_total, order.currency_code)}`}
+              />
+            )}
+            {order.shipping_total !== undefined && (
+              <Row label="運費" value={formatAmount(order.shipping_total, order.currency_code)} />
+            )}
+            <Row
+              label="總計"
+              value={formatAmount(order.total, order.currency_code)}
+              strong
+            />
+          </Section>
+
+          <Hr style={hr} />
+
+          <Text style={footer}>
+            這封信由系統自動寄出。若對訂單有任何問題，歡迎直接回覆這封信與我們聯繫。
+          </Text>
+        </Container>
+      </Body>
+    </Html>
+  )
+}
+
+function Row({
+  label,
+  value,
+  strong,
+}: {
+  label: string
+  value: string
+  strong?: boolean
+}) {
+  return (
+    <table width="100%" cellPadding="0" cellSpacing="0" style={{ marginBottom: 4 }}>
+      <tr>
+        <td style={strong ? totalLabel : rowLabel}>{label}</td>
+        <td style={strong ? totalValue : rowValue}>{value}</td>
+      </tr>
+    </table>
+  )
+}
+
+const main = {
+  backgroundColor: "#f6f6f6",
+  fontFamily:
+    '-apple-system,BlinkMacSystemFont,"PingFang TC","Microsoft JhengHei",sans-serif',
+}
+
+const container = {
+  backgroundColor: "#ffffff",
+  margin: "0 auto",
+  padding: "32px 24px",
+  maxWidth: "560px",
+}
+
+const h1 = {
+  fontSize: "20px",
+  fontWeight: 700,
+  color: "#2c2c2c",
+  margin: "0 0 24px",
+}
+
+const paragraph = {
+  fontSize: "14px",
+  lineHeight: "1.6",
+  color: "#333333",
+}
+
+const orderInfoBox = {
+  backgroundColor: "#f9f9f7",
+  border: "1px solid #eaeaea",
+  borderRadius: "6px",
+  padding: "12px 16px",
+  margin: "16px 0",
+}
+
+const orderInfoText = {
+  fontSize: "13px",
+  lineHeight: "1.6",
+  color: "#555555",
+  margin: "2px 0",
+}
+
+const hr = {
+  borderColor: "#eaeaea",
+  margin: "20px 0",
+}
+
+const itemRow = {
+  display: "flex",
+  marginBottom: "12px",
+}
+
+const itemThumbnail = {
+  borderRadius: "4px",
+  marginRight: "12px",
+  objectFit: "cover" as const,
+}
+
+const itemDetails = {
+  flex: 1,
+}
+
+const itemTitle = {
+  fontSize: "14px",
+  color: "#2c2c2c",
+  margin: "0 0 2px",
+}
+
+const itemVariant = {
+  fontSize: "12px",
+  color: "#888888",
+  margin: "0 0 2px",
+}
+
+const itemQuantity = {
+  fontSize: "12px",
+  color: "#666666",
+  margin: 0,
+}
+
+const rowLabel = {
+  fontSize: "13px",
+  color: "#666666",
+  textAlign: "left" as const,
+}
+
+const rowValue = {
+  fontSize: "13px",
+  color: "#333333",
+  textAlign: "right" as const,
+}
+
+const totalLabel = {
+  fontSize: "15px",
+  fontWeight: 700,
+  color: "#2c2c2c",
+  textAlign: "left" as const,
+  paddingTop: "8px",
+}
+
+const totalValue = {
+  fontSize: "15px",
+  fontWeight: 700,
+  color: "#2c2c2c",
+  textAlign: "right" as const,
+  paddingTop: "8px",
+}
+
+const footer = {
+  fontSize: "12px",
+  lineHeight: "1.6",
+  color: "#999999",
+}
+
+export default orderPlacedEmail
