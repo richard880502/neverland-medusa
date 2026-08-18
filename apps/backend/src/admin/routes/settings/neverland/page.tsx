@@ -5,7 +5,6 @@ import {
   CircleHalfSolid,
   CogSixTooth,
   Minus,
-  Plus,
 } from "@medusajs/icons"
 import {
   Alert,
@@ -244,7 +243,8 @@ const NeverlandSettingsPage = () => {
                   aria-label={isOpen ? `收合${group.label}` : `展開${group.label}`}
                   onClick={() => toggleGroup(group.key)}
                 >
-                  {isOpen ? <Minus /> : <Plus />}
+                  {/* 固定顯示減號，不管展開／收合——使用者要求的樣式，不隨狀態切換成 + */}
+                  <Minus />
                 </IconButton>
               </div>
 
