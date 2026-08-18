@@ -1,11 +1,20 @@
 import { defineRouteConfig } from "@medusajs/admin-sdk"
-import { CogSixTooth } from "@medusajs/icons"
+import {
+  CheckCircleSolid,
+  CircleDottedLine,
+  CircleHalfSolid,
+  CogSixTooth,
+  Minus,
+  Plus,
+} from "@medusajs/icons"
 import {
   Alert,
   Badge,
   Button,
+  clx,
   Container,
   Heading,
+  IconButton,
   Input,
   Label,
   ProgressAccordion,
@@ -89,6 +98,29 @@ function computeGroupStatus(group: SettingGroup): "completed" | "in-progress" | 
   return "in-progress"
 }
 
+type GroupStatus = ReturnType<typeof computeGroupStatus>
+
+/** 小狀態圖示，複刻 ProgressAccordion 內建的 ProgressIndicator（那個沒有對外匯出）。 */
+function GroupStatusIcon({ status, isOpen }: { status: GroupStatus; isOpen: boolean }) {
+  const Icon =
+    status === "completed"
+      ? CheckCircleSolid
+      : status === "in-progress"
+        ? CircleHalfSolid
+        : CircleDottedLine
+
+  return (
+    <span
+      className={clx(
+        "text-ui-fg-muted flex h-12 w-12 items-center justify-center",
+        isOpen && "text-ui-fg-interactive"
+      )}
+    >
+      <Icon />
+    </span>
+  )
+}
+
 const NeverlandSettingsPage = () => {
   const queryClient = useQueryClient()
 
@@ -140,6 +172,12 @@ const NeverlandSettingsPage = () => {
     }))
   }
 
+  const toggleGroup = (groupKey: string) => {
+    setOpenGroups((prev) =>
+      prev.includes(groupKey) ? prev.filter((k) => k !== groupKey) : [...prev, groupKey]
+    )
+  }
+
   if (isLoading) {
     return (
       <Container className="p-6">
@@ -177,10 +215,20 @@ const NeverlandSettingsPage = () => {
             .filter((f) => f.required && !(draft[f.key] ?? "").trim())
             .map((f) => f.label)
 
+          const isOpen = openGroups.includes(group.key)
+
           return (
             <ProgressAccordion.Item key={group.key} value={group.key}>
-              <ProgressAccordion.Header status={computeGroupStatus(group)}>
-                <div className="py-4">
+              {/*
+                不用 ProgressAccordion.Header：它內建的展開/收合按鈕是固定的
+                Plus 圖示轉 45 度變成類似「x」的視覺效果，不是「收合時顯示
+                減號」這種常見的 +/− 慣例，而這正是這裡想要的效果。改成自己
+                排版的 header，展開狀態直接由這個元件自己的 openGroups 狀態
+                決定該顯示 Plus 還是 Minus，不需要碰 Radix 的內部狀態。
+              */}
+              <div className="h3-core text-ui-fg-base group flex w-full flex-1 items-center gap-4 px-6">
+                <GroupStatusIcon status={computeGroupStatus(group)} isOpen={isOpen} />
+                <div className="flex-1 py-4">
                   <Heading level="h2">{group.label}</Heading>
                   {group.description && (
                     <Text className="text-ui-fg-subtle mt-1" size="small">
@@ -188,7 +236,17 @@ const NeverlandSettingsPage = () => {
                     </Text>
                   )}
                 </div>
-              </ProgressAccordion.Header>
+                <IconButton
+                  type="button"
+                  variant="transparent"
+                  className="ml-auto"
+                  aria-expanded={isOpen}
+                  aria-label={isOpen ? `收合${group.label}` : `展開${group.label}`}
+                  onClick={() => toggleGroup(group.key)}
+                >
+                  {isOpen ? <Minus /> : <Plus />}
+                </IconButton>
+              </div>
 
               <ProgressAccordion.Content>
                 <div className="flex flex-col gap-y-5 pb-5">
