@@ -8,6 +8,7 @@ import {
   Heading,
   Input,
   Label,
+  ProgressAccordion,
   Select,
   Switch,
   Text,
@@ -24,6 +25,12 @@ import { sdk } from "../../../lib/sdk"
  * 這一頁刻意**完全依照後端回傳的 schema 動態渲染**，沒有任何針對綠界寫死的欄位。
  * 之後要新增設定（運費、發票、通知信…）只要改後端的 settings-schema.ts，
  * 這個檔案不用動。
+ *
+ * 2026-08-18：改成可折疊（沿用 Medusa 官方的 ProgressAccordion，不是自己刻的
+ * UI），預設全部收合——設定群組會隨時間持續增加（目前綠界金流／物流／通知信
+ * 三組，之後可能還有運費規則、電子發票…），全部展開會變得很難掃視。收合狀態
+ * 下每組標題旁邊會顯示一個小圖示，代表這組設定「有沒有已經填好的必填欄位」，
+ * 不用展開就能大概知道哪些還沒設定。
  */
 
 type SettingFieldType = "text" | "password" | "select" | "switch" | "url"
@@ -59,6 +66,29 @@ const SOURCE_LABEL: Record<ResolvedValue["source"], string> = {
   empty: "未設定",
 }
 
+/**
+ * 收合狀態下用來提示「這組設定大概填得如何」的狀態：
+ * - completed：所有必填欄位都有值（不分來源是資料庫還是環境變數）
+ * - in-progress：部分必填欄位有值
+ * - not-started：完全沒有必填欄位、或必填欄位都是空的
+ */
+function computeGroupStatus(group: SettingGroup): "completed" | "in-progress" | "not-started" {
+  const required = group.fields.filter((f) => f.required)
+  if (required.length === 0) {
+    return "not-started"
+  }
+
+  const filledCount = required.filter((f) => (group.values[f.key]?.value ?? "").trim()).length
+
+  if (filledCount === 0) {
+    return "not-started"
+  }
+  if (filledCount === required.length) {
+    return "completed"
+  }
+  return "in-progress"
+}
+
 const NeverlandSettingsPage = () => {
   const queryClient = useQueryClient()
 
@@ -69,6 +99,9 @@ const NeverlandSettingsPage = () => {
 
   // 每個群組一份草稿狀態，避免一個群組的編輯影響另一個群組
   const [drafts, setDrafts] = useState<Record<string, Record<string, string>>>({})
+
+  // 哪些群組目前是展開的——預設全部收合（見檔案開頭說明）。
+  const [openGroups, setOpenGroups] = useState<string[]>([])
 
   // 資料載入後（或重新整理後）用伺服器的值重設草稿
   useEffect(() => {
@@ -126,116 +159,126 @@ const NeverlandSettingsPage = () => {
   }
 
   return (
-    <div className="flex flex-col gap-y-4">
-      {data?.groups.map((group) => {
-        const draft = drafts[group.key] ?? {}
+    <Container className="p-0">
+      <ProgressAccordion
+        type="multiple"
+        value={openGroups}
+        onValueChange={setOpenGroups}
+      >
+        {data?.groups.map((group) => {
+          const draft = drafts[group.key] ?? {}
 
-        // 只有真的改過才啟用儲存按鈕，避免使用者以為沒存到而重複點擊
-        const isDirty = group.fields.some(
-          (f) => (draft[f.key] ?? "") !== (group.values[f.key]?.value ?? "")
-        )
+          // 只有真的改過才啟用儲存按鈕，避免使用者以為沒存到而重複點擊
+          const isDirty = group.fields.some(
+            (f) => (draft[f.key] ?? "") !== (group.values[f.key]?.value ?? "")
+          )
 
-        const missingRequired = group.fields
-          .filter((f) => f.required && !(draft[f.key] ?? "").trim())
-          .map((f) => f.label)
+          const missingRequired = group.fields
+            .filter((f) => f.required && !(draft[f.key] ?? "").trim())
+            .map((f) => f.label)
 
-        return (
-          <Container key={group.key} className="divide-y p-0">
-            <div className="px-6 py-4">
-              <Heading level="h2">{group.label}</Heading>
-              {group.description && (
-                <Text className="text-ui-fg-subtle mt-1" size="small">
-                  {group.description}
-                </Text>
-              )}
-            </div>
+          return (
+            <ProgressAccordion.Item key={group.key} value={group.key}>
+              <ProgressAccordion.Header status={computeGroupStatus(group)}>
+                <div className="py-4">
+                  <Heading level="h2">{group.label}</Heading>
+                  {group.description && (
+                    <Text className="text-ui-fg-subtle mt-1" size="small">
+                      {group.description}
+                    </Text>
+                  )}
+                </div>
+              </ProgressAccordion.Header>
 
-            <div className="flex flex-col gap-y-5 px-6 py-5">
-              {group.fields.map((field) => {
-                const source = group.values[field.key]?.source ?? "empty"
-                const value = draft[field.key] ?? ""
-                const inputId = `${group.key}-${field.key}`
+              <ProgressAccordion.Content>
+                <div className="flex flex-col gap-y-5 pb-5">
+                  {group.fields.map((field) => {
+                    const source = group.values[field.key]?.source ?? "empty"
+                    const value = draft[field.key] ?? ""
+                    const inputId = `${group.key}-${field.key}`
 
-                return (
-                  <div key={field.key} className="flex flex-col gap-y-2">
-                    <div className="flex items-center gap-x-2">
-                      <Label htmlFor={inputId} size="small" weight="plus">
-                        {field.label}
-                        {field.required && <span className="text-ui-fg-error"> *</span>}
-                      </Label>
-                      <Badge size="2xsmall" color={source === "database" ? "green" : "grey"}>
-                        {SOURCE_LABEL[source]}
-                      </Badge>
-                    </div>
+                    return (
+                      <div key={field.key} className="flex flex-col gap-y-2">
+                        <div className="flex items-center gap-x-2">
+                          <Label htmlFor={inputId} size="small" weight="plus">
+                            {field.label}
+                            {field.required && <span className="text-ui-fg-error"> *</span>}
+                          </Label>
+                          <Badge size="2xsmall" color={source === "database" ? "green" : "grey"}>
+                            {SOURCE_LABEL[source]}
+                          </Badge>
+                        </div>
 
-                    {field.type === "select" ? (
-                      <Select
-                        value={value}
-                        onValueChange={(v) => setField(group.key, field.key, v)}
-                      >
-                        <Select.Trigger id={inputId}>
-                          <Select.Value placeholder="請選擇…" />
-                        </Select.Trigger>
-                        <Select.Content>
-                          {(field.options ?? []).map((opt) => (
-                            <Select.Item key={opt.value} value={opt.value}>
-                              {opt.label}
-                            </Select.Item>
-                          ))}
-                        </Select.Content>
-                      </Select>
-                    ) : field.type === "switch" ? (
-                      <Switch
-                        id={inputId}
-                        checked={value === "true"}
-                        onCheckedChange={(checked) =>
-                          setField(group.key, field.key, checked ? "true" : "false")
-                        }
-                      />
-                    ) : (
-                      <Input
-                        id={inputId}
-                        type={field.type === "password" ? "password" : "text"}
-                        value={value}
-                        placeholder={field.placeholder}
-                        onChange={(e) => setField(group.key, field.key, e.target.value)}
-                      />
-                    )}
+                        {field.type === "select" ? (
+                          <Select
+                            value={value}
+                            onValueChange={(v) => setField(group.key, field.key, v)}
+                          >
+                            <Select.Trigger id={inputId}>
+                              <Select.Value placeholder="請選擇…" />
+                            </Select.Trigger>
+                            <Select.Content>
+                              {(field.options ?? []).map((opt) => (
+                                <Select.Item key={opt.value} value={opt.value}>
+                                  {opt.label}
+                                </Select.Item>
+                              ))}
+                            </Select.Content>
+                          </Select>
+                        ) : field.type === "switch" ? (
+                          <Switch
+                            id={inputId}
+                            checked={value === "true"}
+                            onCheckedChange={(checked) =>
+                              setField(group.key, field.key, checked ? "true" : "false")
+                            }
+                          />
+                        ) : (
+                          <Input
+                            id={inputId}
+                            type={field.type === "password" ? "password" : "text"}
+                            value={value}
+                            placeholder={field.placeholder}
+                            onChange={(e) => setField(group.key, field.key, e.target.value)}
+                          />
+                        )}
 
-                    {field.description && (
-                      <Text className="text-ui-fg-subtle" size="small">
-                        {field.description}
+                        {field.description && (
+                          <Text className="text-ui-fg-subtle" size="small">
+                            {field.description}
+                          </Text>
+                        )}
+                      </div>
+                    )
+                  })}
+                </div>
+
+                <div className="flex items-center justify-between gap-x-4 border-t pb-4 pt-4">
+                  <Text className="text-ui-fg-subtle" size="small">
+                    清空欄位並儲存，即可還原成環境變數的預設值。
+                  </Text>
+                  <div className="flex items-center gap-x-3">
+                    {missingRequired.length > 0 && (
+                      <Text className="text-ui-fg-error" size="small">
+                        必填未完成：{missingRequired.join("、")}
                       </Text>
                     )}
+                    <Button
+                      variant="primary"
+                      disabled={!isDirty || mutation.isPending}
+                      isLoading={mutation.isPending && mutation.variables?.group === group.key}
+                      onClick={() => mutation.mutate({ group: group.key, values: draft })}
+                    >
+                      儲存
+                    </Button>
                   </div>
-                )
-              })}
-            </div>
-
-            <div className="flex items-center justify-between gap-x-4 px-6 py-4">
-              <Text className="text-ui-fg-subtle" size="small">
-                清空欄位並儲存，即可還原成環境變數的預設值。
-              </Text>
-              <div className="flex items-center gap-x-3">
-                {missingRequired.length > 0 && (
-                  <Text className="text-ui-fg-error" size="small">
-                    必填未完成：{missingRequired.join("、")}
-                  </Text>
-                )}
-                <Button
-                  variant="primary"
-                  disabled={!isDirty || mutation.isPending}
-                  isLoading={mutation.isPending && mutation.variables?.group === group.key}
-                  onClick={() => mutation.mutate({ group: group.key, values: draft })}
-                >
-                  儲存
-                </Button>
-              </div>
-            </div>
-          </Container>
-        )
-      })}
-    </div>
+                </div>
+              </ProgressAccordion.Content>
+            </ProgressAccordion.Item>
+          )
+        })}
+      </ProgressAccordion>
+    </Container>
   )
 }
 
