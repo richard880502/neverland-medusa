@@ -27,7 +27,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit; // Exit if accessed directly.
 }
 
-define( 'NEVERLAND_MEDUSA_VERSION', '1.0.17' );
+define( 'NEVERLAND_MEDUSA_VERSION', '1.0.18' );
 define( 'NEVERLAND_MEDUSA_PATH', plugin_dir_path( __FILE__ ) );
 define( 'NEVERLAND_MEDUSA_URL', plugin_dir_url( __FILE__ ) );
 
