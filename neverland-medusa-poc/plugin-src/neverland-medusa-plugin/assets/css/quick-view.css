@@ -1,0 +1,59 @@
+/*
+ * Quick View content layout — scoped entirely to `#owp-qv-content`, the
+ * modal's content container (see includes/class-quick-view.php), so none
+ * of this ever touches the real /product/{handle}/ page's own layout.
+ *
+ * The borrowed theme shell CSS (woo-quick-view.min.css) has a
+ * `.owp-qv-content-inner .summary{padding:30px}` rule sized for
+ * WooCommerate's own `.summary` class — our own `.nvmd-product-single__summary`
+ * class doesn't match it, so without this the gallery/summary columns sit
+ * flush against the modal's edges with no breathing room.
+ */
+
+#owp-qv-content {
+	padding: 30px;
+	box-sizing: border-box;
+}
+
+@media screen and (max-width: 850px) {
+	#owp-qv-content {
+		padding: 20px;
+	}
+}
+
+/*
+ * Compact dot pagination instead of the full thumbnail grid — matches
+ * WooCommerce/OceanWP's own Quick View image slider look, which shows a
+ * single large image with small dot indicators rather than a thumbnail
+ * strip (that's for the real product page). Reuses the exact same
+ * data-nvmd-gallery-image click-to-swap logic in single-product.js — only
+ * the visual treatment differs (see templates/single-product-widget.php's
+ * $nvmd_quick_view_mode branch, which renders these buttons without an
+ * inner <img>).
+ */
+/*
+ * Compound selector (both classes) so this reliably wins over the base
+ * `.nvmd-product-single__thumbnails{display:grid}` rule regardless of
+ * stylesheet enqueue order — a single-class override would tie on
+ * specificity and depend on load order instead.
+ */
+.nvmd-product-single__thumbnails--dots.nvmd-product-single__thumbnails {
+	display: flex;
+	grid-template-columns: none;
+	justify-content: center;
+	gap: 8px;
+	margin-top: 14px;
+}
+
+.nvmd-product-single__thumbnails--dots .nvmd-product-single__thumbnail {
+	width: 10px;
+	height: 10px;
+	padding: 0;
+	border-radius: 50%;
+	background-color: #ccc;
+	opacity: 1;
+}
+
+.nvmd-product-single__thumbnails--dots .nvmd-product-single__thumbnail.is-active {
+	background-color: #333;
+}

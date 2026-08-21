@@ -17,15 +17,55 @@
  *
  * ## 這個端點同時收兩種通知
  *
- * ATM／超商條碼是非同步付款，綠界會分兩次通知：
+ * ATM／CVS／超商條碼是非同步付款，綠界會分兩次通知：
  *   1. **取號通知**（PaymentInfoURL，RtnCode=2 或 10100073）——
- *      客人拿到虛擬帳號／繳費條碼，但**還沒付錢**。只把繳費資訊寫進 session，
- *      維持 pending，不建立訂單。
- *   2. **付款完成通知**（ReturnURL，RtnCode=1）—— 這時才 authorize 並建立訂單。
+ *      客人拿到虛擬帳號／繳費代碼／條碼，但**還沒付錢**。把繳費資訊寫進
+ *      session 之後，會提早觸發一次 processPaymentWorkflow 把訂單建立起來
+ *      （session 狀態是 pending_authorization，見 service.ts 的
+ *      authorizePayment()）——訂單顯示「待付款」，讓後台看得到進度，但還
+ *      不算真正成立，客人也還沒收到「訂單確認」信（改收「請完成付款」信，
+ *      見 subscribers/order-placed.ts）。
+ *   2. **付款完成通知**（ReturnURL，RtnCode=1）—— 這時才是真的收到錢。
+ *      若訂單在第 1 步已經提早建立過，這裡改呼叫
+ *      authorizePaymentSessionForOrderWorkflow 補上付款紀錄，並在這裡手動
+ *      觸發「付款完成」信（因為 order.placed 事件不會在這裡重複觸發）。
+ *
+ * ## 為什麼授權成功後還要手動呼叫 capturePaymentWorkflow
+ *
+ * 綠界不管哪種付款方式，ReturnURL 收到 RtnCode=1 就代表錢已經確定收到，
+ * 沒有另外的「請款」動作可以呼叫（見 ecpay-payment/service.ts 的
+ * capturePayment()——直接回報成功，不會打綠界的任何 API）。但 Medusa 把
+ * 「授權（authorized）」跟「請款（captured）」當成兩個獨立狀態，授權完
+ * 不會自動請款——這是實際在 staging 用真的 ATM 結帳＋模擬付款回呼測出來
+ * 的：訂單一直卡在「已授權、待請款」，後台「已付款總額」永遠顯示 $0，
+ * 不能拿來對帳。所以這裡在授權成功之後，緊接著手動呼叫
+ * capturePaymentWorkflow 補上請款這一步（provider 端本來就是安全的
+ * no-op，不會真的再打一次綠界 API）。
+ *
+ * 請款失敗不影響付款本身的正確性（Payment 記錄跟 payment_status 都已經
+ * 對了），只是後台的「已付款總額」統計數字會不準——所以失敗只記錄成
+ * error，不影響回呼本身回報成功。
+ *
+ * ## 為什麼付款完成後還要嘗試建立真實物流單
+ *
+ * 客人結帳選超商取貨時，選店資訊（門市代碼等）在選店當下就已經寫進
+ * cart.metadata（見 ecpay-logistics/lib/callbacks.ts 的 CART_METADATA_KEY），
+ * 訂單成立時會原封不動帶進 order.metadata（已直接讀過
+ * @medusajs/core-flows 的 complete-cart.js 確認 createOrdersStep 的輸入
+ * 包含 metadata: cart.metadata）。但綠界的物流建單 API（/Express/Create）
+ * 要收運費，太早建（客人都還沒付款）會產生一張沒人付錢的物流單；所以要
+ * 等到這裡——付款真的完成的這一刻——才是觸發建單的正確時機。
+ *
+ * 建單失敗（例如門市代碼超過 6 碼，見 ecpay-logistics/lib/sanitize.ts 的
+ * RECEIVER_STORE_ID_MAX_LENGTH 說明）不影響付款本身，只記錄 error 讓人工
+ * 事後處理——物流單一旦在綠界那邊建立就沒有補償機制（見
+ * workflows/ecpay-logistics/create-logistics-order.ts 的說明），跟請款
+ * 失敗是同一種容錯態度。
  *
  * 我們把 PaymentInfoURL 也指向這個端點（見 lib/ecpay-aio.ts 的 buildCheckoutParams），
  * 由 parseCallback 依 RtnCode 分流。兩種通知都會驗 CheckMacValue，也都是冪等的。
- * 信用卡不受影響：它只會走 RtnCode=1 那條路，行為與原本完全相同。
+ * 信用卡不受影響：它只會走 RtnCode=1 那條路，直接建立+授權訂單，行為與
+ * 原本完全相同。
  *
  * ## 驗簽失敗為什麼還是回 1|OK
  *
@@ -36,16 +76,26 @@
 
 import type { MedusaRequest, MedusaResponse } from "@medusajs/framework/http"
 import { ContainerRegistrationKeys, PaymentActions } from "@medusajs/framework/utils"
-import { processPaymentWorkflow } from "@medusajs/medusa/core-flows"
+import {
+  authorizePaymentSessionForOrderWorkflow,
+  capturePaymentWorkflow,
+  processPaymentWorkflow,
+} from "@medusajs/medusa/core-flows"
 
+import { resolveLogisticsOrderInput } from "../../../modules/ecpay-logistics/lib/resolve-order-input"
 import {
   ECPAY_CALLBACK_ACK,
   parseCallback,
 } from "../../../modules/ecpay-payment/lib/ecpay-aio"
 import { NEVERLAND_SETTINGS } from "../../../modules/neverland-settings"
 import type NeverlandSettingsModuleService from "../../../modules/neverland-settings/service"
+import { createEcpayLogisticsOrderWorkflow } from "../../../workflows/ecpay-logistics/create-logistics-order"
+import { getEcpayLogisticsContextForOrderWorkflow } from "../../../workflows/ecpay-logistics/get-logistics-context-for-order"
+import { getOrderIdForSessionWorkflow } from "../../../workflows/ecpay/get-order-id-for-session"
+import { getPaymentIdForSessionWorkflow } from "../../../workflows/ecpay/get-payment-id-for-session"
 import { recordEcpayPaymentInfoWorkflow } from "../../../workflows/ecpay/record-payment-info"
 import { recordEcpayPaymentResultWorkflow } from "../../../workflows/ecpay/record-payment-result"
+import { sendOrderConfirmationWorkflow } from "../../../workflows/send-order-confirmation"
 
 export const POST = async (
   req: MedusaRequest,
@@ -111,8 +161,12 @@ export const POST = async (
   }
 
   // 取號通知：客人拿到虛擬帳號／條碼，但還沒付錢。
-  // 只把繳費資訊寫進 session（維持 pending），**不**觸發 processPaymentWorkflow ——
-  // 否則會變成「還沒收到錢就成立訂單」。
+  // 先把繳費資訊寫進 session，接著觸發 processPaymentWorkflow 提早把購物車
+  // 轉成訂單（session 這時候的狀態是 pending_authorization，見
+  // service.ts 的 authorizePayment()——Medusa 核心視為「可處理」，會建立
+  // 訂單但不會建立 Payment 記錄，後台因此看得到「待付款」的訂單，不用等
+  // 真正付款完成才知道有這筆單）。真正付款完成的判斷完全不受影響，
+  // 還是只看下面 `parsed.paid` 那個分支。
   if (parsed.outcome === "payment_info" && parsed.paymentInfo) {
     const paymentInfo = parsed.paymentInfo
 
@@ -152,6 +206,33 @@ export const POST = async (
           `MerchantTradeNo=${parsed.merchantTradeNo}｜` +
           `錯誤=${describeError(error)}`
       )
+      return
+    }
+
+    try {
+      // 綠界重送同一筆取號通知（5-15 分鐘一次）對這個呼叫是安全的：
+      // 訂單一旦建立過，processPaymentWorkflow 會查到 order 已存在而跳過
+      // 重複建立（見 @medusajs/core-flows 的 process-payment.js）。
+      await processPaymentWorkflow(req.scope).run({
+        input: {
+          action: PaymentActions.AUTHORIZED,
+          data: { session_id: sessionId, amount: parsed.amount },
+        },
+      })
+
+      logger.info(
+        `[ecpay] 待付款訂單已提早建立：session=${sessionId}｜` +
+          `方式=${paymentInfo.method}｜MerchantTradeNo=${parsed.merchantTradeNo}`
+      )
+    } catch (error) {
+      // 訂單建立失敗不影響客人手上的繳費資訊（已經寫進 session），只是後台
+      // 會晚一點才看到這筆單——記錄下來，之後真正付款完成的回呼會再觸發
+      // 一次 processPaymentWorkflow，屆時仍有機會補建立。
+      logger.error(
+        "[ecpay] 取號成功但提早建立訂單失敗，需人工檢查！" +
+          `session=${sessionId}｜MerchantTradeNo=${parsed.merchantTradeNo}｜` +
+          `錯誤=${describeError(error)}`
+      )
     }
 
     return
@@ -174,23 +255,102 @@ export const POST = async (
       },
     })
 
-    // processPaymentWorkflow 會依 action：
+    // 非同步付款方式（ATM／CVS／BARCODE）的訂單在「取號成功」時就已經提早
+    // 建立（見上面的 payment_info 分支），所以這裡的真付款完成回呼落地時，
+    // 訂單可能已經存在——這種情況要呼叫 authorizePaymentSessionForOrderWorkflow
+    // （會補上 order transaction，後台付款金額/狀態才會正確算對），不能沿用
+    // processPaymentWorkflow 那個原本設計給「訂單還不存在」情境的路徑。
+    //
+    // 訂單還不存在（信用卡、或任何方式第一次就直接授權）維持原本呼叫
+    // processPaymentWorkflow 的邏輯：
     //   AUTHORIZED -> 標記 session 已授權，並自動把對應購物車轉成訂單
     //                 （@medusajs/core-flows 的 completeCartAfterPaymentStep）
     //   FAILED     -> 標記付款失敗
     //
-    // 綠界重送同一筆回呼時，這個 workflow 對已完成的購物車是安全的：
-    // 它查到 order 已存在就不會再建一次（見 core-flows process-payment 的
-    // "cart-order-query" 條件判斷）。
-    await processPaymentWorkflow(req.scope).run({
-      input: {
-        action: parsed.paid ? PaymentActions.AUTHORIZED : PaymentActions.FAILED,
-        data: { session_id: sessionId, amount: parsed.amount },
-      },
-    })
+    // 綠界重送同一筆回呼時，兩條路徑都是安全的：訂單已存在就不會再建一次。
+    let existingOrderId: string | null = null
+
+    if (parsed.paid) {
+      const { result } = await getOrderIdForSessionWorkflow(req.scope).run({
+        input: { sessionId },
+      })
+      existingOrderId = result.orderId
+    }
+
+    if (existingOrderId) {
+      const { result: payment } = await authorizePaymentSessionForOrderWorkflow(
+        req.scope
+      ).run({
+        input: { payment_session_id: sessionId },
+      })
+
+      if (payment?.id) {
+        await captureEcpayPayment(req.scope, payment.id, sessionId, logger)
+      }
+
+      await maybeCreateEcpayLogisticsOrder(req.scope, existingOrderId, logger)
+
+      // order.placed 已經在「取號成功」提早建立訂單那次觸發過（那時寄的是
+      // 「請完成付款」信），不會在這裡再觸發第二次，所以「付款完成，感謝
+      // 購物」的信要在這裡手動寄——直接重用 sendOrderConfirmationWorkflow，
+      // 客人收到的內容跟信用卡即時付款那條路徑完全一樣。
+      try {
+        await sendOrderConfirmationWorkflow(req.scope).run({
+          input: { id: existingOrderId },
+        })
+      } catch (error) {
+        // 付款本身已經處理成功，寄信失敗不該讓整個回呼回報失敗——記錄下來
+        // 讓人工可以補寄，不影響訂單本身的正確性。
+        logger.error(
+          "[ecpay] 非同步付款完成，但補寄「付款完成」信失敗，需人工檢查！" +
+            `order=${existingOrderId}｜session=${sessionId}｜` +
+            `錯誤=${describeError(error)}`
+        )
+      }
+    } else {
+      await processPaymentWorkflow(req.scope).run({
+        input: {
+          action: parsed.paid ? PaymentActions.AUTHORIZED : PaymentActions.FAILED,
+          data: { session_id: sessionId, amount: parsed.amount },
+        },
+      })
+
+      if (parsed.paid) {
+        const { result: paymentLookup } = await getPaymentIdForSessionWorkflow(
+          req.scope
+        ).run({ input: { sessionId } })
+
+        if (paymentLookup.paymentId) {
+          await captureEcpayPayment(
+            req.scope,
+            paymentLookup.paymentId,
+            sessionId,
+            logger
+          )
+        }
+
+        const { result: newOrderLookup } = await getOrderIdForSessionWorkflow(
+          req.scope
+        ).run({ input: { sessionId } })
+
+        if (newOrderLookup.orderId) {
+          await maybeCreateEcpayLogisticsOrder(
+            req.scope,
+            newOrderLookup.orderId,
+            logger
+          )
+        } else {
+          logger.error(
+            "[ecpay-logistics] 付款成功但查不到訂單，無法嘗試建立物流單！" +
+              `session=${sessionId}`
+          )
+        }
+      }
+    }
 
     logger.info(
-      `[ecpay] 回呼處理完成：${parsed.paid ? "付款成功" : "付款失敗"}｜` +
+      `[ecpay] 回呼處理完成：${parsed.paid ? "付款成功" : "付款失敗"}` +
+        `${existingOrderId ? "（非同步方式，訂單早已建立）" : ""}｜` +
         `session=${sessionId}｜綠界訂單=${parsed.ecpayTradeNo ?? "-"}｜NT$${parsed.amount}`
     )
   } catch (error) {
@@ -204,6 +364,95 @@ export const POST = async (
         `session=${sessionId}｜綠界訂單=${parsed.ecpayTradeNo}｜` +
         `MerchantTradeNo=${parsed.merchantTradeNo}｜NT$${parsed.amount}｜` +
         `錯誤=${describeError(error)}`
+    )
+  }
+}
+
+/**
+ * 授權成功後補請款，讓 Medusa 後台的「已付款總額」統計數字對得上——見檔頭
+ * 「為什麼授權成功後還要手動呼叫 capturePaymentWorkflow」的說明。
+ *
+ * 失敗只記錄 error，不往外拋：呼叫端已經完成付款授權/建立訂單，請款只是
+ * 補後台統計數字，不該讓這個失敗影響回呼本身的成功回報。
+ */
+async function captureEcpayPayment(
+  scope: MedusaRequest["scope"],
+  paymentId: string,
+  sessionId: string,
+  logger: { error: (message: string) => void }
+): Promise<void> {
+  try {
+    await capturePaymentWorkflow(scope).run({
+      input: { payment_id: paymentId },
+    })
+  } catch (error) {
+    logger.error(
+      "[ecpay] 付款授權成功，但補請款(capture)失敗，後台「已付款總額」數字會不準，需人工處理！" +
+        `payment=${paymentId}｜session=${sessionId}｜錯誤=${describeError(error)}`
+    )
+  }
+}
+
+/**
+ * 付款完成後，如果這筆訂單有超商取貨的選店資料，嘗試自動建立真實物流單。
+ * 見檔頭「為什麼付款完成後還要嘗試建立真實物流單」的說明。
+ *
+ * 這裡每一步失敗都只記錄、不往外拋——建物流單失敗不該讓已經確認成功的
+ * 付款回呼跟著回報失敗，物流單本來就需要能夠事後人工補建。
+ */
+async function maybeCreateEcpayLogisticsOrder(
+  scope: MedusaRequest["scope"],
+  orderId: string,
+  logger: { info: (message: string) => void; error: (message: string) => void }
+): Promise<void> {
+  const { result: context } = await getEcpayLogisticsContextForOrderWorkflow(
+    scope
+  ).run({ input: { orderId } })
+
+  if (context.alreadyCreatedId) {
+    logger.info(
+      "[ecpay-logistics] 這筆訂單已經建過物流單（綠界重送回呼屬正常現象），略過：" +
+        `order=${orderId}｜logistics_order=${context.alreadyCreatedId}`
+    )
+    return
+  }
+
+  const resolved = resolveLogisticsOrderInput(context)
+
+  if (resolved.status === "not_applicable") {
+    // 不是超商取貨訂單（例如郵局宅配），靜默略過，不算錯誤、不用記 log。
+    return
+  }
+
+  if (resolved.status === "invalid") {
+    logger.error(
+      `[ecpay-logistics] 訂單無法自動建立物流單，需人工處理！order=${orderId}｜` +
+        `原因=${resolved.reason}`
+    )
+    return
+  }
+
+  try {
+    const { result } = await createEcpayLogisticsOrderWorkflow(scope).run({
+      input: {
+        orderId,
+        // 不傳 isCollection：預設 false -> IsCollection "N"，不代收——
+        // Neverland 只有線上先付款，沒有貨到付款這種商業模式。
+        ...resolved.input,
+      },
+    })
+
+    logger.info(
+      "[ecpay-logistics] 自動建立物流單成功：" +
+        `order=${orderId}｜物流子類型=${resolved.input.logisticsSubType}｜` +
+        `門市=${resolved.input.receiverStoreName ?? "-"}｜` +
+        `綠界物流交易編號=${result.allPayLogisticsId}`
+    )
+  } catch (error) {
+    logger.error(
+      "[ecpay-logistics] 自動建立物流單失敗，綠界端可能已產生孤兒物流單，需人工核對！" +
+        `order=${orderId}｜物流子類型=${resolved.input.logisticsSubType}｜` +
+        `門市=${resolved.input.receiverStoreName ?? "-"}｜錯誤=${describeError(error)}`
     )
   }
 }

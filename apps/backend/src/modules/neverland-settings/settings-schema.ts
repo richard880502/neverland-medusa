@@ -131,9 +131,9 @@ export const SETTINGS_SCHEMA: SettingGroup[] = [
         type: "text",
         env: "ECPAY_ENABLED_PAYMENT_METHODS",
         description:
-          "以逗號分隔，可用值：Credit（信用卡）、ATM（虛擬帳號）、BARCODE（超商條碼）。" +
-          "留空代表三種全開。只能縮小範圍 —— 填了綠界沒開通的方式不會生效。",
-        placeholder: "Credit,ATM,BARCODE",
+          "以逗號分隔，可用值：Credit（信用卡）、ATM（虛擬帳號）、CVS（超商代碼）、" +
+          "BARCODE（超商條碼）。留空代表全開。只能縮小範圍 —— 填了綠界沒開通的方式不會生效。",
+        placeholder: "Credit,ATM,CVS,BARCODE",
       },
       {
         key: "atm_expire_days",
@@ -142,8 +142,18 @@ export const SETTINGS_SCHEMA: SettingGroup[] = [
         env: "ECPAY_ATM_EXPIRE_DAYS",
         description:
           "虛擬帳號的有效天數，綠界允許 1-60 天，留空為預設 3 天。" +
-          "逾期未繳綠界不會通知，訂單會一直停在待付款。",
+          "逾期未繳訂單會自動取消、庫存自動放回（見排程 expire-ecpay-async-orders）。",
         placeholder: "3",
+      },
+      {
+        key: "cvs_expire_minutes",
+        label: "超商代碼繳費期限（分鐘）",
+        type: "text",
+        env: "ECPAY_CVS_EXPIRE_MINUTES",
+        description:
+          "繳費代碼的有效分鐘數（不是天數），綠界允許 1-43200 分鐘，留空為預設 4320 分鐘" +
+          "（3 天）。逾期未繳訂單會自動取消、庫存自動放回。",
+        placeholder: "4320",
       },
       {
         key: "barcode_expire_days",
@@ -367,6 +377,47 @@ export const SETTINGS_SCHEMA: SettingGroup[] = [
           "⚠️ Gmail 帳號如果開了兩步驟驗證（建議一定要開），這裡不能填 Gmail 登入密碼，" +
           "要去 Google 帳戶「應用程式密碼」頁面另外產生一組 16 碼專用密碼。" +
           "沒開兩步驟驗證的話，Google 已經預設擋掉一般密碼登入 SMTP，一樣寄不出去。",
+      },
+    ],
+  },
+  {
+    key: "inventory_alerts",
+    label: "庫存警示",
+    description:
+      "商品庫存變動時自動通知管理員，分兩層：先低庫存示警（提醒該補貨了），" +
+      "真的變成 0 才是售完通知。門檻與收件人照搬原本 WooCommerce 的設定" +
+      "（庫存管理 → 通知），只是換成透過上面「訂單通知信」設定好的寄信方式寄出。",
+    fields: [
+      {
+        key: "low_stock_threshold",
+        label: "低庫存門檻",
+        type: "text",
+        env: "INVENTORY_LOW_STOCK_THRESHOLD",
+        placeholder: "2",
+        description:
+          "庫存數量降到這個數字（含）以下時寄出低庫存警示信。留空使用預設值 2" +
+          "（沿用原本 WooCommerce 的 woocommerce_notify_low_stock_amount）。",
+      },
+      {
+        key: "no_stock_threshold",
+        label: "售完門檻",
+        type: "text",
+        env: "INVENTORY_NO_STOCK_THRESHOLD",
+        placeholder: "0",
+        description:
+          "庫存數量降到這個數字（含）以下時寄出售完通知。留空使用預設值 0" +
+          "（沿用原本 WooCommerce 的 woocommerce_notify_no_stock_amount）。",
+      },
+      {
+        key: "recipient_email",
+        label: "通知收件人",
+        type: "text",
+        env: "INVENTORY_ALERT_RECIPIENT",
+        placeholder: "neverland1332@gmail.com",
+        description:
+          "庫存警示信要寄給誰。留空使用預設值 neverland1332@gmail.com" +
+          "（沿用原本 WooCommerce 的 woocommerce_stock_email_recipient）。",
+        required: true,
       },
     ],
   },

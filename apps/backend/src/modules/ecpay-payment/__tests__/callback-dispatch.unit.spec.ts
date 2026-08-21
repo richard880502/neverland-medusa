@@ -12,6 +12,7 @@ import { parseCallback, type EcpayPaymentInfo } from "../lib/ecpay-aio"
 import {
   buildPaymentInfoSessionData,
   decidePaymentInfoWrite,
+  resolvePaymentSessionStatus,
 } from "../lib/payment-session-data"
 
 // 綠界官方公開測試帳號（非任何人的私密憑證）
@@ -272,5 +273,37 @@ describe("取號結果寫入 session 的冪等性", () => {
     expect(decidePaymentInfoWrite(baseData).apply).toBe(true)
     expect(decidePaymentInfoWrite({}).apply).toBe(true)
     expect(decidePaymentInfoWrite(undefined).apply).toBe(true)
+  })
+})
+
+describe("resolvePaymentSessionStatus", () => {
+  it("paid === true 一律回 authorized，不管有沒有 ecpay_payment_info", () => {
+    expect(resolvePaymentSessionStatus({ paid: true })).toBe("authorized")
+    expect(
+      resolvePaymentSessionStatus({ paid: true, ecpay_payment_info: {} })
+    ).toBe("authorized")
+  })
+
+  it("有 ecpay_payment_info 但還沒 paid，回 pending_authorization——" +
+    "這是讓 Medusa 提早建立訂單、後台顯示待付款的關鍵狀態", () => {
+    expect(
+      resolvePaymentSessionStatus({ ecpay_payment_info: { method: "ATM" } })
+    ).toBe("pending_authorization")
+  })
+
+  it("兩者都沒有時（信用卡結帳中、或任何方式都還沒收到回呼）回 pending", () => {
+    expect(resolvePaymentSessionStatus({})).toBe("pending")
+    expect(resolvePaymentSessionStatus(undefined)).toBe("pending")
+    expect(resolvePaymentSessionStatus(null)).toBe("pending")
+  })
+
+  it("paid 明確是 false、但有 ecpay_payment_info 時，仍是 pending_authorization" +
+    "（不會被 paid 存在但不是 true 這件事誤導成別的狀態）", () => {
+    expect(
+      resolvePaymentSessionStatus({
+        paid: false,
+        ecpay_payment_info: { method: "CVS" },
+      })
+    ).toBe("pending_authorization")
   })
 })

@@ -1,0 +1,56 @@
+name: neverland-poc
+
+services:
+  db:
+    image: mysql:8.0
+    command: ["--skip-ssl", "--default-authentication-plugin=mysql_native_password"]
+    environment:
+      MYSQL_DATABASE: neverland
+      MYSQL_USER: neverland
+      MYSQL_PASSWORD: neverland_local_pw
+      MYSQL_ROOT_PASSWORD: rootpass_local
+    volumes:
+      - db_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-prootpass_local"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 30s
+    restart: unless-stopped
+
+  wordpress:
+    image: wordpress:php8.2-apache
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "8080:80"
+    volumes:
+      - ./wp-core:/var/www/html
+      - ./wp-content/plugins:/var/www/html/wp-content/plugins
+      - ./wp-content/themes:/var/www/html/wp-content/themes
+      - ./wp-content/uploads:/var/www/html/wp-content/uploads
+      - ./wp-content/mu-plugins:/var/www/html/wp-content/mu-plugins
+      - ../plugin-src/neverland-medusa-plugin:/var/www/html/wp-content/plugins/neverland-medusa-plugin
+    restart: unless-stopped
+
+  wpcli:
+    image: wordpress:cli-php8.2
+    entrypoint: wp
+    working_dir: /var/www/html
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - ./wp-core:/var/www/html
+      - ./wp-content/plugins:/var/www/html/wp-content/plugins
+      - ./wp-content/themes:/var/www/html/wp-content/themes
+      - ./wp-content/uploads:/var/www/html/wp-content/uploads
+      - ./wp-content/mu-plugins:/var/www/html/wp-content/mu-plugins
+      - ../plugin-src/neverland-medusa-plugin:/var/www/html/wp-content/plugins/neverland-medusa-plugin
+      - ./db-init:/db-init
+      - ./scripts/client-no-ssl.cnf:/etc/my.cnf.d/zz-no-ssl.cnf:ro
+
+volumes:
+  db_data:

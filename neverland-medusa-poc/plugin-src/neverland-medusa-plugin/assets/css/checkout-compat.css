@@ -1,0 +1,148 @@
+/**
+ * Checkout compatibility layer.
+ *
+ * 結帳樣板沿用 WooCommerce 的 class，好讓 OceanWP 既有樣式直接命中。
+ * 實測（2026-08-15）OceanWP 的 `assets/css/woo/woocommerce.css` 已涵蓋
+ * 絕大多數結帳版面規則：col2-set 17 處、shop_table 42 處、
+ * form-row-first/last/wide、woocommerce-shipping-methods、
+ * woocommerce-error/info 等都有。
+ *
+ * 這支檔案只補「WooCommerce **外掛自己**的 woocommerce-layout.css 提供、
+ * 而佈景沒有」的部分 —— 那支檔案會隨外掛移除一起消失。經逐項比對後，
+ * 缺口只有三類：clearfix、input wrapper、以及少數保險用的排版。
+ *
+ * 刻意寫得極少：能靠佈景的就靠佈景，這樣換模板時這支檔案不會反過來
+ * 蓋掉新模板的設計。
+ */
+
+/* --------------------------------------------------------------------------
+ * 1. clearfix
+ *
+ * col2-set 與 form-row 都用浮動排版，WooCommerce 靠 ::before/::after
+ * 建立 BFC。佈景沒有這幾條，少了會讓右欄跑版。
+ * -------------------------------------------------------------------------- */
+
+.woocommerce .col2-set::after,
+.woocommerce .col2-set::before,
+.woocommerce form .form-row::after,
+.woocommerce form .form-row::before {
+	content: " ";
+	display: table;
+}
+
+.woocommerce .col2-set::after,
+.woocommerce form .form-row::after {
+	clear: both;
+}
+
+/* --------------------------------------------------------------------------
+ * 2. woocommerce-input-wrapper
+ *
+ * WC 11 把 input 包在 <span class="woocommerce-input-wrapper"> 裡，但
+ * 佈景與外掛的樣式表都沒有針對它的規則（實測兩邊都是 0 處命中）。
+ * 預設 span 是 inline，會讓 input 的寬度設定失效。
+ * -------------------------------------------------------------------------- */
+
+.woocommerce .woocommerce-input-wrapper {
+	display: block;
+	width: 100%;
+}
+
+/* --------------------------------------------------------------------------
+ * 3. 必填星號與選填標記
+ *
+ * 佈景只有 1 處 `required` 規則，不足以呈現正式站的樣子（紅色星號、
+ * 選填為淡色小字）。
+ * -------------------------------------------------------------------------- */
+
+.woocommerce .required {
+	color: #b22222;
+	font-weight: 700;
+	border: 0 !important;
+	text-decoration: none;
+}
+
+.woocommerce .optional {
+	color: #767676;
+	font-size: 0.9em;
+	font-weight: 400;
+}
+
+/* --------------------------------------------------------------------------
+ * 4. 運送方式清單
+ *
+ * 佈景有 4 處 woocommerce-shipping-methods 規則，但沒有清掉 ul 的
+ * 預設項目符號與縮排。
+ * -------------------------------------------------------------------------- */
+
+.woocommerce #shipping_method {
+	margin: 0;
+	padding: 0;
+	list-style: none outside;
+}
+
+.woocommerce #shipping_method li {
+	margin: 0 0 0.5em;
+	padding: 0;
+	line-height: 1.5em;
+	list-style: none outside;
+}
+
+.woocommerce #shipping_method li:last-child {
+	margin-bottom: 0;
+}
+
+.woocommerce #shipping_method .shipping_method {
+	margin-right: 0.4em;
+	vertical-align: middle;
+}
+
+/* --------------------------------------------------------------------------
+ * 5. 「運送到不同的地址」標題內的 checkbox
+ *
+ * 這個 checkbox 放在 <h3> 裡，若不調整會繼承標題的字重與大小。
+ * -------------------------------------------------------------------------- */
+
+.woocommerce #ship-to-different-address .woocommerce-form__label-for-checkbox {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.5em;
+	cursor: pointer;
+	font-weight: inherit;
+	margin: 0;
+}
+
+.woocommerce #ship-to-different-address .woocommerce-form__input-checkbox {
+	margin: 0;
+	vertical-align: middle;
+}
+
+/* --------------------------------------------------------------------------
+ * 6. 選了超商取貨時隱藏地址欄位
+ *
+ * 對應正式站 ry-woocommerce-tools 的 `ry-cvs-hide` 行為：選超商取貨後
+ * 收件地址欄位會被隱藏並改為非必填，改由門市資訊代替。
+ * 由 checkout.js 加上 is-hidden 而不是直接操作 style，方便日後改用
+ * 動畫或改變隱藏策略。
+ * -------------------------------------------------------------------------- */
+
+.woocommerce .form-row.ry-cvs-hide.is-hidden {
+	display: none;
+}
+
+/* --------------------------------------------------------------------------
+ * 7. 購物車總計表格的列標題（小計／貨件／總計）擠成逐字換行
+ *
+ * 佈景 assets/css/woo/woocommerce.css 的 `.cart-collaterals tr th` 只設
+ * font-size/letter-spacing/text-transform，完全沒有限制 white-space 或給
+ * 最小寬度——這張表在這個版型裡是被塞進較窄的右側欄位（table-layout: auto
+ * 會盡量把權重讓給右邊的金額/選項欄），2 個中文字的標題在這個寬度下容易
+ * 剛好被瀏覽器逐字換行（"小" 換行 "計"），不是佈景沒載入，是這張表原本
+ * 就沒有防呆——正式站沒踩到多半是因為容器寬度剛好比較寬，不代表這條規則
+ * 用不到。
+ * -------------------------------------------------------------------------- */
+
+.woocommerce .cart-collaterals tr th {
+	white-space: nowrap;
+	min-width: 3.5em;
+}

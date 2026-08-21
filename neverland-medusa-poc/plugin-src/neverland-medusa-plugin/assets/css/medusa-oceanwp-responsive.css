@@ -1,0 +1,37 @@
+/*
+ * Neverland Medusa Bridge — Phase 7 responsive breakpoints.
+ *
+ * Breakpoints and behavior copied from OceanWP's real responsive rules
+ * in wp-content/themes/oceanwp/assets/css/woo/woocommerce.css:
+ * - Archive grid: tablet 481-768px, mobile <=480px column-count overrides
+ *   (`.tablet-N-col`/`.mobile-N-col`). We use a fixed 3/2/1 column scheme
+ *   (3 matches OceanWP's own default `ocean_woocommerce_shop_columns`
+ *   theme_mod) rather than replicating the full N-column selector system,
+ *   since nothing in this plugin exposes a per-page column-count setting.
+ * - Single product: images/summary stack at <=767px, matching OceanWP's
+ *   own single-product breakpoint exactly.
+ */
+
+@media only screen and (min-width: 481px) and (max-width: 768px) {
+	.nvmd-product-grid {
+		grid-template-columns: repeat(2, 1fr);
+	}
+}
+
+@media only screen and (max-width: 480px) {
+	.nvmd-product-grid {
+		grid-template-columns: 1fr;
+	}
+}
+
+@media only screen and (max-width: 767px) {
+	.nvmd-product-single__gallery,
+	.nvmd-product-single__summary {
+		float: none;
+		width: 100% !important;
+	}
+
+	.nvmd-product-single__gallery {
+		text-align: center;
+	}
+}

@@ -1,0 +1,1083 @@
+<?php
+/**
+ * Thin HTTP client for the Medusa v2 Store API.
+ *
+ * Phase 1 added read-only GET helpers (products, regions). Phase 2 adds the
+ * write side of the Store API: cart creation, line items, customer/shipping
+ * info, payment collections/sessions, and cart completion, so a visitor can
+ * complete an end-to-end checkout that creates a real Medusa order. Phase 3
+ * adds a product-categories GET helper, used by the Elementor "Medusa
+ * Product Grid" widget's category filter control.
+ */
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+class Neverland_Medusa_Client {
+
+	/**
+	 * Prefix used for all transients created by this plugin, so they can be
+	 * bulk-flushed from the settings page.
+	 */
+	const CACHE_PREFIX = 'nvmd_';
+
+	/** @var string */
+	protected $base_url;
+
+	/** @var string */
+	protected $publishable_key;
+
+	/** @var int */
+	protected $cache_ttl;
+
+	public function __construct() {
+		$settings = get_option( 'neverland_medusa_settings', array() );
+		// Runtime variables are the safe deployment default: staging and
+		// production can point at their own Medusa service without storing a
+		// connection secret in the WordPress database. The admin settings page
+		// still intentionally wins when an administrator explicitly overrides
+		// either value.
+		$environment_base_url        = getenv( 'MEDUSA_BASE_URL' );
+		$environment_publishable_key = getenv( 'MEDUSA_PUBLISHABLE_KEY' );
+
+		$this->base_url = ! empty( $settings['base_url'] )
+			? untrailingslashit( $settings['base_url'] )
+			: ( $environment_base_url ? untrailingslashit( $environment_base_url ) : 'http://host.docker.internal:9000' );
+
+		$this->publishable_key = ! empty( $settings['publishable_key'] )
+			? $settings['publishable_key']
+			: ( $environment_publishable_key ? $environment_publishable_key : '' );
+
+		$this->cache_ttl = isset( $settings['cache_ttl'] ) && '' !== $settings['cache_ttl']
+			? (int) $settings['cache_ttl']
+			: 300;
+	}
+
+	/**
+	 * Fetch a list of products from the Medusa Store API.
+	 *
+	 * @param array $args Optional query args (e.g. ['limit' => 8]).
+	 * @return array Decoded response, or ['error' => true, 'message' => ...] on failure.
+	 */
+	public function get_products( array $args = array() ) {
+		$defaults = array(
+			'limit' => 4,
+			// Newest-first by default, so a product just added in the Medusa
+			// admin appears at the front of every grid immediately (subject
+			// to the plugin's transient cache TTL), instead of being sorted
+			// to the end and potentially cut off by the widget's limit.
+			'order' => '-created_at',
+		);
+		$args = wp_parse_args( $args, $defaults );
+
+		$region_id = $this->get_default_region_id();
+		if ( $region_id ) {
+			$args['region_id'] = $region_id;
+		}
+
+		return $this->request( '/store/products', $args );
+	}
+
+	/**
+	 * Convenience wrapper: fetch a single product by its handle (slug).
+	 *
+	 * @param string $handle
+	 * @return array|null Product array, or null if not found / on error.
+	 */
+	public function get_product_by_handle( string $handle ) {
+		// Existing WooCommerce URLs can contain Chinese punctuation or an old
+		// transliteration that does not match Medusa's normalized handle (for
+		// example `《neverland》jersey` → `neverland-jersey`). The migration
+		// stores that finite legacy mapping in WordPress so old bookmarks and
+		// indexed URLs render the same reusable Medusa product template.
+		$legacy_handles = get_option( 'neverland_medusa_legacy_product_handles', array() );
+		if ( is_array( $legacy_handles ) && ! empty( $legacy_handles[ $handle ] ) ) {
+			$handle = sanitize_title( $legacy_handles[ $handle ] );
+		}
+
+		$result = $this->get_products(
+			array(
+				'handle' => $handle,
+				'limit'  => 1,
+				// Store API omits metadata and the images gallery from its
+				// default field set. The reusable Elementor template uses
+				// metadata for migrated rich product content (size tables,
+				// headings, care notes) and images for the single-product
+				// thumbnail strip (Neverland_Medusa_Product_Gallery_Widget /
+				// templates/single-product-widget.php both already loop over
+				// $product['images'] correctly — they just never received
+				// more than the single `thumbnail` fallback because this
+				// call never asked for the gallery). `*images` mirrors the
+				// already-working `*categories` expansion below, additive
+				// alongside the default product/variant fields.
+				'fields' => '+metadata,*categories,*images',
+			)
+		);
+
+		if ( ! empty( $result['error'] ) ) {
+			return $result;
+		}
+
+		if ( ! empty( $result['products'] ) && is_array( $result['products'] ) ) {
+			return $result['products'][0];
+		}
+
+		return null;
+	}
+
+	/**
+	 * Phase 4 (Task P — "相關商品" / related products on the single-product
+	 * page). Medusa has no built-in "related products" concept, so this
+	 * approximates WooCommerce's version of it: other products sharing a
+	 * category with the given product, excluding the product itself.
+	 *
+	 * A separate lightweight request for the product's categories (rather
+	 * than adding `*categories` to get_product_by_handle()'s default
+	 * fields) — Medusa's `fields` param replaces the default field set
+	 * entirely, so widening it there risks silently dropping the
+	 * `options`/`variants` data the single-product widget's variant
+	 * selector already depends on.
+	 *
+	 * @param string $product_id
+	 * @param int    $limit
+	 * @return array Plain product array (possibly empty), never an error
+	 *               shape — a related-products section failing shouldn't
+	 *               break the rest of the page, so failures degrade to "no
+	 *               related products" rather than surfacing an error.
+	 */
+	public function get_related_products( string $product_id, int $limit = 4 ): array {
+		$detail = $this->request(
+			"/store/products/{$product_id}",
+			array( 'fields' => 'id,*categories' )
+		);
+
+		$categories = $detail['product']['categories'] ?? array();
+		if ( ! empty( $detail['error'] ) || empty( $categories ) ) {
+			return array();
+		}
+
+		// Prefer a more specific category over the broad brand-wide
+		// "Neverland" catch-all, when the product has more than one —
+		// same reasoning as the category dedup issue noted in the
+		// migration guide (TOP vs NL-Top vs Neverland all overlapping).
+		$category_id = null;
+		foreach ( $categories as $category ) {
+			if ( 'neverland' !== strtolower( $category['handle'] ?? '' ) ) {
+				$category_id = $category['id'];
+				break;
+			}
+		}
+		if ( ! $category_id ) {
+			$category_id = $categories[0]['id'];
+		}
+
+		$result = $this->get_products(
+			array(
+				'category_id' => $category_id,
+				'limit'       => $limit + 1, // +1 headroom to exclude self below.
+			)
+		);
+
+		if ( ! empty( $result['error'] ) || empty( $result['products'] ) ) {
+			return array();
+		}
+
+		$related = array_values(
+			array_filter(
+				$result['products'],
+				static function ( $product ) use ( $product_id ) {
+					return ( $product['id'] ?? null ) !== $product_id;
+				}
+			)
+		);
+
+		return array_slice( $related, 0, $limit );
+	}
+
+	/**
+	 * Fetch the list of product categories from the Medusa Store API, e.g.
+	 * to populate the Elementor "Category" filter control on the product
+	 * grid widget (Phase 3). Cached the same way as get_products().
+	 *
+	 * @param array $args Optional query args (e.g. ['limit' => 100]).
+	 * @return array ['product_categories' => [...]] on success, or an ['error' => true, ...] shape.
+	 */
+	public function get_categories( array $args = array() ) {
+		$defaults = array(
+			'limit' => 100,
+		);
+		$args = wp_parse_args( $args, $defaults );
+
+		return $this->request( '/store/product-categories', $args );
+	}
+
+	/**
+	 * Return the number of Medusa products assigned to each category.
+	 *
+	 * Medusa's category endpoint deliberately does not expose a product total.
+	 * Fetch the small product catalogue once (with category relations only) and
+	 * calculate those totals here, rather than making one Store API request per
+	 * sidebar row.  The normal Store API transient cache applies to every page
+	 * of this query, so a cached storefront render adds no API traffic.
+	 *
+	 * @return array<string,int> Map of Medusa category ID to visible product count.
+	 */
+	public function get_category_product_counts(): array {
+		$counts = array();
+		$limit  = 100;
+		$offset = 0;
+
+		// Paginate so the sidebar remains accurate after the catalogue grows
+		// beyond Medusa's standard maximum page size.
+		for ( $page = 0; $page < 50; $page++ ) {
+			$result = $this->get_products(
+				array(
+					'limit'  => $limit,
+					'offset' => $offset,
+					'fields' => 'id,*categories',
+				)
+			);
+
+			if ( ! empty( $result['error'] ) || empty( $result['products'] ) || ! is_array( $result['products'] ) ) {
+				break;
+			}
+
+			foreach ( $result['products'] as $product ) {
+				foreach ( $product['categories'] ?? array() as $category ) {
+					$category_id = $category['id'] ?? '';
+					if ( $category_id ) {
+						$counts[ $category_id ] = ( $counts[ $category_id ] ?? 0 ) + 1;
+					}
+				}
+			}
+
+			$received = count( $result['products'] );
+			$offset  += $received;
+			if ( $received < $limit || $offset >= (int) ( $result['count'] ?? 0 ) ) {
+				break;
+			}
+		}
+
+		return $counts;
+	}
+
+	/**
+	 * Deletes every transient this plugin has ever created (matched by
+	 * CACHE_PREFIX). Shared by the settings page's manual "flush cache now"
+	 * button and includes/class-cache-flush-endpoint.php's webhook receiver,
+	 * so there is exactly one place that knows the transient naming scheme.
+	 *
+	 * Deliberately a blunt "flush everything", not surgical per-product
+	 * invalidation: cache keys are md5(full request URL including query
+	 * args), so the same product/category data can live under many
+	 * different keys (different `fields`, `limit`, region, etc.) — tracking
+	 * which keys correspond to a given change would need its own registry.
+	 * This also incidentally clears unrelated `nvmd_`-prefixed transients
+	 * (e.g. class-member-controller.php's login/register rate-limit
+	 * counters) — accepted the same way the existing manual flush button
+	 * already does, not a new tradeoff introduced here.
+	 */
+	public static function flush_cache() {
+		global $wpdb;
+
+		$like_transient         = $wpdb->esc_like( '_transient_' . self::CACHE_PREFIX ) . '%';
+		$like_transient_timeout = $wpdb->esc_like( '_transient_timeout_' . self::CACHE_PREFIX ) . '%';
+
+		$wpdb->query(
+			$wpdb->prepare(
+				"DELETE FROM {$wpdb->options} WHERE option_name LIKE %s OR option_name LIKE %s",
+				$like_transient,
+				$like_transient_timeout
+			)
+		);
+	}
+
+	/**
+	 * Fetch (and cache for 1 hour) the id of the store's default region.
+	 * Medusa v2 requires a region_id to calculate prices on /store/products,
+	 * and the cart controller reuses this same cached id to create carts.
+	 *
+	 * Prefers a TWD-currency region (Neverland's real storefront currency)
+	 * over whichever region happens to be listed first — the Medusa demo
+	 * seed data ships an EUR region, and a Taiwan/TWD region was added
+	 * later (Phase 3 order-migration work); without this preference the
+	 * storefront would keep showing EUR-labeled prices.
+	 *
+	 * @return string|null
+	 */
+	public function get_default_region_id() {
+		$cache_key = self::CACHE_PREFIX . 'default_region_id';
+		$cached    = get_transient( $cache_key );
+
+		if ( false !== $cached ) {
+			return $cached ?: null;
+		}
+
+		$result = $this->request( '/store/regions', array(), false );
+
+		$region_id = null;
+		if ( empty( $result['error'] ) && ! empty( $result['regions'] ) ) {
+			foreach ( $result['regions'] as $region ) {
+				if ( 'twd' === ( $region['currency_code'] ?? '' ) ) {
+					$region_id = $region['id'];
+					break;
+				}
+			}
+			if ( ! $region_id ) {
+				$region_id = $result['regions'][0]['id'] ?? null;
+			}
+		}
+
+		// Cache even a null result briefly-ish by caching empty string, so we
+		// don't hammer the API if regions are temporarily unavailable.
+		set_transient( $cache_key, $region_id ? $region_id : '', HOUR_IN_SECONDS );
+
+		return $region_id;
+	}
+
+	/**
+	 * Perform a cached GET request against the Medusa Store API.
+	 *
+	 * @param string $path      API path, e.g. '/store/products'.
+	 * @param array  $args      Query string args.
+	 * @param bool   $use_cache Whether to use the transient cache.
+	 * @return array Decoded JSON body as an array, or an ['error' => true, ...] shape.
+	 */
+	private function request( string $path, array $args = array(), bool $use_cache = true ) {
+		$url = add_query_arg( $args, $this->base_url . $path );
+
+		$cache_key = self::CACHE_PREFIX . md5( $url );
+
+		if ( $use_cache ) {
+			$cached = get_transient( $cache_key );
+			if ( false !== $cached ) {
+				return $cached;
+			}
+		}
+
+		$response = wp_remote_get(
+			$url,
+			array(
+				'timeout' => 8,
+				'headers' => array(
+					'x-publishable-api-key' => $this->publishable_key,
+					'Accept'                => 'application/json',
+				),
+			)
+		);
+
+		if ( is_wp_error( $response ) ) {
+			return array(
+				'error'   => true,
+				'message' => $response->get_error_message(),
+			);
+		}
+
+		$code = wp_remote_retrieve_response_code( $response );
+		$body = wp_remote_retrieve_body( $response );
+
+		if ( $code < 200 || $code >= 300 ) {
+			return $this->build_error_response( $code, $body );
+		}
+
+		$decoded = json_decode( $body, true );
+
+		if ( null === $decoded && JSON_ERROR_NONE !== json_last_error() ) {
+			return array(
+				'error'   => true,
+				'message' => __( 'Could not decode Medusa API response as JSON.', 'neverland-medusa' ),
+			);
+		}
+
+		if ( $use_cache ) {
+			set_transient( $cache_key, $decoded, $this->cache_ttl );
+		}
+
+		return $decoded;
+	}
+
+	/**
+	 * Perform a JSON POST request against the Medusa Store API. Used for
+	 * every write operation in the cart/checkout flow (Phase 2). Never
+	 * cached, since these are state-changing calls.
+	 *
+	 * @param string $path API path, e.g. '/store/carts'.
+	 * @param array  $body Request body, will be JSON-encoded.
+	 * @return array Decoded JSON body as an array, or an ['error' => true, ...] shape.
+	 */
+	private function post( string $path, array $body = array() ) {
+		$url = $this->base_url . $path;
+
+		$response = wp_remote_post(
+			$url,
+			array(
+				'timeout' => 10,
+				'headers' => array(
+					'x-publishable-api-key' => $this->publishable_key,
+					'Content-Type'          => 'application/json',
+					'Accept'                => 'application/json',
+				),
+				'body'    => wp_json_encode( $body ),
+			)
+		);
+
+		if ( is_wp_error( $response ) ) {
+			return array(
+				'error'   => true,
+				'message' => $response->get_error_message(),
+			);
+		}
+
+		$code         = wp_remote_retrieve_response_code( $response );
+		$response_body = wp_remote_retrieve_body( $response );
+
+		if ( $code < 200 || $code >= 300 ) {
+			return $this->build_error_response( $code, $response_body );
+		}
+
+		$decoded = json_decode( $response_body, true );
+
+		if ( null === $decoded && JSON_ERROR_NONE !== json_last_error() ) {
+			return array(
+				'error'   => true,
+				'message' => __( 'Could not decode Medusa API response as JSON.', 'neverland-medusa' ),
+			);
+		}
+
+		return $decoded;
+	}
+
+	/**
+	 * @param string $path
+	 * @param array  $body 大部分 DELETE 端點不需要 body（例如
+	 *               remove_line_item()），但 promotions 端點的 DELETE 要求
+	 *               body 帶 `{"promo_codes": [...]}` 才知道要拿掉哪一組代碼
+	 *               ——已用真實 staging 環境驗證過這個端點確實吃 DELETE + body。
+	 * @return array 對於刪除 line item，Medusa 回傳的形狀是
+	 *               `['id' => ..., 'object' => 'line-item', 'deleted' => true,
+	 *               'parent' => [...cart...]]`——**不是** `['cart' => ...]`，
+	 *               已用真實 staging 環境對照過（見 remove_line_item() 的呼叫端
+	 *               怎麼讀 'parent'）。呼叫端不要假設是 'cart' 鍵。促銷碼的
+	 *               DELETE 則回一般的 `['cart' => ...]` 形狀，兩者不一樣。
+	 */
+	private function delete( string $path, array $body = array() ) {
+		$url = $this->base_url . $path;
+
+		$args = array(
+			'method'  => 'DELETE',
+			'timeout' => 10,
+			'headers' => array(
+				'x-publishable-api-key' => $this->publishable_key,
+				'Accept'                => 'application/json',
+			),
+		);
+
+		if ( $body ) {
+			$args['headers']['Content-Type'] = 'application/json';
+			$args['body']                    = wp_json_encode( $body );
+		}
+
+		$response = wp_remote_request( $url, $args );
+
+		if ( is_wp_error( $response ) ) {
+			return array(
+				'error'   => true,
+				'message' => $response->get_error_message(),
+			);
+		}
+
+		$code          = wp_remote_retrieve_response_code( $response );
+		$response_body = wp_remote_retrieve_body( $response );
+
+		if ( $code < 200 || $code >= 300 ) {
+			return $this->build_error_response( $code, $response_body );
+		}
+
+		$decoded = json_decode( $response_body, true );
+
+		if ( null === $decoded && JSON_ERROR_NONE !== json_last_error() ) {
+			return array(
+				'error'   => true,
+				'message' => __( 'Could not decode Medusa API response as JSON.', 'neverland-medusa' ),
+			);
+		}
+
+		return $decoded;
+	}
+
+	/**
+	 * Build a consistent ['error' => true, ...] shape from a non-2xx HTTP
+	 * response, surfacing Medusa's own JSON error message (usually
+	 * {"type": "...", "message": "..."}) instead of a generic failure, so
+	 * the cart/checkout UI can show the visitor something useful (e.g.
+	 * "Shipping Options are invalid for cart.").
+	 *
+	 * @param int    $code HTTP status code.
+	 * @param string $body Raw response body.
+	 * @return array
+	 */
+	private function build_error_response( int $code, string $body ) {
+		$decoded_body   = json_decode( $body, true );
+		$medusa_message = ( is_array( $decoded_body ) && ! empty( $decoded_body['message'] ) )
+			? $decoded_body['message']
+			: wp_strip_all_tags( substr( $body, 0, 200 ) );
+
+		return array(
+			'error'   => true,
+			'code'    => $code,
+			'message' => sprintf(
+				/* translators: 1: HTTP status code, 2: error message from the Medusa API */
+				__( 'Medusa API returned HTTP %1$d: %2$s', 'neverland-medusa' ),
+				$code,
+				$medusa_message
+			),
+		);
+	}
+
+	/**
+	 * Create a new cart in the given region.
+	 *
+	 * @param string $region_id
+	 * @return array ['cart' => [...]] on success, or an error shape.
+	 */
+	public function create_cart( string $region_id ) {
+		return $this->post( '/store/carts', array( 'region_id' => $region_id ) );
+	}
+
+	/**
+	 * Re-fetch the current state of a cart, e.g. after adding items or to
+	 * render it on the cart/checkout pages.
+	 *
+	 * @param string $cart_id
+	 * @return array ['cart' => [...]] on success, or an error shape (a bad
+	 *               or expired cart id typically comes back as a 404 with
+	 *               ['error' => true, 'code' => 404, ...]).
+	 */
+	public function get_cart( string $cart_id ) {
+		return $this->request( "/store/carts/{$cart_id}", array(), false );
+	}
+
+	/**
+	 * Add a line item (product variant + quantity) to a cart.
+	 *
+	 * @param string $cart_id
+	 * @param string $variant_id
+	 * @param int    $quantity
+	 * @return array ['cart' => [...]] on success, or an error shape.
+	 */
+	public function add_line_item( string $cart_id, string $variant_id, int $quantity = 1 ) {
+		return $this->post(
+			"/store/carts/{$cart_id}/line-items",
+			array(
+				'variant_id' => $variant_id,
+				'quantity'   => $quantity,
+			)
+		);
+	}
+
+	/**
+	 * Remove a line item from a cart entirely.
+	 *
+	 * @param string $cart_id
+	 * @param string $line_item_id
+	 * @return array ⚠️ 成功時的形狀是
+	 *               `['id' => ..., 'deleted' => true, 'parent' => [...cart...]]`，
+	 *               呼叫端要讀 `['parent']` 取更新後的購物車，**不是** `['cart']`
+	 *               ——已用真實 staging 環境的 DELETE 回應核對過，不是照其他
+	 *               端點的形狀推測的。
+	 */
+	public function remove_line_item( string $cart_id, string $line_item_id ) {
+		return $this->delete( "/store/carts/{$cart_id}/line-items/{$line_item_id}" );
+	}
+
+	/**
+	 * Change a line item's quantity (WooCommerce cart page's "更新購物車").
+	 *
+	 * @param string $cart_id
+	 * @param string $line_item_id
+	 * @param int    $quantity
+	 * @return array ['cart' => [...]] on success, or an error shape.
+	 */
+	public function update_line_item_quantity( string $cart_id, string $line_item_id, int $quantity ) {
+		return $this->post(
+			"/store/carts/{$cart_id}/line-items/{$line_item_id}",
+			array( 'quantity' => $quantity )
+		);
+	}
+
+	/**
+	 * Apply a promotion/coupon code to a cart.
+	 *
+	 * @param string $cart_id
+	 * @param string $code
+	 * @return array ['cart' => [...]] on success. On an invalid/expired code,
+	 *               Medusa responds with HTTP 400 and
+	 *               `{"type":"invalid_data","message":"..."}` (not a 404) —
+	 *               already verified against staging — so the error shape's
+	 *               'message' is safe to show to the visitor as-is.
+	 */
+	public function add_promotion_code( string $cart_id, string $code ) {
+		return $this->post(
+			"/store/carts/{$cart_id}/promotions",
+			array( 'promo_codes' => array( $code ) )
+		);
+	}
+
+	/**
+	 * Remove a previously-applied promotion/coupon code from a cart.
+	 *
+	 * @param string $cart_id
+	 * @param string $code
+	 * @return array ['cart' => [...]] on success, or an error shape.
+	 */
+	public function remove_promotion_code( string $cart_id, string $code ) {
+		return $this->delete(
+			"/store/carts/{$cart_id}/promotions",
+			array( 'promo_codes' => array( $code ) )
+		);
+	}
+
+	/**
+	 * Attach the customer's email and shipping address to a cart.
+	 *
+	 * @param string $cart_id
+	 * @param string $email
+	 * @param array  $shipping_address Expects keys like first_name,
+	 *                                 last_name, address_1, city,
+	 *                                 postal_code, country_code (lowercase
+	 *                                 2-letter ISO code, e.g. 'fr').
+	 * @return array ['cart' => [...]] on success, or an error shape.
+	 */
+	public function set_customer_info( string $cart_id, string $email, array $shipping_address, string $token = '' ) {
+		$body = array(
+			'email'            => $email,
+			'shipping_address' => $shipping_address,
+		);
+
+		if ( '' !== $token ) {
+			return $this->api_request( 'POST', "/store/carts/{$cart_id}", $body, array(), $token );
+		}
+
+		return $this->post( "/store/carts/{$cart_id}", $body );
+	}
+
+	/**
+	 * Patch arbitrary fields on a cart.
+	 *
+	 * 目前只用來寫 metadata（Line ID、訂單備註、之後的超商門市資訊等
+	 * Medusa 沒有原生欄位的資料）。刻意不限制可傳的鍵，讓呼叫端決定，
+	 * 但呼叫端要自己確保鍵名是 Medusa 認得的。
+	 *
+	 * @param string $cart_id
+	 * @param array  $body    要更新的欄位，例如 ['metadata' => [...]]
+	 * @param string $token   會員 token；訪客留空。
+	 * @return array ['cart' => [...]] on success, or an error shape.
+	 */
+	public function update_cart( string $cart_id, array $body, string $token = '' ) {
+		if ( '' !== $token ) {
+			return $this->api_request( 'POST', "/store/carts/{$cart_id}", $body, array(), $token );
+		}
+
+		return $this->post( "/store/carts/{$cart_id}", $body );
+	}
+
+	/**
+	 * List the shipping options available for a cart (depends on the
+	 * cart's region/address). Not cached: availability can depend on the
+	 * cart's current shipping address.
+	 *
+	 * `fields=+metadata` is required to tell CVS-pickup options apart from
+	 * plain delivery ones — `scripts/setup-cvs-shipping.js` stamps
+	 * `metadata.ecpay_logistics_sub_type` (e.g. `UNIMARTC2C`) on the two
+	 * 超商取貨 options; without asking for it explicitly the Store API
+	 * omits `metadata` entirely (verified against staging, not assumed).
+	 *
+	 * @param string $cart_id
+	 * @return array ['shipping_options' => [...]] on success, or an error shape.
+	 */
+	public function get_shipping_options( string $cart_id ) {
+		return $this->request(
+			'/store/shipping-options',
+			array(
+				'cart_id' => $cart_id,
+				'fields'  => '+metadata',
+			),
+			false
+		);
+	}
+
+	/**
+	 * URL that starts the ECPay CVS 電子地圖選店 redirect for a cart.
+	 *
+	 * Not an API call in the request()/api_request() sense — it's a plain
+	 * URL the visitor's browser navigates to directly. The Medusa-side
+	 * route (`GET /ecpay/logistics/map`) itself returns a full HTML page
+	 * that auto-submits a POST straight to ECPay, so there is nothing for
+	 * this plugin to build a form for; a plain `<a href>` is enough.
+	 *
+	 * @param string $cart_id
+	 * @param string $logistics_sub_type e.g. `UNIMARTC2C`（7-11）、`FAMIC2C`（全家）。
+	 * @return string
+	 */
+	public function get_cvs_map_url( string $cart_id, string $logistics_sub_type ) {
+		return add_query_arg(
+			array(
+				'cart_id'  => $cart_id,
+				'sub_type' => $logistics_sub_type,
+			),
+			$this->base_url . '/ecpay/logistics/map'
+		);
+	}
+
+	/**
+	 * Select a shipping method for a cart.
+	 *
+	 * @param string $cart_id
+	 * @param string $option_id
+	 * @return array ['cart' => [...]] on success, or an error shape.
+	 */
+	public function add_shipping_method( string $cart_id, string $option_id ) {
+		return $this->post(
+			"/store/carts/{$cart_id}/shipping-methods",
+			array( 'option_id' => $option_id )
+		);
+	}
+
+	/**
+	 * Create a payment collection for a cart. Must happen before a payment
+	 * session can be initialized.
+	 *
+	 * @param string $cart_id
+	 * @return array ['payment_collection' => [...]] on success, or an error shape.
+	 */
+	public function create_payment_collection( string $cart_id ) {
+		return $this->post( '/store/payment-collections', array( 'cart_id' => $cart_id ) );
+	}
+
+	/**
+	 * Initialize a payment session on a payment collection using the given
+	 * provider.
+	 *
+	 * Two providers are in play:
+	 * - 'pp_ecpay_ecpay'    — 綠界 ECPay，真實金流。回傳的 session data 會含
+	 *                         `params`（已算好 CheckMacValue 的表單欄位）與
+	 *                         `action_url`（綠界付款頁），前台要把它 render 成
+	 *                         自動送出的表單把消費者導過去。
+	 * - 'pp_system_default' — Medusa 內建的測試用付款方式，會立即授權、不動到
+	 *                         任何真實金錢。Phase 2 用它驗證流程機制，現在保留
+	 *                         下來當作不想觸發真實金流時的測試路徑。
+	 *
+	 * @param string $payment_collection_id
+	 * @param string $provider_id
+	 * @return array ['payment_collection' => [...]] on success, or an error shape.
+	 */
+	/**
+	 * @param string $payment_collection_id
+	 * @param string $provider_id
+	 * @param array  $data 傳給 provider 的額外資料。綠界用它接收顧客選的
+	 *                     付款方式（`choose_payment` = Credit / ATM / BARCODE）。
+	 *                     留空時 provider 會採用自己的預設。
+	 * @return array
+	 */
+	public function create_payment_session( string $payment_collection_id, string $provider_id, array $data = array() ) {
+		$body = array( 'provider_id' => $provider_id );
+
+		if ( $data ) {
+			$body['data'] = $data;
+		}
+
+		return $this->post(
+			"/store/payment-collections/{$payment_collection_id}/payment-sessions",
+			$body
+		);
+	}
+
+	/**
+	 * Complete a cart. On success this creates a real Medusa order and the
+	 * cart cannot be reused afterwards.
+	 *
+	 * @param string $cart_id
+	 * @return array ['type' => 'order', 'order' => [...]] on success, or an error shape.
+	 */
+	public function complete_cart( string $cart_id ) {
+		return $this->post( "/store/carts/{$cart_id}/complete", array() );
+	}
+
+	/**
+	 * Look up a completed order by id, e.g. to render the order
+	 * confirmation page after checkout.
+	 *
+	 * @param string $order_id
+	 * @return array ['order' => [...]] on success, or an error shape.
+	 */
+	public function get_order( string $order_id ) {
+		// `+metadata` 是為了拿到 `metadata.order_code`（對外顯示用訂單編號，
+		// 見 Medusa 端 workflows/steps/assign-order-code.ts）——Store API
+		// 預設不會回傳 metadata，見 get_shipping_options() 同樣的說明。
+		return $this->request(
+			"/store/orders/{$order_id}",
+			array( 'fields' => '+metadata' ),
+			false
+		);
+	}
+
+	/**
+	 * Look up an order by ECPay's MerchantTradeNo, for the browser landing
+	 * on OrderResultURL right after paying at ECPay.
+	 *
+	 * At that point we only have MerchantTradeNo (from ECPay's POST body) —
+	 * no Medusa order id, no payment session id. This calls the Medusa
+	 * backend's `GET /store/ecpay/order-by-merchant-trade-no`, which walks
+	 * MerchantTradeNo -> payment session -> payment collection -> order for
+	 * us server-side.
+	 *
+	 * Never cached: this is checked right after payment, when a stale
+	 * "pending" result would make a customer refresh forever even after
+	 * the real order has appeared.
+	 *
+	 * @param string $merchant_trade_no
+	 * @return array ['status' => 'found', 'order' => [...]]
+	 *               or ['status' => 'pending', 'reason' => '...']
+	 *               or an ['error' => true, ...] shape on request failure.
+	 */
+	public function get_order_by_merchant_trade_no( string $merchant_trade_no ) {
+		return $this->request(
+			'/store/ecpay/order-by-merchant-trade-no',
+			array( 'merchant_trade_no' => $merchant_trade_no ),
+			false
+		);
+	}
+
+	/**
+	 * Register a Medusa customer identity and customer record, then obtain a
+	 * normal customer JWT. Existing guest customers with the same email are
+	 * handled by Medusa's customer-account workflow.
+	 */
+	public function register_customer( string $email, string $password, string $first_name, string $last_name = '' ) {
+		$identity = $this->api_request(
+			'POST',
+			'/auth/customer/emailpass/register',
+			array( 'email' => $email, 'password' => $password ),
+			array(),
+			'',
+			false
+		);
+
+		if ( ! empty( $identity['error'] ) || empty( $identity['token'] ) ) {
+			return $identity;
+		}
+
+		$customer = $this->api_request(
+			'POST',
+			'/store/customers',
+			array(
+				'email'      => $email,
+				'first_name' => $first_name,
+				'last_name'  => $last_name,
+			),
+			array(),
+			$identity['token']
+		);
+
+		if ( ! empty( $customer['error'] ) ) {
+			return $customer;
+		}
+
+		$login = $this->login_customer( $email, $password );
+		if ( ! empty( $login['error'] ) ) {
+			return $login;
+		}
+
+		$login['customer'] = $customer['customer'] ?? null;
+		return $login;
+	}
+
+	public function login_customer( string $email, string $password ) {
+		return $this->api_request(
+			'POST',
+			'/auth/customer/emailpass',
+			array( 'email' => $email, 'password' => $password ),
+			array(),
+			'',
+			false
+		);
+	}
+
+	public function get_current_customer( string $token ) {
+		return $this->api_request( 'GET', '/store/customers/me', array(), array(), $token );
+	}
+
+	public function get_customer_orders( string $token, int $limit = 100 ) {
+		return $this->api_request(
+			'GET',
+			'/store/orders',
+			array(),
+			array(
+				'limit'  => $limit,
+				'order'  => '-created_at',
+				'fields' => 'id,display_id,metadata,email,total,currency_code,created_at,*items',
+			),
+			$token
+		);
+	}
+
+	public function transfer_cart_to_customer( string $cart_id, string $token ) {
+		return $this->api_request( 'POST', "/store/carts/{$cart_id}/customer", array(), array(), $token );
+	}
+
+	/**
+	 * Step 1 of Medusa's built-in forgot-password flow. Always returns 201
+	 * regardless of whether the email exists (Medusa's own design, to avoid
+	 * leaking account existence) — the controller must not undo that by
+	 * showing a different message for a real vs. unknown email.
+	 */
+	public function request_password_reset( string $email ) {
+		return $this->api_request(
+			'POST',
+			'/auth/customer/emailpass/reset-password',
+			array( 'identifier' => $email ),
+			array(),
+			'',
+			false
+		);
+	}
+
+	/**
+	 * Step 2 of the forgot-password flow. `$reset_token` is the short-lived
+	 * (15 minute) JWT emailed to the customer — passed as a bearer token,
+	 * not a normal login session token. No old-password check: possession
+	 * of the JWT is the proof of identity (see Medusa's own
+	 * `/auth/[actor_type]/[auth_provider]/update` route).
+	 */
+	public function set_new_password( string $reset_token, string $new_password ) {
+		return $this->api_request(
+			'POST',
+			'/auth/customer/emailpass/update',
+			array( 'password' => $new_password ),
+			array(),
+			$reset_token,
+			false
+		);
+	}
+
+	/**
+	 * Requests Medusa to (re)send an email-verification code. Requires the
+	 * customer's own logged-in token — Medusa's `/auth/verification/request`
+	 * route resolves `entity_id`/`auth_identity_id` from that token's auth
+	 * context, not from an arbitrary caller-supplied value.
+	 */
+	public function request_email_verification( string $token, string $email ) {
+		return $this->api_request(
+			'POST',
+			'/auth/verification/request',
+			array(
+				'entity_id'     => $email,
+				'entity_type'   => 'customer',
+				'code_provider' => 'token',
+			),
+			array(),
+			$token
+		);
+	}
+
+	/**
+	 * Confirms an email-verification code from the emailed link. No token
+	 * needed — a visitor can click the link and confirm without being
+	 * logged in (Medusa's own route allows unauthenticated confirmation).
+	 */
+	public function confirm_email_verification( string $code ) {
+		return $this->api_request(
+			'POST',
+			'/auth/verification/confirm',
+			array( 'code' => $code, 'code_provider' => 'token' ),
+			array(),
+			'',
+			false
+		);
+	}
+
+	/**
+	 * Updates the logged-in customer's own profile fields (name, phone,
+	 * company_name, metadata). Email is deliberately not settable here —
+	 * it belongs to the Auth Module identity, not the Customer Module
+	 * profile, and changing it is a separate (not yet built) flow.
+	 */
+	public function update_customer( string $token, array $payload ) {
+		return $this->api_request( 'POST', '/store/customers/me', $payload, array(), $token );
+	}
+
+	public function list_addresses( string $token ) {
+		return $this->api_request( 'GET', '/store/customers/me/addresses', array(), array(), $token );
+	}
+
+	public function create_address( string $token, array $payload ) {
+		return $this->api_request( 'POST', '/store/customers/me/addresses', $payload, array(), $token );
+	}
+
+	public function update_address( string $token, string $address_id, array $payload ) {
+		return $this->api_request( 'POST', "/store/customers/me/addresses/{$address_id}", $payload, array(), $token );
+	}
+
+	public function delete_address( string $token, string $address_id ) {
+		return $this->api_request( 'DELETE', "/store/customers/me/addresses/{$address_id}", array(), array(), $token );
+	}
+
+	/**
+	 * JSON API request supporting both anonymous/auth endpoints and customer
+	 * Store API calls. Customer tokens never leave the WordPress backend.
+	 */
+	private function api_request(
+		string $method,
+		string $path,
+		array $body = array(),
+		array $query = array(),
+		string $token = '',
+		bool $include_publishable_key = true
+	) {
+		$url     = add_query_arg( $query, $this->base_url . $path );
+		$headers = array(
+			'Accept'       => 'application/json',
+			'Content-Type' => 'application/json',
+		);
+
+		if ( $include_publishable_key ) {
+			$headers['x-publishable-api-key'] = $this->publishable_key;
+		}
+
+		if ( '' !== $token ) {
+			$headers['Authorization'] = 'Bearer ' . $token;
+		}
+
+		$args = array(
+			'method'  => $method,
+			'timeout' => 10,
+			'headers' => $headers,
+		);
+
+		if ( 'GET' !== $method ) {
+			// PHP encodes an empty array as `[]`, but Medusa's POST validators
+			// expect an empty JSON object (`{}`) for body-less actions such as
+			// transferring a cart to the authenticated customer.
+			$args['body'] = empty( $body ) ? '{}' : wp_json_encode( $body );
+		}
+
+		$response = wp_remote_request( $url, $args );
+		if ( is_wp_error( $response ) ) {
+			return array( 'error' => true, 'message' => $response->get_error_message() );
+		}
+
+		$code          = wp_remote_retrieve_response_code( $response );
+		$response_body = wp_remote_retrieve_body( $response );
+		if ( $code < 200 || $code >= 300 ) {
+			return $this->build_error_response( $code, $response_body );
+		}
+
+		$decoded = json_decode( $response_body, true );
+		if ( null === $decoded && JSON_ERROR_NONE !== json_last_error() ) {
+			return array( 'error' => true, 'message' => __( 'Could not decode Medusa API response as JSON.', 'neverland-medusa' ) );
+		}
+
+		return is_array( $decoded ) ? $decoded : array();
+	}
+}

@@ -10,6 +10,8 @@
 import {
   buildOrderSummaryView,
   findSessionByMerchantTradeNo,
+  getFailureReason,
+  isFailedSession,
   isValidMerchantTradeNo,
   type MerchantTradeNoLookupSession,
 } from "../lib/order-lookup"
@@ -103,6 +105,72 @@ describe("findSessionByMerchantTradeNo", () => {
   })
 })
 
+describe("isFailedSession", () => {
+  it("data.failed 為 true 時判定為失敗", () => {
+    const session: MerchantTradeNoLookupSession = {
+      id: "payses_1",
+      payment_collection_id: "paycol_1",
+      data: { merchantTradeNo: "NLAAA00001", paid: false, failed: true },
+    }
+
+    expect(isFailedSession(session)).toBe(true)
+  })
+
+  it("data.failed 為 false（付款成功)時不算失敗", () => {
+    const session: MerchantTradeNoLookupSession = {
+      id: "payses_1",
+      payment_collection_id: "paycol_1",
+      data: { merchantTradeNo: "NLAAA00001", paid: true, failed: false },
+    }
+
+    expect(isFailedSession(session)).toBe(false)
+  })
+
+  it("回呼還沒處理完（沒有 failed 欄位)不算失敗，才會落到 pending 分支", () => {
+    const session: MerchantTradeNoLookupSession = {
+      id: "payses_1",
+      payment_collection_id: "paycol_1",
+      data: { merchantTradeNo: "NLAAA00001" },
+    }
+
+    expect(isFailedSession(session)).toBe(false)
+  })
+
+  it("session 是 undefined 時不會噴例外", () => {
+    expect(isFailedSession(undefined)).toBe(false)
+  })
+})
+
+describe("getFailureReason", () => {
+  it("有 ecpay_rtn_msg 時帶出綠界原本的錯誤訊息", () => {
+    const session: MerchantTradeNoLookupSession = {
+      id: "payses_1",
+      payment_collection_id: "paycol_1",
+      data: { failed: true, ecpay_rtn_msg: "授權失敗" },
+    }
+
+    expect(getFailureReason(session)).toBe("付款失敗：授權失敗")
+  })
+
+  it("沒有 ecpay_rtn_msg 時退回通用文字，不會顯示 undefined", () => {
+    const session: MerchantTradeNoLookupSession = {
+      id: "payses_1",
+      payment_collection_id: "paycol_1",
+      data: { failed: true },
+    }
+
+    expect(getFailureReason(session)).toBe(
+      "付款失敗，請重新嘗試結帳或改用其他付款方式。"
+    )
+  })
+
+  it("session 是 undefined 時也回傳通用文字，不會噴例外", () => {
+    expect(getFailureReason(undefined)).toBe(
+      "付款失敗，請重新嘗試結帳或改用其他付款方式。"
+    )
+  })
+})
+
 describe("buildOrderSummaryView", () => {
   it("轉出白名單欄位，數字型別正確轉型", () => {
     const view = buildOrderSummaryView({
@@ -126,6 +194,7 @@ describe("buildOrderSummaryView", () => {
     expect(view).toEqual({
       order_id: "order_01M02QSM7GR3HDPT12AF2XZJ1W",
       display_id: 1042,
+      order_code: "1042",
       status: "completed",
       email: "richard@example.com",
       currency_code: "twd",
@@ -139,7 +208,87 @@ describe("buildOrderSummaryView", () => {
           unit_price: 640,
         },
       ],
+      payment_status: "not_paid",
+      payment_method: null,
+      is_async: false,
+      payment_info: null,
     })
+  })
+
+  it("帶 session 時附上付款方式、是否非同步、繳費資訊，付款狀態算成 awaiting（不是照抄 order 欄位）", () => {
+    // 這裡故意**不**在 order 上放 payment_status（真實的 query.graph() 查
+    // entity: "order" 也拿不到這個計算欄位，見 resolveOrderPaymentStatus()
+    // 的說明），確認 payment_status 完全是從 session 的 data 算出來的。
+    const view = buildOrderSummaryView(
+      {
+        id: "order_1",
+        display_id: 1,
+        status: "pending",
+        currency_code: "twd",
+        total: 380,
+        created_at: "2026-08-15T00:00:00.000Z",
+        items: [],
+      },
+      {
+        id: "payses_1",
+        payment_collection_id: "paycol_1",
+        data: {
+          payment_method: "ATM",
+          is_async: true,
+          ecpay_payment_info: {
+            method: "ATM",
+            bank_code: "812",
+            v_account: "9103522850",
+            expire_date: "2026/08/22",
+          },
+        },
+      }
+    )
+
+    expect(view.payment_status).toBe("awaiting")
+    expect(view.payment_method).toBe("ATM")
+    expect(view.is_async).toBe(true)
+    expect(view.payment_info).toEqual({
+      method: "ATM",
+      bank_code: "812",
+      v_account: "9103522850",
+      expire_date: "2026/08/22",
+    })
+  })
+
+  it("session 的 data.paid 為 true 時，付款狀態算成 authorized，不是 awaiting", () => {
+    // 這是這次在 staging 用真的 ATM 結帳測出來的地雷：舊版直接讀
+    // order.payment_status（query.graph() 對這個計算欄位一律回傳
+    // undefined，退回 "not_paid"），真正付款完成後前台會一直卡在
+    // 「待付款」畫面。改成從 session 算之後，已付款要能正確跳出 awaiting。
+    const view = buildOrderSummaryView(
+      {
+        id: "order_1",
+        display_id: 1,
+        status: "completed",
+        currency_code: "twd",
+        total: 380,
+        created_at: "2026-08-15T00:00:00.000Z",
+        items: [],
+      },
+      {
+        id: "payses_1",
+        payment_collection_id: "paycol_1",
+        data: {
+          payment_method: "ATM",
+          is_async: true,
+          paid: true,
+          ecpay_payment_info: {
+            method: "ATM",
+            bank_code: "812",
+            v_account: "9103522850",
+            expire_date: "2026/08/22",
+          },
+        },
+      }
+    )
+
+    expect(view.payment_status).toBe("authorized")
   })
 
   it("display_id 是字串時（bigint 欄位常見情況）也正確轉成數字", () => {
@@ -158,6 +307,21 @@ describe("buildOrderSummaryView", () => {
 
     expect(view.display_id).toBe(1042)
     expect(typeof view.display_id).toBe("number")
+  })
+
+  it("有 metadata.order_code 時優先使用，不使用 display_id 的 fallback", () => {
+    const view = buildOrderSummaryView({
+      id: "order_1",
+      display_id: 1042,
+      status: "completed",
+      currency_code: "twd",
+      total: 100,
+      created_at: "2026-08-15T00:00:00.000Z",
+      items: [],
+      metadata: { order_code: "NL20260815-X7K2P9" },
+    })
+
+    expect(view.order_code).toBe("NL20260815-X7K2P9")
   })
 
   it("email 缺漏時回傳 null，而不是 undefined 外洩到回應裡", () => {
@@ -214,9 +378,14 @@ describe("buildOrderSummaryView", () => {
         "created_at",
         "currency_code",
         "display_id",
+        "order_code",
         "email",
+        "is_async",
         "items",
         "order_id",
+        "payment_info",
+        "payment_method",
+        "payment_status",
         "status",
         "total",
       ].sort()

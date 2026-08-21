@@ -96,3 +96,32 @@ export function buildPaymentInfoSessionData(
     ecpay_rtn_msg: input.rtnMsg,
   }
 }
+
+export type ResolvedPaymentSessionStatus =
+  | "authorized"
+  | "pending_authorization"
+  | "pending"
+
+/**
+ * 決定 authorizePayment() 該回報的狀態，抽成純函式才能不用真的建構整個
+ * provider 類別（container/options）就測到——跟這個檔案其他函式同一個理由。
+ *
+ * - `paid === true`：回呼已經確認真的收到錢。
+ * - 有 `ecpay_payment_info` 但還沒 `paid`：ATM／CVS／BARCODE 已經取號，
+ *   客人還沒繳費——Medusa 核心視為「可處理」，讓訂單提早建立並標示待付款
+ *   （見 service.ts 的 authorizePayment() 說明）。
+ * - 其餘（純信用卡、或任何方式都還沒收到任何回呼）：維持原本的 `pending`。
+ */
+export function resolvePaymentSessionStatus(
+  data: Record<string, unknown> | undefined | null
+): ResolvedPaymentSessionStatus {
+  if (data?.paid === true) {
+    return "authorized"
+  }
+
+  if (data?.ecpay_payment_info) {
+    return "pending_authorization"
+  }
+
+  return "pending"
+}

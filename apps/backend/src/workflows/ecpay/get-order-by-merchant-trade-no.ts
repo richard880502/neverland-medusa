@@ -13,6 +13,8 @@ import {
 import {
   buildOrderSummaryView,
   findSessionByMerchantTradeNo,
+  getFailureReason,
+  isFailedSession,
   isValidMerchantTradeNo,
   type EcpayOrderByMerchantTradeNoResult,
   type MerchantTradeNoLookupSession,
@@ -55,10 +57,19 @@ const LOOKUP_WINDOW_MS = 2 * 60 * 60 * 1000
  *
  * 抽成常數的用意：`__tests__/get-order-by-merchant-trade-no.unit.spec.ts`
  * 直接斷言這個陣列的內容，鎖住這個地雷，防止有人以後把它拆回個別欄位。
+ *
+ * ⚠️ 這裡刻意**不**列 "payment_status"：那是計算欄位（見
+ * node_modules/@medusajs/core-flows/dist/order/utils/aggregate-status.js
+ * 的 getLastPaymentStatus()），對 entity: "order" 頂層查詢直接點名這個欄位
+ * 名稱不會觸發計算，只會拿到 undefined——這是在真實 staging 環境用真的
+ * ATM 結帳測過才發現的地雷，不是讀原始碼猜的。付款狀態改成用
+ * buildOrderSummaryView() 裡的 session data 自己算（見
+ * order-lookup.ts 的 resolveOrderPaymentStatus()），不依賴這裡的查詢欄位。
  */
 export const ORDER_SUMMARY_QUERY_FIELDS = [
   "id",
   "display_id",
+  "metadata",
   "status",
   "email",
   "currency_code",
@@ -185,6 +196,18 @@ const getOrderByMerchantTradeNoStep = createStep(
       input.merchantTradeNo
     )
 
+    // 綠界的回呼已經明確判定這筆付款失敗（見
+    // workflows/ecpay/record-payment-result.ts 寫入的 data.failed）--
+    // 這種情況訂單本來就不會被建立，要直接回報「失敗」，不能落到下面的
+    // pending 分支讓客人以為只是「還在處理中」，見 order-lookup.ts 裡
+    // EcpayOrderByMerchantTradeNoResult 的說明。
+    if (isFailedSession(session)) {
+      return new StepResponse({
+        status: "failed",
+        reason: getFailureReason(session),
+      })
+    }
+
     // 找不到 session：可能是 OrderResultURL 比綠界建立 session 的時間點更早
     // 落地（理論上不會，session 在導去綠界之前就建立了），也可能是超過時間窗、
     // 或本來就是偽造的 merchantTradeNo。一律當成「處理中」而不是報錯 --
@@ -236,7 +259,7 @@ const getOrderByMerchantTradeNoStep = createStep(
 
     return new StepResponse({
       status: "found",
-      order: buildOrderSummaryView(order),
+      order: buildOrderSummaryView(order, session),
     })
   }
 )

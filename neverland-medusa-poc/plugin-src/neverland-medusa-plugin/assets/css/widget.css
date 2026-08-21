@@ -1,0 +1,435 @@
+/*
+ * Neverland Medusa Bridge — minimal grid/card/cart/checkout styling.
+ * Phase 1: read-only product display. Phase 2 added the cart/checkout
+ * rules below (forms, buttons, success notice, cart/order tables).
+ */
+
+/*
+ * Phase 7: the product-catalog grid/search/related-products cards and the
+ * single-product page now use assets/css/medusa-oceanwp-{archive,single,
+ * responsive}.css (independent `nvmd-*` classes with values copied from
+ * OceanWP's real WooCommerce CSS — see those files' docblocks for why
+ * borrowing OceanWP's `.woocommerce`/`.product`/`.summary` selectors
+ * directly, as Phase 5/6 did, turned out not to work with WooCommerce
+ * deactivated). `.neverland-medusa-card__image-placeholder` is the one
+ * class from the old card styling still in use (both single-product
+ * templates render it when a product has no thumbnail).
+ */
+
+.neverland-medusa-card__image-placeholder {
+	width: 100%;
+	height: 100%;
+	min-height: 200px;
+	background: repeating-linear-gradient(
+		45deg,
+		#eee,
+		#eee 10px,
+		#f5f5f5 10px,
+		#f5f5f5 20px
+	);
+}
+
+.neverland-medusa-error {
+	padding: 12px 16px;
+	background: #fff3f3;
+	border: 1px solid #f3c2c2;
+	border-radius: 6px;
+	color: #8a1f1f;
+}
+
+.neverland-medusa-success {
+	padding: 12px 16px;
+	background: #f2fbf3;
+	border: 1px solid #bfe6c4;
+	border-radius: 6px;
+	color: #1f5c2a;
+}
+
+.neverland-medusa-button {
+	display: inline-block;
+	padding: 8px 16px;
+	background: #2c2c2c;
+	color: #fff;
+	border: none;
+	border-radius: 6px;
+	font-size: 0.9rem;
+	cursor: pointer;
+	text-decoration: none;
+}
+
+.neverland-medusa-button:hover {
+	background: #444;
+	color: #fff;
+}
+
+/* Inline "resend verification"/"delete address" actions — visually a link,
+ * not a full button, since they sit inline inside a sentence or under a
+ * details/summary block rather than standing alone. */
+.neverland-medusa-link-button {
+	display: inline;
+	padding: 0;
+	background: none;
+	border: none;
+	color: #2c2c2c;
+	text-decoration: underline;
+	cursor: pointer;
+	font-size: inherit;
+}
+
+.neverland-medusa-link-button:hover {
+	color: #666;
+}
+
+.neverland-medusa-member__addresses {
+	list-style: none;
+	margin: 0 0 12px;
+	padding: 0;
+}
+
+.neverland-medusa-member__addresses li {
+	border: 1px solid #eaeaea;
+	border-radius: 6px;
+	padding: 12px 16px;
+	margin-bottom: 10px;
+}
+
+/*
+ * 2026-08-17：購物車頁重寫成沿用 WooCommerce 原生 class
+ * （`.shop_table`、`.product-quantity`、`.cart_totals` 等），版面靠
+ * WooCommerce 自己已經載入的樣式繼承，不用再自己刻一份表格樣式。這裡只
+ *補 WooCommerce 原生 CSS 沒有、屬於我們自訂互動元件的部分。
+ */
+
+/*
+ * 2026-08-18：OceanWP 客製化 CSS 有一條 `button[type="submit"], .button, ...`
+ * 的橄欖色底規則（客製化面板產生,不是我們能改的檔案),specificity 是
+ * button + [type=submit] 兩個部分 = 11,比單純的 `.neverland-medusa-cart__remove`
+ * class（10）高,所以會蓋掉我們原本設的透明底。這裡故意疊上 `button` 元素
+ * 名稱＋屬性選擇器，把 specificity 拉到 21 蓋回去，數值（顏色/邊框/尺寸)
+ * 則照抄正式站 `.woocommerce table.shop_table a.remove` 的樣子——正式站用
+ * `<a>` 天生不會中那條規則，我們刻意用 `<button>` 走 POST（見
+ * class-cart-controller.php 的設計說明),所以才需要額外處理。
+ */
+button.neverland-medusa-cart__remove[type="submit"] {
+	appearance: none;
+	background: transparent;
+	display: inline-block;
+	width: 25px;
+	height: 25px;
+	line-height: 23px;
+	font-size: 18px;
+	font-weight: 400;
+	color: #bbb;
+	border: 1px solid;
+	border-radius: 50%;
+	box-sizing: content-box;
+	cursor: pointer;
+	/*
+	 * 2026-08-20：漏了這一條——上面那條客製化 CTA 按鈕規則同時還設了
+	 * `padding: 14px 20px`，這裡原本沒有覆寫，跟 25x25 的 content-box 疊在
+	 * 一起，實際渲染出來變成約 67x55px 的長方形，不是設計的 25px 圓圈。
+	 * 這才是使用者說「跟正式站比例不一樣」真正的原因——正式站用 `<a>`，
+	 * 那條規則本來就選不到它，所以完全不會有這個問題。
+	 */
+	padding: 0;
+}
+
+button.neverland-medusa-cart__remove[type="submit"]:hover {
+	/*
+	 * 正式站 `.woocommerce table.shop_table a.remove:hover` 沒有另外設
+	 * border-color——base rule 的 `border: 1px solid;` 沒指定顏色，本來就
+	 * 會跟著 `color` 走（CSS 預設 `currentColor`），hover 時 `color` 變
+	 * `#333`，邊框自然跟著變深。這裡原本多寫了 `border-color: #bbb`，
+	 * 把邊框釘死在淺灰，跟正式站「文字跟邊框一起變深」的效果不一樣，拿掉。
+	 */
+	background: transparent;
+	color: #333;
+}
+
+.neverland-medusa-cart__coupons {
+	list-style: none;
+	margin: 0 0 16px;
+	padding: 0;
+}
+
+.neverland-medusa-cart__coupons li {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	padding: 8px 12px;
+	margin-bottom: 6px;
+	background: #f2fbf3;
+	border: 1px solid #bfe6c4;
+	border-radius: 6px;
+	color: #1f5c2a;
+}
+
+.neverland-medusa-cart__remove-coupon-form {
+	margin: 0 0 0 auto;
+}
+
+.neverland-medusa-cart__remove-coupon {
+	appearance: none;
+	background: none;
+	border: none;
+	color: #8a1f1f;
+	text-decoration: underline;
+	cursor: pointer;
+	font-size: 0.85rem;
+	padding: 0;
+}
+
+.neverland-medusa-cart__shipping-form .woocommerce-shipping-methods {
+	list-style: none;
+	margin: 0 0 8px;
+	padding: 0;
+}
+
+.neverland-medusa-cart__shipping-calculator {
+	margin-top: 10px;
+	font-size: 0.9rem;
+}
+
+.neverland-medusa-cart__shipping-calculator summary {
+	cursor: pointer;
+	color: #2c2c2c;
+	text-decoration: underline;
+}
+
+.neverland-medusa-cart__shipping-calculator .shipping-calculator-form {
+	margin-top: 10px;
+}
+
+.neverland-medusa-cart__shipping-calculator .form-row {
+	margin: 0 0 8px;
+}
+
+.neverland-medusa-cart__shipping-calculator label {
+	display: block;
+	font-size: 0.85rem;
+	margin-bottom: 2px;
+}
+
+.cross-sells {
+	margin-top: 32px;
+}
+
+.cross-sells .nvmd-product-grid {
+	margin-top: 12px;
+}
+
+.neverland-medusa-checkout__form p {
+	margin: 0 0 12px;
+}
+
+.neverland-medusa-checkout__form input[type="text"],
+.neverland-medusa-checkout__form input[type="email"] {
+	width: 100%;
+	max-width: 360px;
+	padding: 6px 8px;
+}
+
+.neverland-medusa-checkout__shipping-option {
+	display: block;
+	margin: 4px 0;
+}
+
+.neverland-medusa-checkout__note {
+	font-size: 0.85rem;
+	color: #666;
+}
+
+.neverland-medusa-order-confirmation__test-note {
+	padding: 10px 14px;
+	background: #fff9e6;
+	border: 1px solid #f0dfa0;
+	border-radius: 6px;
+	color: #6b5a1f;
+}
+
+.neverland-medusa-grid__controls {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	flex-wrap: wrap;
+	gap: 12px;
+	padding: 14px 0;
+	margin-bottom: 20px;
+	border-top: 1px solid #eee;
+	border-bottom: 1px solid #eee;
+}
+
+.neverland-medusa-grid__sort-form select {
+	padding: 8px 12px;
+	border: 1px solid #ddd;
+	background: #fff;
+	min-width: 180px;
+}
+
+.neverland-medusa-grid__view-toggle {
+	font-size: 0.9rem;
+	letter-spacing: 0.05em;
+	color: #666;
+}
+
+.neverland-medusa-grid__view-link {
+	margin-left: 8px;
+	text-decoration: none;
+	color: #999;
+}
+
+.neverland-medusa-grid__view-link.is-active {
+	color: #111;
+	font-weight: 600;
+	text-decoration: underline;
+}
+
+.neverland-medusa-notice {
+	padding: 12px 16px;
+	background: #f4f8f4;
+	border: 1px solid #cbdccb;
+	color: #294529;
+}
+
+.neverland-medusa-member__forms {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 48px;
+}
+
+.neverland-medusa-member__forms section {
+	padding: 28px;
+	border: 1px solid #e5e5e5;
+	background: #fff;
+}
+
+.neverland-medusa-member__forms input {
+	width: 100%;
+	padding: 10px 12px;
+	border: 1px solid #d4d4d4;
+	background: #fff;
+}
+
+.neverland-medusa-member__summary > p {
+	margin-bottom: 8px;
+}
+
+/* Medusa data rendered in the former WooCommerce shop sidebar. */
+.nvmd-shop-sidebar-categories__list {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.nvmd-shop-sidebar-categories__list li {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.nvmd-shop-sidebar-categories__list a {
+	display: inline-block;
+	color: inherit;
+	line-height: 1.55;
+}
+
+.nvmd-shop-sidebar-categories__count {
+	white-space: nowrap;
+}
+
+@media (max-width: 767px) {
+	.neverland-medusa-member__forms {
+		grid-template-columns: 1fr;
+		gap: 24px;
+	}
+
+	.neverland-medusa-member__forms section {
+		padding: 20px;
+	}
+}
+
+/*
+ * 2026-08-19：header 下拉購物車預覽（class-mini-cart-widget.php）第一次把
+ * 真實內容放進 `.widget_shopping_cart_content` 之前，這顆「查看購物車」
+ * 按鈕從來沒被人看過——OceanWP 佈景自己的 woo-mini-cart.css 把它設成
+ * 透明底＋灰字，但站台的客製化 CSS（Customizer 產生的 inline
+ * `<style>`，不是我們能改的檔案）用同一個選擇器
+ * `.widget_shopping_cart_content .buttons .button:first-child` 又蓋了一次
+ * 白底＋白字，兩條 specificity 相同，最後輸出的那條贏，結果變成完全看
+ * 不到字——不是這次改動造成的，是本來就存在、從沒被觸發過的客製化設定
+ * 錯誤。這裡用 !important 蓋回佈景原本的樣子，因為對手是 inline
+ * `<style>`、載入順序不保證，加 !important 是唯一穩定蓋掉的方法。
+ */
+.widget_shopping_cart_content .buttons .button:first-child {
+	background-color: transparent !important;
+	border-color: #e6e6e6 !important;
+	color: #666 !important;
+}
+
+/*
+ * 2026-08-19：下拉購物車的移除鈕一開始照抄錯了模板——OceanWP 這個佈景
+ * 自己蓋掉了 WooCommerce 外掛原生的 `cart/mini-cart.php`
+ * （見 oceanwp/woocommerce/cart/mini-cart.php），改成
+ * `.owp-grid-wrap > .owp-grid.thumbnail` + `.owp-grid.content` 的版面，
+ * 移除鈕是「絕對定位疊在右上角」，不是跟縮圖並排佔一格。第一版沒注意到
+ * 這層佈景覆寫，直接照抄 WC 外掛原生版的行內圓圈，結果尺寸/定位模型都
+ * 不對，在這個窄版下拉框裡看起來過大。
+ *
+ * 這裡把真正生效的組合值抄過來（佈景 woo-mini-cart.css 的
+ * `.owp-grid-wrap .owp-grid a.remove` 疊在 WooCommerce 外掛原生
+ * `ul.product_list_widget li a.remove` 上，兩條規則合起來才是最終樣子——
+ * 只抄佈景那條會漏掉 position/top),因為我們的移除鈕是 `<button>` 不是
+ * `<a>`（刻意走 POST,不用 WC 原生帶 nonce 的 GET 連結),tag 對不上，
+ * 這兩條規則都不會自動套用，必須整組另外抄一次。
+ */
+.widget_shopping_cart .owp-grid-wrap .owp-grid button.neverland-medusa-cart__remove[type="submit"] {
+	position: absolute;
+	top: 50%;
+	right: 20px;
+	margin-top: -17px;
+	width: 32px;
+	height: 32px;
+	line-height: 30px;
+	font-size: 14px;
+	color: #b3b3b3;
+	border: 1px solid #e6e6e6;
+	border-radius: 50%;
+	/* 同一個客製化 CTA 按鈕規則的 padding:14px 20px 洩漏問題，這裡也要擋。 */
+	padding: 0;
+	text-align: center;
+}
+
+.widget_shopping_cart .owp-grid-wrap .owp-grid button.neverland-medusa-cart__remove[type="submit"]:hover {
+	background: transparent;
+	color: #13aff0;
+	border-color: #13aff0;
+}
+
+.widget_shopping_cart .owp-grid.content > div {
+	position: relative;
+	padding-right: 60px;
+}
+
+/*
+ * 2026-08-19：ATM／CVS／超商條碼訂單確認頁的繳費資訊區塊，跟
+ * .neverland-medusa-order-confirmation__test-note 用同一套「淺色底＋邊框」
+ * 風格，只是換一組顏色跟訂單通知信的 payBox 呼應（emails/await-payment.tsx）。
+ */
+.neverland-medusa-order-confirmation__payment-info {
+	padding: 14px 16px;
+	background: #fff8e6;
+	border: 1px solid #f0deab;
+	border-radius: 6px;
+	color: #5c4a1a;
+	margin-bottom: 20px;
+}
+
+.neverland-medusa-order-confirmation__payment-info p {
+	margin: 4px 0;
+}
+
+.neverland-medusa-order-confirmation__payment-info-note {
+	margin-top: 10px !important;
+	font-size: 0.85rem;
+	opacity: 0.85;
+}

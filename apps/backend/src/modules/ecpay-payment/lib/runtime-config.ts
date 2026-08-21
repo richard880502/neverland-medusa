@@ -35,6 +35,8 @@ export interface EcpayRuntimeConfig {
   payment_info_url?: string
   /** 後台存的都是字串，數字欄位要自己轉型 */
   atm_expire_days?: string
+  /** 單位是分鐘，不是天——跟 barcode_expire_days 不一樣，見 ecpay-aio.ts 的說明 */
+  cvs_expire_minutes?: string
   barcode_expire_days?: string
   /** 以逗號分隔的付款方式白名單，例 "Credit,ATM"；空的話代表全部開放 */
   enabled_payment_methods?: string

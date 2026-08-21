@@ -1,0 +1,222 @@
+apiVersion: zeabur.com/v1
+kind: Template
+metadata:
+  name: Neverland staging infrastructure
+spec:
+  description: Fully isolated WordPress and Medusa staging dependencies in neverland-store.
+  tags:
+    - Website
+    - Database
+  readme: |-
+    # Neverland staging
+
+    This template creates services and persistent volumes in the separate
+    `neverland-medusa-staging` project. It does not modify production services
+    or domain routes.
+  services:
+    - name: mariadb
+      template: PREBUILT
+      spec:
+        source:
+          image: mariadb:11.4.8
+        ports:
+          - id: database
+            port: 3306
+            type: TCP
+        volumes:
+          - id: data
+            dir: /var/lib/mysql
+        env:
+          MIGRATION_TEST_V1_MARIADB_DATABASE:
+            default: neverland_migration_test_v1
+            expose: true
+            readonly: true
+          MIGRATION_TEST_V1_MARIADB_USER:
+            default: neverland_migration_test_v1
+            expose: true
+            readonly: true
+          MIGRATION_TEST_V1_MARIADB_PASSWORD:
+            default: ${PASSWORD}
+            expose: true
+          MARIADB_DATABASE:
+            default: ${MIGRATION_TEST_V1_MARIADB_DATABASE}
+          MARIADB_USER:
+            default: ${MIGRATION_TEST_V1_MARIADB_USER}
+          MARIADB_PASSWORD:
+            default: ${MIGRATION_TEST_V1_MARIADB_PASSWORD}
+          MARIADB_ROOT_PASSWORD:
+            default: ${PASSWORD}
+          MIGRATION_TEST_V1_MARIADB_HOST:
+            default: ${CONTAINER_HOSTNAME}
+            expose: true
+            readonly: true
+          MIGRATION_TEST_V1_MARIADB_PORT:
+            default: ${DATABASE_PORT}
+            expose: true
+            readonly: true
+
+    - name: wordpress
+      template: PREBUILT
+      dependencies:
+        - mariadb
+      spec:
+        source:
+          image: wordpress:7.0.2-php8.2-apache
+        ports:
+          - id: web
+            port: 80
+            type: HTTP
+        volumes:
+          - id: wordpress-data
+            dir: /var/www/html
+        env:
+          WORDPRESS_DB_HOST:
+            default: ${MIGRATION_TEST_V1_MARIADB_HOST}:${MIGRATION_TEST_V1_MARIADB_PORT}
+          WORDPRESS_DB_USER:
+            default: ${MIGRATION_TEST_V1_MARIADB_USER}
+          WORDPRESS_DB_PASSWORD:
+            default: ${MIGRATION_TEST_V1_MARIADB_PASSWORD}
+          WORDPRESS_DB_NAME:
+            default: ${MIGRATION_TEST_V1_MARIADB_DATABASE}
+          WORDPRESS_CONFIG_EXTRA:
+            default: |-
+              define('WP_ENVIRONMENT_TYPE', 'staging');
+              define('DISALLOW_FILE_EDIT', true);
+              define('WP_MEMORY_LIMIT', '256M');
+
+    - name: postgres
+      template: PREBUILT
+      spec:
+        source:
+          image: postgres:16.10-alpine
+        ports:
+          - id: database
+            port: 5432
+            type: TCP
+        volumes:
+          - id: data
+            dir: /var/lib/postgresql/data
+        env:
+          MIGRATION_TEST_V1_POSTGRES_DB:
+            default: medusa_migration_test_v1
+            expose: true
+            readonly: true
+          MIGRATION_TEST_V1_POSTGRES_USER:
+            default: medusa_migration_test_v1
+            expose: true
+            readonly: true
+          MIGRATION_TEST_V1_POSTGRES_PASSWORD:
+            default: ${PASSWORD}
+            expose: true
+          POSTGRES_DB:
+            default: ${MIGRATION_TEST_V1_POSTGRES_DB}
+          POSTGRES_USER:
+            default: ${MIGRATION_TEST_V1_POSTGRES_USER}
+          POSTGRES_PASSWORD:
+            default: ${MIGRATION_TEST_V1_POSTGRES_PASSWORD}
+          MIGRATION_TEST_V1_POSTGRES_HOST:
+            default: ${CONTAINER_HOSTNAME}
+            expose: true
+            readonly: true
+          MIGRATION_TEST_V1_POSTGRES_PORT:
+            default: ${DATABASE_PORT}
+            expose: true
+            readonly: true
+          MIGRATION_TEST_V1_DATABASE_URL:
+            default: postgresql://${MIGRATION_TEST_V1_POSTGRES_USER}:${MIGRATION_TEST_V1_POSTGRES_PASSWORD}@${MIGRATION_TEST_V1_POSTGRES_HOST}:${MIGRATION_TEST_V1_POSTGRES_PORT}/${MIGRATION_TEST_V1_POSTGRES_DB}
+            expose: true
+            readonly: true
+
+    - name: redis
+      template: PREBUILT
+      spec:
+        source:
+          image: redis:7.4.5-alpine
+          command:
+            - redis-server
+            - --appendonly
+            - "yes"
+            - --requirepass
+            - ${MIGRATION_TEST_V1_REDIS_PASSWORD}
+        ports:
+          - id: database
+            port: 6379
+            type: TCP
+        volumes:
+          - id: data
+            dir: /data
+        env:
+          MIGRATION_TEST_V1_REDIS_PASSWORD:
+            default: ${PASSWORD}
+            expose: true
+          MIGRATION_TEST_V1_REDIS_HOST:
+            default: ${CONTAINER_HOSTNAME}
+            expose: true
+            readonly: true
+          MIGRATION_TEST_V1_REDIS_PORT:
+            default: ${DATABASE_PORT}
+            expose: true
+            readonly: true
+          MIGRATION_TEST_V1_REDIS_URL:
+            default: redis://:${MIGRATION_TEST_V1_REDIS_PASSWORD}@${MIGRATION_TEST_V1_REDIS_HOST}:${MIGRATION_TEST_V1_REDIS_PORT}
+            expose: true
+            readonly: true
+
+    - name: minio
+      template: PREBUILT
+      spec:
+        source:
+          image: minio/minio:RELEASE.2025-09-07T16-13-09Z
+          command:
+            - minio
+            - server
+            - /data
+            - --console-address
+            - :9001
+        ports:
+          - id: s3
+            port: 9000
+            type: HTTP
+          - id: console
+            port: 9001
+            type: HTTP
+        volumes:
+          - id: data
+            dir: /data
+        env:
+          MIGRATION_TEST_V1_MINIO_ACCESS_KEY:
+            default: neverland-migration-test-v1
+            expose: true
+            readonly: true
+          MIGRATION_TEST_V1_MINIO_SECRET_KEY:
+            default: ${PASSWORD}
+            expose: true
+          MINIO_ROOT_USER:
+            default: ${MIGRATION_TEST_V1_MINIO_ACCESS_KEY}
+          MINIO_ROOT_PASSWORD:
+            default: ${MIGRATION_TEST_V1_MINIO_SECRET_KEY}
+          MIGRATION_TEST_V1_MINIO_HOST:
+            default: ${CONTAINER_HOSTNAME}
+            expose: true
+            readonly: true
+          MIGRATION_TEST_V1_MINIO_PORT:
+            default: ${S3_PORT}
+            expose: true
+            readonly: true
+
+    - name: minio-init
+      template: PREBUILT
+      dependencies:
+        - minio
+      spec:
+        source:
+          image: minio/mc:RELEASE.2025-08-13T08-35-41Z
+          command:
+            - /bin/sh
+            - -c
+            - >-
+              until mc alias set staging http://${MIGRATION_TEST_V1_MINIO_HOST}:${MIGRATION_TEST_V1_MINIO_PORT}
+              "${MIGRATION_TEST_V1_MINIO_ACCESS_KEY}" "${MIGRATION_TEST_V1_MINIO_SECRET_KEY}"; do sleep 2; done;
+              mc mb --ignore-existing staging/neverland-products-staging;
+              mc anonymous set download staging/neverland-products-staging;
+              sleep infinity

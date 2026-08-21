@@ -1,0 +1,23 @@
+/*
+ * Header values measured against neverland-shop.com. WooCommerce normally
+ * contributes the storefront announcement/carousel height and menu-cart box;
+ * the Medusa bridge owns those two small pieces when WooCommerce is disabled.
+ */
+#top-bar-content.has-content {
+	min-height: 50px;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+}
+
+#top-bar-content .topbar-content {
+	display: block;
+}
+
+@media only screen and (min-width: 960px) {
+	#site-navigation-wrap .woo-menu-icon > .wcmenucart {
+		box-sizing: border-box;
+		min-width: 109px;
+		text-align: center;
+	}
+}

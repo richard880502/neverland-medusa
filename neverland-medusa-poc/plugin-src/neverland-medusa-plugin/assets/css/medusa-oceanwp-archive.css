@@ -1,0 +1,152 @@
+/*
+ * Neverland Medusa Bridge — Phase 7 independent product-grid styling.
+ *
+ * Values below are copied from OceanWP's real product-card CSS
+ * (wp-content/themes/oceanwp/assets/css/woo/woocommerce.css, the
+ * `.woocommerce ul.products li.product ...` rules) and the column logic
+ * in wp-content/themes/oceanwp/inc/woocommerce/woocommerce-config.php
+ * (`ocean_woocommerce_shop_columns` theme_mod, default 3). That source
+ * file is only loaded when `OCEANWP_WOOCOMMERCE_ACTIVE` is true — verified
+ * via document.styleSheets that it is NOT loaded on this sandbox with
+ * WooCommerce deactivated — so we own these rules under our own `nvmd-*`
+ * classes instead of depending on OceanWP loading them for us.
+ */
+
+.nvmd-product-grid {
+	display: grid;
+	/* --nvmd-grid-columns is set inline by templates/product-grid.php from
+	 * the "Medusa Product Grid" widget's "Columns (desktop)" control
+	 * (2026-08-19) — falls back to 3 for any caller that doesn't set it
+	 * (search results, related products). */
+	grid-template-columns: repeat(var(--nvmd-grid-columns, 3), 1fr);
+	gap: 0 20px;
+	list-style: none;
+	margin: 0;
+	padding: 0;
+}
+
+.nvmd-product-card {
+	position: relative;
+	overflow: hidden;
+	padding-bottom: 20px;
+	text-align: center;
+	list-style: none;
+}
+
+.nvmd-product-card__inner {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.nvmd-product-card__image-wrap {
+	position: relative;
+	margin-bottom: 20px;
+}
+
+.nvmd-product-card__image {
+	display: block;
+	position: relative;
+}
+
+.nvmd-product-card__image img {
+	width: 100%;
+	height: auto;
+	display: block;
+}
+
+/*
+ * Quick View trigger button — reuses OceanWP's own `.owp-quick-view` CSS
+ * (enqueued in includes/functions.php's neverland_medusa_enqueue_oceanwp_styles(),
+ * same file production's real site loads) for the button's own look
+ * (dark overlay bar, uppercase label). Only the *hover-reveal trigger* is
+ * overridden below: the original selector is
+ * `.woocommerce .products .product-inner:hover .owp-quick-view`, which
+ * never matches our own `.nvmd-product-card__inner` markup.
+ */
+body .nvmd-product-card:hover .owp-quick-view {
+	opacity: 1;
+	visibility: visible;
+}
+
+/*
+ * Hover never fires on touch — keep the button reachable there. Needs the
+ * extra `body` ancestor for specificity: this and the theme's own base
+ * `.owp-quick-view{opacity:0}` rule are both single-class selectors, and
+ * the theme's stylesheet is enqueued after ours (see
+ * neverland_medusa_enqueue_oceanwp_styles()), so on a same-specificity tie
+ * the theme's later rule would otherwise win regardless of this media
+ * query matching.
+ */
+@media (hover: none) {
+	body .owp-quick-view {
+		opacity: 1;
+		visibility: visible;
+	}
+}
+
+.nvmd-product-card__title {
+	display: block;
+	margin: 0 0 12px;
+}
+
+.nvmd-product-card__title a,
+.nvmd-product-card__title span {
+	display: inline-block;
+	font-size: 14px;
+	line-height: 1.5;
+	color: #333;
+}
+
+.nvmd-product-card__price {
+	display: block;
+	margin: 0 0 12px;
+	font-size: 18px;
+	text-align: center;
+}
+
+.nvmd-product-card__price .amount {
+	color: #57bf6d;
+}
+
+.nvmd-product-card__price del .amount {
+	color: #666;
+	font-size: 14px;
+	text-decoration: line-through;
+}
+
+.nvmd-product-card__btn-wrap {
+	display: block;
+}
+
+.nvmd-product-card__button {
+	float: none;
+	display: inline-block;
+	background-color: transparent;
+	color: #848494;
+	padding: 5px 12px;
+	border: 3px double #e4e4e4;
+	font-size: 12px;
+	line-height: 1.5;
+	border-radius: 0;
+	text-transform: none;
+	text-decoration: none;
+	cursor: pointer;
+}
+
+.nvmd-product-card__button:hover {
+	background-color: transparent;
+	color: #13aff0;
+	border-color: #13aff0;
+}
+
+.nvmd-product-card__add-to-cart {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 8px;
+}
+
+.nvmd-product-card__qty-input {
+	width: 56px;
+}

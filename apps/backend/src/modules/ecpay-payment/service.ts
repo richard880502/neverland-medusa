@@ -17,12 +17,14 @@
  * 若讓瀏覽器導回時才算數，客人付完款關掉分頁就會變成「錢收了但沒訂單」。
  *
  * ## 目前範圍
- * 支援信用卡、ATM 虛擬帳號、超商條碼三種付款方式。付款方式由前台在建立
- * payment session 時用 `data.payment_method` 指定（見 initiatePayment）。
+ * 支援信用卡、ATM 虛擬帳號、超商代碼、超商條碼四種付款方式。付款方式由前台
+ * 在建立 payment session 時用 `data.payment_method` 指定（見 initiatePayment）。
  *
- * ATM／超商條碼是**非同步付款**，綠界會送兩次回呼：先取號（客人拿到虛擬帳號
- * 或條碼、尚未付錢）、之後客人真的去繳費才送付款完成。只有第二次能成立訂單，
- * 分流邏輯見 lib/ecpay-aio.ts 的 parseCallback 與 api/ecpay/callback/route.ts。
+ * ATM／超商代碼／超商條碼是**非同步付款**，綠界會送兩次回呼：先取號（客人
+ * 拿到虛擬帳號／代碼／條碼、尚未付錢），之後客人真的去繳費才送付款完成。
+ * 取號成功當下就會提早建立訂單（狀態顯示待付款，讓後台看得到進度），真正
+ * 付款完成才會把訂單標記為已付款——分流邏輯見 lib/ecpay-aio.ts 的
+ * parseCallback 與 api/ecpay/callback/route.ts，狀態判斷見 authorizePayment()。
  *
  * 退款、超商取貨物流還沒做，完整缺口清單見
  * neverland-medusa-poc/docs/PRODUCTION_READINESS.md。
@@ -70,6 +72,7 @@ import {
   type EcpayOptions,
   type EcpayPaymentMethod,
 } from "./lib/ecpay-aio"
+import { resolvePaymentSessionStatus } from "./lib/payment-session-data"
 import {
   getEcpayRuntimeConfig,
   type EcpayRuntimeConfig,
@@ -87,6 +90,7 @@ export interface EcpayProviderOptions {
   paymentInfoUrl?: string
   /** 環境變數一律是字串，轉型在 resolveOptions 做 */
   atmExpireDays?: string
+  cvsExpireMinutes?: string
   barcodeExpireDays?: string
 }
 
@@ -162,6 +166,7 @@ class EcpayPaymentProviderService extends AbstractPaymentProvider<EcpayProviderO
       clientBackUrl: this.options_.clientBackUrl,
       paymentInfoUrl: this.options_.paymentInfoUrl,
       atmExpireDays: this.options_.atmExpireDays,
+      cvsExpireMinutes: this.options_.cvsExpireMinutes,
       barcodeExpireDays: this.options_.barcodeExpireDays,
     }
 
@@ -180,9 +185,9 @@ class EcpayPaymentProviderService extends AbstractPaymentProvider<EcpayProviderO
 
     const environment = pick("environment", fromEnv.environment)
 
-    /** 天數設定在後台與環境變數都是字串；不是正整數就回 undefined 讓它用綠界預設 */
+    /** 天數/分鐘數設定在後台與環境變數都是字串；不是正整數就回 undefined 讓它用綠界預設 */
     const pickDays = (
-      dbKey: "atm_expire_days" | "barcode_expire_days",
+      dbKey: "atm_expire_days" | "cvs_expire_minutes" | "barcode_expire_days",
       envValue: string | undefined
     ): number | undefined => {
       const raw = pick(dbKey, envValue)
@@ -203,6 +208,7 @@ class EcpayPaymentProviderService extends AbstractPaymentProvider<EcpayProviderO
       clientBackUrl: pick("client_back_url", fromEnv.clientBackUrl),
       paymentInfoUrl: pick("payment_info_url", fromEnv.paymentInfoUrl),
       atmExpireDays: pickDays("atm_expire_days", fromEnv.atmExpireDays),
+      cvsExpireMinutes: pickDays("cvs_expire_minutes", fromEnv.cvsExpireMinutes),
       barcodeExpireDays: pickDays("barcode_expire_days", fromEnv.barcodeExpireDays),
     }
 
@@ -343,16 +349,21 @@ class EcpayPaymentProviderService extends AbstractPaymentProvider<EcpayProviderO
    * 原因：綠界的付款結果權威來源是伺服器端回呼（ReturnURL），不是這個方法。
    * 真正把 session 標成 authorized 的是回呼路由觸發的 processPaymentWorkflow。
    * 若在這裡樂觀地回 authorized，會變成「還沒付款就成立訂單」。
+   *
+   * `pending_authorization`：ATM／CVS／BARCODE 已經取號（`data.ecpay_payment_info`
+   * 已寫入)但客人還沒真的繳費。Medusa 核心把這個狀態視為「可處理」
+   * （`@medusajs/core-flows` 的 validateCartPaymentsStep），讓購物車提早完成、
+   * 建立訂單（但不建立 Payment 記錄），後台因此看得到「待付款」的訂單——
+   * 這是刻意的，讓店務人員能追蹤進度，不用等真正付款才知道有這筆單。
+   * 純信用卡（沒有 ecpay_payment_info、也還沒 paid）維持原本的 `pending`。
    */
   async authorizePayment(input: AuthorizePaymentInput): Promise<AuthorizePaymentOutput> {
     const data = (input.data ?? {}) as Record<string, unknown>
 
-    // 回呼處理完之後會把 paid 寫進 session data
-    if (data.paid === true) {
-      return { status: "authorized" as PaymentSessionStatus, data }
+    return {
+      status: resolvePaymentSessionStatus(data) as PaymentSessionStatus,
+      data,
     }
-
-    return { status: "pending" as PaymentSessionStatus, data }
   }
 
   /**

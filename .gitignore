@@ -58,3 +58,13 @@ var/media-migrations/
 ehthumbs.db
 Thumbs.db
 **/.DS_Store
+
+# 本機 WordPress 開發用容器掛載內容——WordPress 核心本體、第三方付費/
+# 免費外掛（Elementor Pro、WooCommerce、OceanWP…）跟上傳媒體檔案，都是
+# 下載/vendored 內容，不是這個專案自己的程式碼，不進版控。真正的自訂外掛
+# 原始碼在 neverland-medusa-poc/plugin-src/ 底下，已經另外追蹤。
+neverland-medusa-poc/wordpress-site/wp-core/
+neverland-medusa-poc/wordpress-site/wp-content/
+
+# 正式站資料庫匯出檔——含真實顧客個資(email／收件地址／訂單),絕對不進版控。
+neverland-medusa-poc/wordpress-site/db-init/neverland.sql

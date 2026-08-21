@@ -34,7 +34,12 @@ import { Resend } from "resend"
 import nodemailer, { type Transporter } from "nodemailer"
 import { render } from "@react-email/components"
 
+import { adminResetPasswordEmail } from "./emails/admin-reset-password"
+import { awaitPaymentEmail } from "./emails/await-payment"
 import { orderPlacedEmail } from "./emails/order-placed"
+import { resetPasswordEmail } from "./emails/reset-password"
+import { stockAlertEmail } from "./emails/stock-alert"
+import { verifyEmail } from "./emails/verify-email"
 import { getNotificationRuntimeConfig } from "./lib/runtime-config"
 
 export interface NeverlandNotificationOptions {
@@ -55,10 +60,31 @@ type InjectedDependencies = {
 
 enum Templates {
   ORDER_PLACED = "order-placed",
+  // 低庫存示警／售完通知共用一個範本、一個 template id——兩者的差異
+  // （標題語氣、顏色)是靠 data.level（"low" | "out"）決定的，不是靠選
+  // 不同的 template，見 emails/stock-alert.tsx。
+  STOCK_ALERT = "stock-alert",
+  // ATM／CVS／BARCODE 訂單提早建立（待付款）時寄的信，見
+  // subscribers/order-placed.ts 依 payment_status 分流的判斷。
+  AWAIT_PAYMENT = "await-payment",
+  // 忘記密碼／Email 驗證——Medusa Auth Module 只會 emit 事件，不會寄信
+  // （見 subscribers/auth-password-reset.ts、auth-verification-requested.ts
+  // 檔頭說明），這兩個範本是那兩個事件唯一的寄信管道。
+  RESET_PASSWORD = "reset-password",
+  VERIFY_EMAIL = "verify-email",
+  // 後台管理員帳號的密碼重設信，跟 RESET_PASSWORD（顧客版）分開——連結指向
+  // Medusa 後台 /app/reset-password，不是 WordPress 前台，見
+  // workflows/send-admin-password-reset-email.ts。
+  ADMIN_RESET_PASSWORD = "admin-reset-password",
 }
 
 const templates: Record<string, (props: unknown) => React.ReactNode> = {
   [Templates.ORDER_PLACED]: orderPlacedEmail as (props: unknown) => React.ReactNode,
+  [Templates.STOCK_ALERT]: stockAlertEmail as (props: unknown) => React.ReactNode,
+  [Templates.AWAIT_PAYMENT]: awaitPaymentEmail as (props: unknown) => React.ReactNode,
+  [Templates.RESET_PASSWORD]: resetPasswordEmail as (props: unknown) => React.ReactNode,
+  [Templates.VERIFY_EMAIL]: verifyEmail as (props: unknown) => React.ReactNode,
+  [Templates.ADMIN_RESET_PASSWORD]: adminResetPasswordEmail as (props: unknown) => React.ReactNode,
 }
 
 interface ResolvedConfig {
@@ -183,7 +209,7 @@ class NeverlandNotificationProviderService extends AbstractNotificationProviderS
     // 但 Nodemailer 只吃字串，統一先轉換讓兩條寄信路徑共用同一份渲染結果，
     // 保證不管後台選哪一種寄信方式，客人收到的信件內容都完全一致。
     const html = await render(template(notification.data))
-    const subject = this.getSubject(notification.template ?? "")
+    const subject = this.getSubject(notification.template ?? "", notification.data)
 
     try {
       if (config.provider === "smtp") {
@@ -200,10 +226,42 @@ class NeverlandNotificationProviderService extends AbstractNotificationProviderS
     }
   }
 
-  private getSubject(template: string): string {
+  private getSubject(template: string, data: unknown): string {
     switch (template) {
       case Templates.ORDER_PLACED:
         return "訂單確認 - Neverland"
+      case Templates.AWAIT_PAYMENT: {
+        const orderData = data as {
+          order?: {
+            display_id?: number | string
+            metadata?: { order_code?: string | null } | null
+          }
+        }
+        const orderCode =
+          orderData.order?.metadata?.order_code ?? orderData.order?.display_id ?? ""
+        return `訂單 #${orderCode} 待付款 - Neverland`
+      }
+      case Templates.STOCK_ALERT: {
+        const alertData = data as {
+          level?: "low" | "out"
+          product?: { title?: string; variant_title?: string }
+        }
+        const variant =
+          alertData.product?.variant_title &&
+          alertData.product.variant_title !== "Default variant"
+            ? `（${alertData.product.variant_title}）`
+            : ""
+        const productLabel = `${alertData.product?.title ?? "商品"}${variant}`
+        return alertData.level === "out"
+          ? `售完通知：${productLabel} - Neverland`
+          : `低庫存示警：${productLabel} - Neverland`
+      }
+      case Templates.RESET_PASSWORD:
+        return "重設您的密碼 - Neverland"
+      case Templates.VERIFY_EMAIL:
+        return "驗證您的 Email - Neverland"
+      case Templates.ADMIN_RESET_PASSWORD:
+        return "重設您的後台管理密碼 - Neverland"
       default:
         return "Neverland 通知"
     }

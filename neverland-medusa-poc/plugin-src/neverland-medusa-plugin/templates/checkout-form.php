@@ -1,0 +1,367 @@
+<?php
+/**
+ * Checkout form template, used by the [medusa_checkout] shortcode when no
+ * ?nvmd_order= is present in the URL.
+ *
+ * Expects in scope:
+ * - $cart              Medusa cart array, or an error shape.
+ * - $shipping_options   Array of Medusa shipping option objects for this cart
+ *                        (from Neverland_Medusa_Client::get_shipping_options()).
+ * - $cvs_map_urls          `logistics_sub_type => 電子地圖網址` map（例如
+ *                           `UNIMARTC2C => ...`)，每個超商取貨出貨選項各自
+ *                           一個連結。一般宅配選項不會出現在這個陣列裡。
+ * - $ecpay_cvs_selection    購物車 metadata 裡已經選好的門市（`logistics_sub_type`／
+ *                           `store_id`／`store_name`／`address`），選過才有值，
+ *                           否則是 null。
+ * - $notice / $notice_msg  Same as templates/cart.php — set after a failed
+ *                           checkout submission redirects back here.
+ * - $member_customer       Logged-in Medusa customer, or null for guests.
+ *
+ * ## 超商取貨選店，為什麼不用 JS 顯示/隱藏
+ *
+ * 這個結帳表單一路刻意不用 JS/AJAX（見檔案開頭其他說明）。選店連結因此
+ * **不管目前有沒有選到那個出貨選項都固定顯示**在每個超商選項底下——客人
+ * 可能還沒決定選哪家，選店本身也是一個需要先完成的前提，不是選了才出現
+ * 的次要動作。真正的把關在送出表單時（class-cart-controller.php 的
+ * handle_checkout()）：選了超商取貨但門市跟選擇不吻合，會擋下並導回這頁。
+ *
+ * ## 版面為什麼長得像 WooCommerce
+ *
+ * 這份樣板的 DOM 結構與 class 名稱刻意逐項對齊 WooCommerce 的
+ * `checkout/form-checkout.php`：`.col2-set#customer_details`、
+ * `.woocommerce-billing-fields`、`#order_review`、`.shop_table` 等。
+ *
+ * 目的不是模仿外觀本身，而是**相容既有模板**：OceanWP（以及任何針對
+ * WooCommerce 寫的佈景/模板）的結帳樣式都以這些選擇器為準，沿用同一組
+ * class 等於免費得到完整版面，日後換模板也只換 CSS。
+ *
+ * ⚠️ OceanWP 的 woo 樣式（`assets/css/woo/woocommerce.min.css`）平常只在
+ * `class_exists( 'WooCommerce' )` 時才會載入。WooCommerce 停用後檔案仍在
+ * 佈景裡，只是沒人 enqueue —— 由本外掛的
+ * `Neverland_Checkout_Assets::maybe_enqueue_theme_woo_styles()` 接手載入，
+ * 所以停用 WooCommerce 後這個版面不會裸奔。
+ *
+ * 欄位不在這裡硬寫，全部來自 `Neverland_Checkout_Fields`。
+ *
+ * @package Neverland_Medusa
+ */
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+$member_address = ! empty( $member_customer['addresses'][0] ) ? $member_customer['addresses'][0] : array();
+$default_email  = $member_customer['email'] ?? '';
+$default_name   = trim( ( $member_customer['first_name'] ?? '' ) . ' ' . ( $member_customer['last_name'] ?? '' ) );
+$default_name   = $default_name ?: trim( ( $member_address['first_name'] ?? '' ) . ' ' . ( $member_address['last_name'] ?? '' ) );
+
+// 會員既有地址帶入表單。key 對應 Neverland_Checkout_Fields 的欄位 key。
+$billing_values = array(
+	'billing_first_name' => $default_name,
+	'billing_email'      => $default_email,
+	'billing_postcode'   => $member_address['postal_code'] ?? '',
+	'billing_city'       => $member_address['city'] ?? '',
+	'billing_state'      => $member_address['province'] ?? '',
+	'billing_address_1'  => $member_address['address_1'] ?? '',
+	'billing_address_2'  => $member_address['address_2'] ?? '',
+	'billing_phone'      => $member_address['phone'] ?? '',
+	'billing_country'    => $member_address['country_code'] ?? 'tw',
+);
+
+$currency = $cart['currency_code'] ?? null;
+
+?>
+<div class="woocommerce neverland-medusa-checkout">
+
+	<?php if ( 'error' === $notice && $notice_msg ) : ?>
+		<ul class="woocommerce-error" role="alert">
+			<li><?php echo esc_html( $notice_msg ); ?></li>
+		</ul>
+	<?php endif; ?>
+
+	<?php if ( ! empty( $cart['error'] ) ) : ?>
+
+		<ul class="woocommerce-error" role="alert">
+			<li>
+				<?php
+				echo esc_html(
+					sprintf(
+						/* translators: %s: error message from the Medusa API client */
+						__( '無法讀取購物車：%s', 'neverland-medusa' ),
+						$cart['message'] ?? __( 'unknown error', 'neverland-medusa' )
+					)
+				);
+				?>
+			</li>
+		</ul>
+
+	<?php elseif ( empty( $cart['items'] ) || ! is_array( $cart['items'] ) ) : ?>
+
+		<p class="cart-empty woocommerce-info"><?php esc_html_e( '購物車是空的，請先加入商品後再結帳。', 'neverland-medusa' ); ?></p>
+
+	<?php elseif ( empty( $shipping_options ) ) : ?>
+
+		<ul class="woocommerce-error" role="alert">
+			<li><?php esc_html_e( '目前沒有可用的出貨方式，請稍後再試。', 'neverland-medusa' ); ?></li>
+		</ul>
+
+	<?php else : ?>
+
+		<?php if ( $member_customer ) : ?>
+			<div class="woocommerce-info"><?php esc_html_e( '您正以會員身分結帳，這筆訂單會自動保存到會員中心。', 'neverland-medusa' ); ?></div>
+		<?php endif; ?>
+
+		<form
+			name="checkout"
+			method="post"
+			class="checkout woocommerce-checkout"
+			action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>"
+		>
+			<input type="hidden" name="action" value="<?php echo esc_attr( Neverland_Cart_Controller::CHECKOUT_ACTION ); ?>" />
+			<input type="hidden" name="nvmd_checkout_page" value="<?php echo esc_url( get_permalink() ); ?>" />
+			<?php wp_nonce_field( Neverland_Cart_Controller::CHECKOUT_ACTION, Neverland_Cart_Controller::CHECKOUT_NONCE_FIELD ); ?>
+
+			<div class="col2-set" id="customer_details">
+				<div class="col-1">
+					<div class="woocommerce-billing-fields">
+						<h3><?php esc_html_e( '帳單詳細資料', 'neverland-medusa' ); ?></h3>
+
+						<div class="woocommerce-billing-fields__field-wrapper">
+							<?php
+							// 會員的 Email 由登入狀態決定，不讓改，避免訂單歸戶到別的帳號。
+							$billing_fields = Neverland_Checkout_Fields::get( 'billing' );
+							if ( $member_customer && isset( $billing_fields['billing_email'] ) ) {
+								$billing_fields['billing_email']['readonly'] = true;
+							}
+
+							foreach ( $billing_fields as $key => $field ) {
+								echo Neverland_Checkout_Field_Renderer::render( // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- renderer escapes internally.
+									$key,
+									$field,
+									$billing_values[ $key ] ?? ''
+								);
+							}
+							?>
+						</div>
+					</div>
+				</div>
+
+				<div class="col-2">
+					<div class="woocommerce-shipping-fields">
+						<h3 id="ship-to-different-address">
+							<label class="woocommerce-form__label woocommerce-form__label-for-checkbox checkbox">
+								<input
+									id="ship-to-different-address-checkbox"
+									class="woocommerce-form__input woocommerce-form__input-checkbox input-checkbox"
+									type="checkbox"
+									name="ship_to_different_address"
+									value="1"
+								/>
+								<span><?php esc_html_e( '運送到不同的地址？', 'neverland-medusa' ); ?></span>
+							</label>
+						</h3>
+
+						<div class="shipping_address">
+							<div class="woocommerce-shipping-fields__field-wrapper">
+								<?php
+								echo Neverland_Checkout_Field_Renderer::render_section( 'shipping' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- renderer escapes internally.
+								?>
+							</div>
+						</div>
+					</div>
+
+					<div class="woocommerce-additional-fields">
+						<div class="woocommerce-additional-fields__field-wrapper">
+							<?php
+							echo Neverland_Checkout_Field_Renderer::render_section( 'additional' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- renderer escapes internally.
+							?>
+						</div>
+					</div>
+				</div>
+			</div>
+
+			<h3 id="order_review_heading"><?php esc_html_e( '您的訂單', 'neverland-medusa' ); ?></h3>
+
+			<div id="order_review" class="woocommerce-checkout-review-order">
+				<table class="shop_table woocommerce-checkout-review-order-table">
+					<thead>
+						<tr>
+							<th class="product-name"><?php esc_html_e( '商品', 'neverland-medusa' ); ?></th>
+							<th class="product-total"><?php esc_html_e( '小計', 'neverland-medusa' ); ?></th>
+						</tr>
+					</thead>
+
+					<tbody>
+						<?php foreach ( $cart['items'] as $item ) : ?>
+							<?php
+							$title    = $item['product_title'] ?? $item['title'] ?? __( 'Untitled product', 'neverland-medusa' );
+							$variant  = $item['variant_title'] ?? '';
+							$quantity = isset( $item['quantity'] ) ? (int) $item['quantity'] : 0;
+							$subtotal = $item['subtotal'] ?? null;
+							?>
+							<tr class="cart_item">
+								<td class="product-name">
+									<?php echo esc_html( $title ); ?>
+									<strong class="product-quantity">&times;&nbsp;<?php echo esc_html( (string) $quantity ); ?></strong>
+									<?php if ( $variant ) : ?>
+										<dl class="variation">
+											<dd><?php echo esc_html( $variant ); ?></dd>
+										</dl>
+									<?php endif; ?>
+								</td>
+								<td class="product-total">
+									<span class="woocommerce-Price-amount amount">
+										<?php echo esc_html( neverland_medusa_format_amount( $subtotal, $currency ) ); ?>
+									</span>
+								</td>
+							</tr>
+						<?php endforeach; ?>
+					</tbody>
+
+					<tfoot>
+						<tr class="cart-subtotal">
+							<th><?php esc_html_e( '小計', 'neverland-medusa' ); ?></th>
+							<td>
+								<span class="woocommerce-Price-amount amount">
+									<?php echo esc_html( neverland_medusa_format_amount( $cart['item_subtotal'] ?? ( $cart['subtotal'] ?? null ), $currency ) ); ?>
+								</span>
+							</td>
+						</tr>
+
+						<tr class="woocommerce-shipping-totals shipping">
+							<th><?php esc_html_e( '運送方式', 'neverland-medusa' ); ?></th>
+							<td data-title="<?php esc_attr_e( '運送方式', 'neverland-medusa' ); ?>">
+								<ul id="shipping_method" class="woocommerce-shipping-methods">
+									<?php foreach ( $shipping_options as $index => $option ) : ?>
+										<?php
+										$option_id       = $option['id'] ?? '';
+										$option_name     = $option['name'] ?? __( 'Shipping option', 'neverland-medusa' );
+										$calculated      = $option['calculated_price'] ?? array();
+										$option_amount   = $calculated['calculated_amount'] ?? null;
+										$option_currency = $calculated['currency_code'] ?? $currency;
+										$formatted_price = neverland_medusa_format_amount( $option_amount, $option_currency );
+										$input_id        = 'shipping_method_0_' . sanitize_html_class( $option_id );
+										$cvs_sub_type    = $option['metadata']['ecpay_logistics_sub_type'] ?? null;
+										$cvs_map_url     = $cvs_sub_type ? ( $cvs_map_urls[ $cvs_sub_type ] ?? '' ) : '';
+										$has_store       = $cvs_sub_type
+											&& ! empty( $ecpay_cvs_selection )
+											&& ( $ecpay_cvs_selection['logistics_sub_type'] ?? '' ) === $cvs_sub_type;
+										?>
+										<li>
+											<input
+												type="radio"
+												name="shipping_option_id"
+												data-index="<?php echo esc_attr( (string) $index ); ?>"
+												id="<?php echo esc_attr( $input_id ); ?>"
+												value="<?php echo esc_attr( $option_id ); ?>"
+												class="shipping_method"
+												<?php checked( 0, $index ); ?>
+												required="required"
+											/>
+											<label for="<?php echo esc_attr( $input_id ); ?>">
+												<?php echo esc_html( $option_name ); ?>
+												<?php if ( $formatted_price ) : ?>
+													:&nbsp;<span class="woocommerce-Price-amount amount"><?php echo esc_html( $formatted_price ); ?></span>
+												<?php endif; ?>
+											</label>
+
+											<?php if ( $cvs_sub_type && $cvs_map_url ) : ?>
+												<?php if ( $has_store ) : ?>
+													<p class="nvmd-cvs-store">
+														<?php
+														echo esc_html(
+															sprintf(
+																/* translators: 1: store name or code, 2: store address */
+																__( '取貨門市：%1$s（%2$s）', 'neverland-medusa' ),
+																$ecpay_cvs_selection['store_name'] ?: $ecpay_cvs_selection['store_id'],
+																$ecpay_cvs_selection['address'] ?? ''
+															)
+														);
+														?>
+														<a href="<?php echo esc_url( $cvs_map_url ); ?>"><?php esc_html_e( '重新選擇門市', 'neverland-medusa' ); ?></a>
+													</p>
+												<?php else : ?>
+													<p class="nvmd-cvs-store nvmd-cvs-store--missing">
+														<a class="button" href="<?php echo esc_url( $cvs_map_url ); ?>"><?php esc_html_e( '選擇取貨門市', 'neverland-medusa' ); ?></a>
+													</p>
+												<?php endif; ?>
+											<?php endif; ?>
+										</li>
+									<?php endforeach; ?>
+								</ul>
+							</td>
+						</tr>
+
+						<tr class="order-total">
+							<th><?php esc_html_e( '總計', 'neverland-medusa' ); ?></th>
+							<td>
+								<strong>
+									<span class="woocommerce-Price-amount amount">
+										<?php echo esc_html( neverland_medusa_format_amount( $cart['total'] ?? null, $currency ) ); ?>
+									</span>
+								</strong>
+							</td>
+						</tr>
+					</tfoot>
+				</table>
+
+				<div id="payment" class="woocommerce-checkout-payment">
+					<?php $payment_methods = Neverland_Checkout_Fields::get_payment_methods(); ?>
+
+					<ul class="wc_payment_methods payment_methods methods">
+						<?php $method_index = 0; ?>
+						<?php foreach ( $payment_methods as $method_id => $method ) : ?>
+							<?php $input_id = 'payment_method_' . sanitize_html_class( $method_id ); ?>
+							<li class="wc_payment_method payment_method_<?php echo esc_attr( $method_id ); ?>">
+								<input
+									id="<?php echo esc_attr( $input_id ); ?>"
+									type="radio"
+									class="input-radio"
+									name="payment_method"
+									value="<?php echo esc_attr( $method_id ); ?>"
+									<?php checked( 0, $method_index ); ?>
+									required="required"
+									data-async="<?php echo esc_attr( ! empty( $method['async'] ) ? '1' : '0' ); ?>"
+								/>
+								<label for="<?php echo esc_attr( $input_id ); ?>">
+									<?php echo esc_html( $method['title'] ); ?>
+									<?php if ( ! empty( $method['icon'] ) ) : ?>
+										<img
+											src="<?php echo esc_url( $method['icon'] ); ?>"
+											alt="<?php echo esc_attr( $method['title'] ); ?>"
+											class="woocommerce-gateway-icon"
+										/>
+									<?php endif; ?>
+								</label>
+
+								<?php if ( ! empty( $method['description'] ) ) : ?>
+									<div class="payment_box payment_method_<?php echo esc_attr( $method_id ); ?>"<?php echo 0 === $method_index ? '' : ' style="display:none;"'; ?>>
+										<p><?php echo esc_html( $method['description'] ); ?></p>
+									</div>
+								<?php endif; ?>
+							</li>
+							<?php $method_index++; ?>
+						<?php endforeach; ?>
+					</ul>
+
+					<div class="form-row place-order">
+						<button
+							type="submit"
+							class="button alt"
+							name="nvmd_place_order"
+							id="place_order"
+							value="<?php esc_attr_e( '送出訂單', 'neverland-medusa' ); ?>"
+						>
+							<?php esc_html_e( '送出訂單', 'neverland-medusa' ); ?>
+						</button>
+					</div>
+
+					<p class="woocommerce-notice woocommerce-notice--info">
+						<?php esc_html_e( '送出後將前往綠界（ECPay）付款頁面完成付款。目前使用綠界測試環境，不會實際扣款。', 'neverland-medusa' ); ?>
+					</p>
+				</div>
+			</div>
+		</form>
+
+	<?php endif; ?>
+</div>

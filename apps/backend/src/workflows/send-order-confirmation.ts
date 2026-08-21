@@ -32,6 +32,7 @@ export const sendOrderConfirmationWorkflow = createWorkflow(
       fields: [
         "id",
         "display_id",
+        "metadata",
         "email",
         "currency_code",
         "total",

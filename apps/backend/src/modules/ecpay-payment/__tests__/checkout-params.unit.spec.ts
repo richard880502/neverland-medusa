@@ -1,8 +1,10 @@
 /**
- * 三種付款方式的參數建構。
+ * 四種付款方式的參數建構。
  *
  * 重點不是「有沒有跑過」，而是綠界規格裡那些**沉默失敗**的細節：
- * ATM 少了 ExpireDate、條碼把「天」當成「分鐘」、非即時交易帶了不支援的
+ * ATM 少了 ExpireDate、超商代碼（CVS）跟超商條碼（BARCODE）共用同名的
+ * `StoreExpireDate` 參數但單位不同（CVS 是分鐘、BARCODE 是天，混用不會
+ * 當場報錯,只會讓繳費期限差了好幾十倍)、非即時交易帶了不支援的
  * OrderResultURL —— 這些在測試站不一定當場報錯，卻會在正式站掉單。
  */
 
@@ -37,7 +39,7 @@ const input = {
 
 describe("buildCheckoutParams", () => {
   describe("共通行為", () => {
-    it.each(["Credit", "ATM", "BARCODE"] as const)(
+    it.each(["Credit", "ATM", "CVS", "BARCODE"] as const)(
       "%s 的 CheckMacValue 可以被自己的驗證函式驗過",
       (paymentMethod) => {
         const params = buildCheckoutParams(options, { ...input, paymentMethod })
@@ -48,7 +50,7 @@ describe("buildCheckoutParams", () => {
       }
     )
 
-    it.each(["Credit", "ATM", "BARCODE"] as const)(
+    it.each(["Credit", "ATM", "CVS", "BARCODE"] as const)(
       "%s 都會把 Medusa session id 放進 CustomField1",
       (paymentMethod) => {
         const params = buildCheckoutParams(options, { ...input, paymentMethod })
@@ -151,6 +153,47 @@ describe("buildCheckoutParams", () => {
     })
   })
 
+  describe("CVS（超商代碼）", () => {
+    it("帶上 StoreExpireDate（分鐘），預設為綠界的 4320 分鐘（3 天）", () => {
+      const params = buildCheckoutParams(options, {
+        ...input,
+        paymentMethod: "CVS",
+      })
+
+      expect(params.StoreExpireDate).toBe("4320")
+      expect(params.ExpireDate).toBeUndefined()
+    })
+
+    it("可以用設定覆寫繳費分鐘數——跟 BARCODE 的天數是完全獨立的欄位", () => {
+      const params = buildCheckoutParams(
+        { ...options, cvsExpireMinutes: 60, barcodeExpireDays: 7 },
+        { ...input, paymentMethod: "CVS" }
+      )
+
+      // 60 分鐘不會被誤當成「60 天」再夾回 BARCODE 的上限
+      expect(params.StoreExpireDate).toBe("60")
+    })
+
+    it("上限是 43200 分鐘，不是 BARCODE 的 30 天上限", () => {
+      const params = buildCheckoutParams(
+        { ...options, cvsExpireMinutes: 999999 },
+        { ...input, paymentMethod: "CVS" }
+      )
+
+      expect(params.StoreExpireDate).toBe("43200")
+    })
+
+    it("同樣帶 PaymentInfoURL 且不帶 OrderResultURL", () => {
+      const params = buildCheckoutParams(options, {
+        ...input,
+        paymentMethod: "CVS",
+      })
+
+      expect(params.PaymentInfoURL).toBe(options.returnUrl)
+      expect(params.OrderResultURL).toBeUndefined()
+    })
+  })
+
   describe("BARCODE", () => {
     it("帶上 StoreExpireDate（天），預設為綠界的 7 天", () => {
       const params = buildCheckoutParams(options, {
@@ -186,12 +229,12 @@ describe("buildCheckoutParams", () => {
 describe("normalizePaymentMethod", () => {
   it("大小寫不敏感", () => {
     expect(normalizePaymentMethod("atm")).toBe("ATM")
+    expect(normalizePaymentMethod("cvs")).toBe("CVS")
     expect(normalizePaymentMethod("Barcode")).toBe("BARCODE")
     expect(normalizePaymentMethod(" credit ")).toBe("Credit")
   })
 
   it("未知或非字串一律回 undefined（呼叫端才能明確報錯）", () => {
-    expect(normalizePaymentMethod("CVS")).toBeUndefined()
     expect(normalizePaymentMethod("WebATM")).toBeUndefined()
     expect(normalizePaymentMethod("")).toBeUndefined()
     expect(normalizePaymentMethod(undefined)).toBeUndefined()
@@ -200,9 +243,10 @@ describe("normalizePaymentMethod", () => {
 })
 
 describe("ECPAY_PAYMENT_METHODS", () => {
-  it("只有 ATM 與條碼是非同步付款", () => {
+  it("只有信用卡不是非同步付款，其餘三種都是", () => {
     expect(isAsyncPaymentMethod("Credit")).toBe(false)
     expect(isAsyncPaymentMethod("ATM")).toBe(true)
+    expect(isAsyncPaymentMethod("CVS")).toBe(true)
     expect(isAsyncPaymentMethod("BARCODE")).toBe(true)
   })
 

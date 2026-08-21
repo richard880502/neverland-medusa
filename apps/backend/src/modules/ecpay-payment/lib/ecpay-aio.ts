@@ -20,11 +20,12 @@ export type EcpayEnvironment = keyof typeof ECPAY_AIO_ENDPOINTS
 /**
  * 目前支援的付款方式。
  *
- * 綠界 AIO 還有 CVS（超商代碼）、WebATM、TWQR… 等，但正式站實際在用的只有
- * 這三種，而每多開一種就多一組要驗證的回呼流程，所以刻意限制在白名單內。
- * 回呼解析端則會寬鬆一點（連 CVS 的取號通知也認得），避免誤判成付款失敗。
+ * 綠界 AIO 還有 WebATM、TWQR… 等，但正式站實際在用的只有這四種，而每多開
+ * 一種就多一組要驗證的回呼流程，所以刻意限制在白名單內。回呼解析端本來就
+ * 比較寬鬆（CVS 的取號通知一直都認得，即使還沒開放結帳用），避免誤判成
+ * 付款失敗。
  */
-export type EcpayPaymentMethod = "Credit" | "ATM" | "BARCODE"
+export type EcpayPaymentMethod = "Credit" | "ATM" | "CVS" | "BARCODE"
 
 export interface EcpayPaymentMethodDefinition {
   value: EcpayPaymentMethod
@@ -52,6 +53,12 @@ export const ECPAY_PAYMENT_METHODS: readonly EcpayPaymentMethodDefinition[] = [
     async: true,
   },
   {
+    value: "CVS",
+    label: "超商代碼",
+    description: "取得繳費代碼，可至四大超商臨櫃繳費。",
+    async: true,
+  },
+  {
     value: "BARCODE",
     label: "超商條碼",
     description: "取得繳費條碼，可至四大超商列印繳費。",
@@ -61,6 +68,14 @@ export const ECPAY_PAYMENT_METHODS: readonly EcpayPaymentMethodDefinition[] = [
 
 /** 綠界規格：ATM 的 ExpireDate 單位是「天」，範圍 1-60，未帶預設 3 天 */
 export const ECPAY_ATM_EXPIRE_DAYS = { min: 1, max: 60, default: 3 } as const
+/**
+ * 綠界規格：CVS（超商代碼）的 StoreExpireDate 單位是「分鐘」，範圍 1-43200，
+ * 未帶預設 4320 分鐘（= 3 天）。
+ *
+ * ⚠️ 跟 BARCODE 同名的 `StoreExpireDate` 參數單位不一樣（BARCODE 是天）——
+ * 兩者絕對不能共用同一組範圍常數/解析函式，見 resolveExpireDays 的呼叫端。
+ */
+export const ECPAY_CVS_EXPIRE_MINUTES = { min: 1, max: 43200, default: 4320 } as const
 /** 綠界規格：BARCODE 的 StoreExpireDate 單位是「天」，範圍 1-30，未帶預設 7 天 */
 export const ECPAY_BARCODE_EXPIRE_DAYS = { min: 1, max: 30, default: 7 } as const
 
@@ -109,6 +124,8 @@ export interface EcpayOptions {
   paymentInfoUrl?: string
   /** ATM 繳費期限（天）。未設定用綠界預設 3 天。 */
   atmExpireDays?: number
+  /** 超商代碼（CVS）繳費期限（分鐘）。未設定用綠界預設 4320 分鐘（3 天）。 */
+  cvsExpireMinutes?: number
   /** 超商條碼繳費期限（天）。未設定用綠界預設 7 天。 */
   barcodeExpireDays?: number
 }
@@ -175,7 +192,13 @@ export function truncateItemName(itemName: string, maxChars = 200): string {
   return chars.slice(0, maxChars - 1).join("") + "…"
 }
 
-/** 把設定的天數限制在綠界允許的範圍內；非數字則退回預設值 */
+/**
+ * 把設定值限制在綠界允許的範圍內；非數字則退回預設值。
+ *
+ * 名稱雖然叫「Days」，但本質只是「限制在 min/max 內、非數字則回預設值」，
+ * 跟單位無關——CVS 的分鐘制範圍（ECPAY_CVS_EXPIRE_MINUTES）也直接沿用
+ * 這支函式，不需要另外寫一份。
+ */
 function resolveExpireDays(
   value: number | undefined,
   range: { min: number; max: number; default: number }
@@ -195,11 +218,12 @@ function resolveExpireDays(
  * 各付款方式的差異（依綠界官方規格）：
  * - Credit：無專屬參數，可用 OrderResultURL 把消費者導回並帶結果
  * - ATM：必須帶 ExpireDate（繳費期限，單位「天」，1-60）
+ * - CVS：必須帶 StoreExpireDate（繳費期限，單位「分鐘」，1-43200）
+ *   ⚠️ 同名參數在超商條碼（BARCODE）是「天」，只有超商代碼是「分鐘」，不要混用
  * - BARCODE：必須帶 StoreExpireDate（繳費期限，單位「天」，1-30）
- *   ⚠️ 同名參數在超商代碼（CVS）是「分鐘」，只有條碼是「天」，不要混用
- * - ATM／BARCODE 都要帶 PaymentInfoURL 收**取號**通知，而且綠界明文
+ * - ATM／CVS／BARCODE 都要帶 PaymentInfoURL 收**取號**通知，而且綠界明文
  *   「銀聯卡及非即時交易（ATM、CVS、BARCODE）不支援 OrderResultURL」，
- *   所以這兩種方式改用 ClientRedirectURL 把消費者導回前台看繳費資訊。
+ *   所以這三種方式改用 ClientRedirectURL 把消費者導回前台看繳費資訊。
  */
 export function buildCheckoutParams(
   options: EcpayOptions,
@@ -228,6 +252,12 @@ export function buildCheckoutParams(
   if (paymentMethod === "ATM") {
     params.ExpireDate = String(
       resolveExpireDays(options.atmExpireDays, ECPAY_ATM_EXPIRE_DAYS)
+    )
+  }
+
+  if (paymentMethod === "CVS") {
+    params.StoreExpireDate = String(
+      resolveExpireDays(options.cvsExpireMinutes, ECPAY_CVS_EXPIRE_MINUTES)
     )
   }
 

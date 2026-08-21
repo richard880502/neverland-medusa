@@ -45,6 +45,7 @@ interface OrderPlacedEmailAddress {
 
 interface OrderPlacedEmailOrder {
   display_id: number | string
+  metadata?: { order_code?: string | null } | null
   email?: string | null
   currency_code: string
   total: number | string
@@ -101,11 +102,12 @@ export function orderPlacedEmail({ order }: OrderPlacedEmailProps) {
     .join(" ")
   const shippingAddressLine = formatAddress(order.shipping_address)
   const shippingMethodName = order.shipping_methods?.[0]?.name ?? null
+  const orderCode = order.metadata?.order_code ?? order.display_id
 
   return (
     <Html>
       <Head />
-      <Preview>{`訂單 #${order.display_id} 已成立，感謝您在 Neverland 購物`}</Preview>
+      <Preview>{`訂單 #${orderCode} 已成立，感謝您在 Neverland 購物`}</Preview>
       <Body style={main}>
         <Container style={container}>
           <Heading style={h1}>Neverland</Heading>
@@ -118,7 +120,7 @@ export function orderPlacedEmail({ order }: OrderPlacedEmailProps) {
 
           <Section style={orderInfoBox}>
             <Text style={orderInfoText}>
-              訂單編號：<strong>#{order.display_id}</strong>
+              訂單編號：<strong>#{orderCode}</strong>
             </Text>
             {shippingMethodName && (
               <Text style={orderInfoText}>貨運方式：{shippingMethodName}</Text>

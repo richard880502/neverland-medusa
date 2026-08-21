@@ -1,0 +1,256 @@
+<?php
+/**
+ * Shared price-formatting helpers.
+ *
+ * Previously copy-pasted into product-grid.php, single-product.php,
+ * single-product-widget.php, cart.php, checkout-form.php,
+ * order-confirmation.php, and order-history.php (each behind its own
+ * `function_exists()` guard, so only the first one loaded ever actually
+ * ran). Consolidated here (Phase 4) since Task O's shared product-card
+ * partial needed one definition it could reliably depend on regardless
+ * of which top-level template happens to load first.
+ */
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+if ( ! function_exists( 'neverland_medusa_format_amount' ) ) {
+	/**
+	 * NT$-style formatting (no decimals, comma thousands) for Neverland's
+	 * real storefront currency; generic "amount CODE" for anything else.
+	 *
+	 * @param float|int|null $amount
+	 * @param string|null    $currency_code
+	 * @return string|null
+	 */
+	function neverland_medusa_format_amount( $amount, $currency_code ) {
+		if ( null === $amount ) {
+			return null;
+		}
+
+		if ( 'twd' === strtolower( (string) $currency_code ) ) {
+			return 'NT$' . number_format( (float) $amount, 0 );
+		}
+
+		$formatted = number_format( (float) $amount, 2 );
+
+		return $currency_code ? $formatted . ' ' . strtoupper( $currency_code ) : $formatted;
+	}
+}
+
+if ( ! function_exists( 'neverland_medusa_price_html' ) ) {
+	/**
+	 * Same formatting as neverland_medusa_format_amount(), but wrapped in
+	 * WooCommerce's own `.woocommerce-Price-amount` markup so it inherits
+	 * WooCommerce's real (already-loaded) price styling on the cart page
+	 * instead of rendering as plain text. Returns an HTML string — callers
+	 * must `echo` it directly, not pass it through esc_html().
+	 *
+	 * @param float|int|null $amount
+	 * @param string|null    $currency_code
+	 * @return string|null
+	 */
+	function neverland_medusa_price_html( $amount, $currency_code ) {
+		if ( null === $amount ) {
+			return null;
+		}
+
+		$is_twd    = 'twd' === strtolower( (string) $currency_code );
+		$symbol    = $is_twd ? 'NT$' : '';
+		$formatted = $is_twd
+			? number_format( (float) $amount, 0 )
+			: number_format( (float) $amount, 2 ) . ( $currency_code ? ' ' . strtoupper( $currency_code ) : '' );
+
+		return sprintf(
+			'<span class="woocommerce-Price-amount amount"><bdi>%s%s</bdi></span>',
+			$symbol ? '<span class="woocommerce-Price-currencySymbol">' . esc_html( $symbol ) . '</span>' : '',
+			esc_html( $formatted )
+		);
+	}
+}
+
+if ( ! function_exists( 'neverland_medusa_enqueue_oceanwp_styles' ) ) {
+	/**
+	 * Enqueue the Phase 7 independent OceanWP-styled CSS layer
+	 * (assets/css/medusa-oceanwp-{archive,single,responsive}.css). These
+	 * own their values outright (copied from OceanWP's real WooCommerce
+	 * CSS — see the file docblocks) rather than depending on OceanWP
+	 * loading `.woocommerce`-scoped CSS for us, which only happens when
+	 * `OCEANWP_WOOCOMMERCE_ACTIVE` is true — verified false on this
+	 * sandbox with WooCommerce deactivated.
+	 *
+	 * Called from every render path that outputs product-card markup
+	 * (grid widget, single-product widget, search results, the Phase 1
+	 * fallback shortcode) — including the cart page's "您可能對此有興趣"
+	 * cross-sell block (2026-08-17), which reuses the same
+	 * templates/partials/product-card.php partial.
+	 */
+	function neverland_medusa_enqueue_oceanwp_styles() {
+		wp_enqueue_style(
+			'neverland-medusa-oceanwp-archive',
+			NEVERLAND_MEDUSA_URL . 'assets/css/medusa-oceanwp-archive.css',
+			array(),
+			NEVERLAND_MEDUSA_VERSION
+		);
+		wp_enqueue_style(
+			'neverland-medusa-oceanwp-single',
+			NEVERLAND_MEDUSA_URL . 'assets/css/medusa-oceanwp-single.css',
+			array(),
+			NEVERLAND_MEDUSA_VERSION
+		);
+		wp_enqueue_style(
+			'neverland-medusa-oceanwp-responsive',
+			NEVERLAND_MEDUSA_URL . 'assets/css/medusa-oceanwp-responsive.css',
+			array( 'neverland-medusa-oceanwp-archive', 'neverland-medusa-oceanwp-single' ),
+			NEVERLAND_MEDUSA_VERSION
+		);
+
+		// Quick View's modal shell (backdrop, centering, close button, fade-in
+		// transition) borrows OceanWP's own CSS wholesale — see
+		// includes/class-quick-view.php's docblock for why only the shell is
+		// borrowed and not the inner content styling.
+		wp_enqueue_style(
+			'neverland-medusa-quick-view-shell',
+			get_template_directory_uri() . '/assets/css/woo/woo-quick-view.min.css',
+			array(),
+			NEVERLAND_MEDUSA_VERSION
+		);
+
+		// Our own content-specific overrides (modal padding, dot-pagination
+		// gallery) — enqueued after the shell so it can rely on plain
+		// selector order, not just specificity, to win where it needs to.
+		wp_enqueue_style(
+			'neverland-medusa-quick-view-content',
+			NEVERLAND_MEDUSA_URL . 'assets/css/quick-view.css',
+			array( 'neverland-medusa-quick-view-shell', 'neverland-medusa-oceanwp-single' ),
+			NEVERLAND_MEDUSA_VERSION
+		);
+
+		// Quick View's injected content reuses templates/single-product-widget.php
+		// (see class-quick-view.php), so it needs this file's variant-swap/
+		// gallery-thumbnail/tabs JS too — but this shared helper runs on
+		// pages (grid/search/related-products) that don't otherwise load it.
+		wp_enqueue_script(
+			'neverland-medusa-single-product',
+			NEVERLAND_MEDUSA_URL . 'assets/js/single-product.js',
+			array(),
+			NEVERLAND_MEDUSA_VERSION,
+			true
+		);
+
+		wp_enqueue_script(
+			'neverland-medusa-quick-view',
+			NEVERLAND_MEDUSA_URL . 'assets/js/quick-view.js',
+			array( 'neverland-medusa-single-product' ),
+			NEVERLAND_MEDUSA_VERSION,
+			true
+		);
+		wp_localize_script(
+			'neverland-medusa-quick-view',
+			'nvmdQuickView',
+			array(
+				'ajaxUrl' => admin_url( 'admin-ajax.php' ),
+				'nonce'   => wp_create_nonce( Neverland_Medusa_Quick_View::NONCE_ACTION ),
+			)
+		);
+	}
+}
+
+if ( ! function_exists( 'neverland_medusa_enqueue_oceanwp_header_compat' ) ) {
+	/**
+	 * Keep OceanWP's site header visually identical after WooCommerce is off.
+	 * This is intentionally global: the same primary/mobile header is shared by
+	 * product, category, Elementor content, cart and account pages.
+	 */
+	function neverland_medusa_enqueue_oceanwp_header_compat() {
+		if ( is_admin() || ! function_exists( 'oceanwp_header_style' ) || class_exists( 'WooCommerce' ) ) {
+			return;
+		}
+
+		wp_enqueue_style(
+			'neverland-medusa-oceanwp-header-compat',
+			NEVERLAND_MEDUSA_URL . 'assets/css/oceanwp-header-compat.css',
+			array(),
+			NEVERLAND_MEDUSA_VERSION
+		);
+	}
+	add_action( 'wp_enqueue_scripts', 'neverland_medusa_enqueue_oceanwp_header_compat', 30 );
+}
+
+if ( ! function_exists( 'neverland_medusa_format_price' ) ) {
+	/**
+	 * Defensively pull a display price out of a Medusa v2 variant.
+	 *
+	 * Medusa v2 nests the calculated price at:
+	 * $variant['calculated_price']['calculated_amount'] (major currency unit)
+	 * $variant['calculated_price']['currency_code']
+	 *
+	 * @param array $variant
+	 * @return string|null Formatted price string, or null if unavailable.
+	 */
+	function neverland_medusa_format_price( $variant ) {
+		if ( empty( $variant['calculated_price'] ) || ! is_array( $variant['calculated_price'] ) ) {
+			return null;
+		}
+
+		$price    = $variant['calculated_price'];
+		$amount   = $price['calculated_amount'] ?? $price['amount'] ?? null;
+		$currency = $price['currency_code'] ?? null;
+
+		return neverland_medusa_format_amount( $amount, $currency );
+	}
+}
+
+if ( ! function_exists( 'neverland_medusa_build_variant_map' ) ) {
+	/**
+	 * Build the stable option-value lookup shared by the composite product
+	 * template and the independent Elementor purchase-controls widget.
+	 */
+	function neverland_medusa_build_variant_map( array $product ) {
+		$map = array();
+
+		foreach ( $product['variants'] ?? array() as $variant ) {
+			if ( empty( $variant['id'] ) ) {
+				continue;
+			}
+
+			$value_ids = array();
+			foreach ( $variant['options'] ?? array() as $option_value ) {
+				if ( ! empty( $option_value['id'] ) ) {
+					$value_ids[] = $option_value['id'];
+				}
+			}
+			sort( $value_ids );
+
+			$map[ implode( '|', $value_ids ) ] = array(
+				'id'    => $variant['id'],
+				'price' => neverland_medusa_format_price( $variant ),
+			);
+		}
+
+		return $map;
+	}
+}
+
+if ( ! function_exists( 'neverland_medusa_log' ) ) {
+	/**
+	 * 記錄橋接過程中「不該擋下顧客、但事後要查得到」的問題。
+	 *
+	 * 典型用途：結帳 metadata（Line ID、訂單備註）寫入失敗。訂單本身
+	 * 比這些附加資料重要，所以不中斷結帳，但如果完全不留記錄，客服
+	 * 拿不到 Line ID 時會無從查起。
+	 *
+	 * 只在 WP_DEBUG 開啟時寫入，避免正式站的 log 被灌爆。
+	 *
+	 * @param string $message
+	 * @return void
+	 */
+	function neverland_medusa_log( $message ) {
+		if ( ! defined( 'WP_DEBUG' ) || ! WP_DEBUG ) {
+			return;
+		}
+
+		error_log( '[neverland-medusa] ' . $message ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log -- 刻意的偵錯記錄，已由 WP_DEBUG 把關。
+	}
+}
