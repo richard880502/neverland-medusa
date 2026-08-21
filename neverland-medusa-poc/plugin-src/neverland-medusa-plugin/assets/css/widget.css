@@ -337,6 +337,13 @@ button.neverland-medusa-cart__remove[type="submit"]:hover {
 	white-space: nowrap;
 }
 
+/* 子分類（class-oceanwp-product-layout.php 依 `_nvmd_child` 標的
+ * `__child`）原本就該跟父分類錯開一層縮排，但這條規則一直沒寫，兩者才會
+ * 看起來完全對齊在同一條線上。 */
+.nvmd-shop-sidebar-categories__child {
+	padding-left: 16px;
+}
+
 @media (max-width: 767px) {
 	.neverland-medusa-member__forms {
 		grid-template-columns: 1fr;
