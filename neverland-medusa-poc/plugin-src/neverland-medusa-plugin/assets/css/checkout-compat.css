@@ -131,6 +131,18 @@
 }
 
 /* --------------------------------------------------------------------------
+ * 7. 「運送到不同的地址？」沒勾選時收起收件地址欄位
+ *
+ * 對應 WooCommerce 核心 checkout.js 的預設行為——這裡走完全自訂結帳流程
+ * 沒載入那支腳本，同一個 is-hidden class 由 checkout.js 的
+ * initShipToDifferentAddressToggle() 加上。
+ * -------------------------------------------------------------------------- */
+
+.woocommerce .shipping_address.is-hidden {
+	display: none;
+}
+
+/* --------------------------------------------------------------------------
  * 7. 購物車總計表格的列標題（小計／貨件／總計）擠成逐字換行
  *
  * 佈景 assets/css/woo/woocommerce.css 的 `.cart-collaterals tr th` 只設
