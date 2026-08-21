@@ -338,13 +338,9 @@ button.neverland-medusa-cart__remove[type="submit"]:hover {
 }
 
 /* 子分類（class-oceanwp-product-layout.php 依 `_nvmd_child` 標的
- * `__child`）原本就該跟父分類錯開一層縮排，但這條規則在這個檔案裡一直
- * 沒寫，兩者才會看起來完全對齊在同一條線上——這個 widget 只在分類/商店頁
- * 載入，跟單一商品頁另外用的 medusa-oceanwp-single.css 是分開的檔案。
- * 數值跟 medusa-oceanwp-single.css 的同名規則保持一致，讓兩種頁面看起來
- * 一樣。 */
+ * `__child`）跟父分類一律齊平，不縮排——使用者明確要求全部分類靠左對齊
+ * 在同一條線上，不要有階層縮排。 */
 .nvmd-shop-sidebar-categories__child {
-	padding-left: 18px;
 	font-size: 13px;
 }
 

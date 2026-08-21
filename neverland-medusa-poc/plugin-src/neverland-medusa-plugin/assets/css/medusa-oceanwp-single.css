@@ -292,7 +292,7 @@ body.nvmd-lightbox-open { overflow: hidden; }
 .nvmd-shop-sidebar-categories__list li:last-child { border-bottom: 0; }
 .nvmd-shop-sidebar-categories__list a { color: #555; }
 .nvmd-shop-sidebar-categories__list a:hover { color: #13aff0; }
-.nvmd-shop-sidebar-categories__list .nvmd-shop-sidebar-categories__child { padding-left: 18px; font-size: 13px; }
+.nvmd-shop-sidebar-categories__list .nvmd-shop-sidebar-categories__child { font-size: 13px; }
 .nvmd-oceanwp-product-layout .wp-block-search__label.screen-reader-text { width: 1px !important; height: 1px !important; overflow: hidden; clip: rect(0, 0, 0, 0); }
 
 /* Elementor component widgets own their column width; their surrounding
