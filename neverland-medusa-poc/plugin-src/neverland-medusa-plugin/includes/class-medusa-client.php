@@ -639,21 +639,32 @@ class Neverland_Medusa_Client {
 	}
 
 	/**
-	 * Attach the customer's email and shipping address to a cart.
+	 * Attach the customer's email, shipping address, and billing address to
+	 * a cart.
 	 *
-	 * @param string $cart_id
-	 * @param string $email
-	 * @param array  $shipping_address Expects keys like first_name,
-	 *                                 last_name, address_1, city,
-	 *                                 postal_code, country_code (lowercase
-	 *                                 2-letter ISO code, e.g. 'fr').
+	 * @param string     $cart_id
+	 * @param string     $email
+	 * @param array      $shipping_address Expects keys like first_name,
+	 *                                     last_name, address_1, city,
+	 *                                     postal_code, country_code (lowercase
+	 *                                     2-letter ISO code, e.g. 'fr').
+	 * @param string     $token
+	 * @param array|null $billing_address  Same shape as $shipping_address.
+	 *                                     Omitted (not just empty) when null,
+	 *                                     so callers that don't have a
+	 *                                     billing address yet don't
+	 *                                     accidentally null it out on Medusa.
 	 * @return array ['cart' => [...]] on success, or an error shape.
 	 */
-	public function set_customer_info( string $cart_id, string $email, array $shipping_address, string $token = '' ) {
+	public function set_customer_info( string $cart_id, string $email, array $shipping_address, string $token = '', ?array $billing_address = null ) {
 		$body = array(
 			'email'            => $email,
 			'shipping_address' => $shipping_address,
 		);
+
+		if ( null !== $billing_address ) {
+			$body['billing_address'] = $billing_address;
+		}
 
 		if ( '' !== $token ) {
 			return $this->api_request( 'POST', "/store/carts/{$cart_id}", $body, array(), $token );

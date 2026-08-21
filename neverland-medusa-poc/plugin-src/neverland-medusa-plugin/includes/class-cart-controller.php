@@ -755,9 +755,10 @@ class Neverland_Cart_Controller {
 			$this->redirect_with_error( $redirect_to, __( 'Please enter a valid email address.', 'neverland-medusa' ) );
 		}
 
+		$billing_address  = $this->to_medusa_address( $billing['values'], 'billing' );
 		$shipping_address = $ship_elsewhere
 			? $this->to_medusa_address( $shipping['values'], 'shipping' )
-			: $this->to_medusa_address( $billing['values'], 'billing' );
+			: $billing_address;
 
 		// 訂單備註與 Line ID 等 Medusa 沒有原生欄位的資料，統一收進
 		// cart metadata；key 沿用正式站命名，日後比對舊訂單 meta 才對得起來。
@@ -781,7 +782,7 @@ class Neverland_Cart_Controller {
 			}
 		}
 
-		$result = $this->client->set_customer_info( $cart_id, $email, $shipping_address, $member_token );
+		$result = $this->client->set_customer_info( $cart_id, $email, $shipping_address, $member_token, $billing_address );
 		if ( ! empty( $result['error'] ) ) {
 			$this->redirect_with_error( $redirect_to, $result['message'] );
 		}
