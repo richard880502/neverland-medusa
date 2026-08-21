@@ -112,7 +112,13 @@ const ProductDescriptionEditorWidget = ({
       })
       setIsDirty(false)
       toast.success("商品描述已儲存。")
-      queryClient.invalidateQueries({ queryKey: ["products", product.id] })
+      // 只到 "products" 這一層（不含 "detail"/id）：Medusa 後台商品詳情頁
+      // 實際用的 query key 是 ["products", "detail", id, ...]，React Query
+      // 的 invalidateQueries 是前綴比對，["products", product.id] 對不上這個
+      // 形狀，之前存檔後完全沒清到快取，要等 90 秒的全域 staleTime 自然過期
+      // 才會看到新值（見 @medusajs/dashboard 的 query-key-factory.ts／
+      // query-client.ts）。只到 "products" 能同時吃到列表跟詳情頁。
+      queryClient.invalidateQueries({ queryKey: ["products"] })
     } catch (error) {
       toast.error(
         error instanceof Error ? error.message : "儲存失敗，請再試一次。"
