@@ -4,6 +4,7 @@ import { useState } from "react"
 import { useParams } from "react-router-dom"
 
 import { sdk } from "../../../lib/sdk"
+import { getMcpScopeLabel } from "../../../lib/mcp-scope-labels"
 
 interface AuthorizationRequestView {
   client_name: string
@@ -101,7 +102,10 @@ const McpAuthorizePage = () => {
               checked={selected.includes(scope)}
               onCheckedChange={(checked) => toggleScope(scope, checked === true)}
             />
-            <Label htmlFor={scope}>{scope}</Label>
+            <Label htmlFor={scope} className="flex flex-col">
+              <span>{getMcpScopeLabel(scope)}</span>
+              <span className="text-ui-fg-subtle text-xs">{scope}</span>
+            </Label>
           </div>
         ))}
       </div>

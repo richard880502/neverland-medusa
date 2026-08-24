@@ -4,6 +4,7 @@ import { Badge, Button, Container, Heading, Text, toast } from "@medusajs/ui"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 
 import { sdk } from "../../../lib/sdk"
+import { getMcpScopeLabel } from "../../../lib/mcp-scope-labels"
 
 interface McpConnectionView {
   id: string
@@ -84,7 +85,7 @@ const McpConnectionsPage = () => {
                     )}
                   </div>
                   <Text className="text-ui-fg-subtle" size="small">
-                    {connection.scopes.join(", ")}
+                    {connection.scopes.map(getMcpScopeLabel).join("、")}
                   </Text>
                   <Text className="text-ui-fg-subtle" size="small">
                     最後使用：
