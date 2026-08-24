@@ -42,10 +42,12 @@
     "@tiptap/react": "^3.30.2",
     "@tiptap/starter-kit": "^3.30.2",
     "ioredis": "^5.11.1",
+    "ipaddr.js": "^1.9.1",
     "nodemailer": "9.0.5",
     "react-i18next": "13.5.0",
     "react-router-dom": "6.30.4",
     "resend": "6.20.0",
+    "undici": "^8.10.0",
     "zod": "4.2.0"
   },
   "devDependencies": {

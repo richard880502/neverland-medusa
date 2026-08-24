@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto"
 
-import { updateProductsWorkflow } from "@medusajs/core-flows"
+import { updateProductsWorkflow, uploadFilesWorkflow } from "@medusajs/core-flows"
 import { MedusaError, Modules } from "@medusajs/framework/utils"
 import {
   createStep,
@@ -14,10 +14,10 @@ import {
   fromJsonArray,
   toJsonArray,
 } from "../../modules/neverland-mcp/lib/json-array"
+import { fetchImageSafely } from "../../modules/neverland-mcp/lib/ssrf-safe-fetch"
 import type NeverlandMcpModuleService from "../../modules/neverland-mcp/service"
 
 const MAX_IMAGES_PER_PRODUCT = 20
-const MAX_URL_LENGTH = 2048
 
 export type AttachProductMediaInput = {
   batch_id: string
@@ -41,33 +41,21 @@ function hashInput(productId: string, imageUrls: string[]): string {
     .digest("hex")
 }
 
-function validateImageUrl(url: string): string | null {
-  let parsed: URL
-  try {
-    parsed = new URL(url)
-  } catch {
-    return `不是合法的網址：${url}`
-  }
-
-  if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
-    return `只接受 http/https 網址：${url}`
-  }
-
-  if (url.length > MAX_URL_LENGTH) {
-    return `網址長度超過上限（${MAX_URL_LENGTH}）：${url}`
-  }
-
-  return null
-}
-
 /**
- * `attach_product_media` 只做「引用」，不下載轉存——Medusa 的
- * updateProductsWorkflow/batchProductsWorkflow 的 images 欄位本身就只是
- * 存一個 URL 字串，Medusa 伺服器本身從來不會去 fetch 這個網址（整個
- * product/file workflow 原始碼裡沒有任何 fetch/axios/http.get 呼叫），
- * 所以這裡不需要、也不做 SSRF 防護，只做網址格式檢查。如果之後真的需要
- * 「圖片要下載存進自家 MinIO、不依賴來源網址存活」，那是完全不同的一個
- * 工具（要自己刻 SSRF 防護），這輪刻意不做。
+ * `attach_product_media` 真的把圖片下載下來、驗證格式/大小，再上傳進
+ * 商店自己的 MinIO/S3（`uploadFilesWorkflow`，跟 `updateProductsWorkflow`
+ * 同一個 `@medusajs/core-flows`，不用另外註冊模組——S3/MinIO provider
+ * 已經在 medusa-config.ts 設定好），最後把「自家 MinIO 的網址」（不是
+ * 呼叫端給的原始網址）寫進商品的 images 欄位。
+ *
+ * 這是這個專案第一個會主動 fetch 攻擊者可控網址的地方，SSRF 防護的細節
+ * （為什麼不能只信 DNS 查一次、為什麼 URL 裡直接寫 IP 字面值要另外處理、
+ * 為什麼不信任 Content-Type header）都在
+ * ../../modules/neverland-mcp/lib/ssrf-safe-fetch.ts。
+ *
+ * 全部下載成功才會上傳/更新商品——刻意不做部分成功，任何一張圖片下載
+ * 失敗、格式不符、超過大小上限，整批直接失敗，不留下「商品只更新了一半
+ * 圖片」的中途狀態。
  */
 const attachProductMediaStep = createStep(
   "attach-product-media",
@@ -127,13 +115,6 @@ const attachProductMediaStep = createStep(
       )
     }
 
-    for (const url of input.image_urls) {
-      const error = validateImageUrl(url)
-      if (error) {
-        errors.push(error)
-      }
-    }
-
     const [existingProduct] = await productModule.listProducts({
       id: [input.product_id],
     })
@@ -141,6 +122,16 @@ const attachProductMediaStep = createStep(
     if (!existingProduct) {
       errors.push(`找不到商品 id「${input.product_id}」`)
     }
+
+    const downloads = errors.length
+      ? []
+      : await Promise.all(input.image_urls.map((url) => fetchImageSafely(url)))
+
+    downloads.forEach((result, index) => {
+      if (!result.ok) {
+        errors.push(`圖片網址「${input.image_urls[index]}」：${result.reason}`)
+      }
+    })
 
     if (errors.length) {
       await service.updateMcpBatchOperations({
@@ -162,12 +153,28 @@ const attachProductMediaStep = createStep(
       })
     }
 
+    const successfulDownloads = downloads.filter(
+      (result): result is Extract<(typeof downloads)[number], { ok: true }> =>
+        result.ok
+    )
+
+    const { result: uploadedFiles } = await uploadFilesWorkflow(container).run({
+      input: {
+        files: successfulDownloads.map((download) => ({
+          filename: download.filename,
+          mimeType: download.mime,
+          content: download.buffer.toString("base64"),
+          access: "public",
+        })),
+      },
+    })
+
     await updateProductsWorkflow(container).run({
       input: {
         products: [
           {
             id: input.product_id,
-            images: input.image_urls.map((url) => ({ url })),
+            images: uploadedFiles.map((file) => ({ url: file.url })),
           },
         ],
       },
@@ -187,7 +194,7 @@ const attachProductMediaStep = createStep(
       batch_id: input.batch_id,
       status: "completed",
       product_id: input.product_id,
-      attached_count: input.image_urls.length,
+      attached_count: uploadedFiles.length,
       errors: [],
     })
   }

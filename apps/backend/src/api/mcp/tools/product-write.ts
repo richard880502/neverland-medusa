@@ -122,9 +122,11 @@ export const productWriteTools: McpToolDefinition[] = [
   {
     name: "attach_product_media",
     description:
-      "把圖片網址附加到一個商品上。只做網址格式檢查（http/https、長度、" +
-      "張數上限），不會下載或轉存圖片——Medusa 本身也只是存這個 URL 字串，" +
-      "從不會去 fetch 它。batch_id 是冪等鍵——省略時會自動產生一個新的。",
+      "下載給定的圖片網址、驗證格式與大小後，轉存進商店自己的 storage，" +
+      "再把商店自己的網址附加到商品上（不是直接引用原始網址，圖片內容" +
+      "會真的複製一份進商店的儲存空間）。只接受 PNG／JPEG／WebP／GIF" +
+      "（用檔案內容判斷，不是看網址副檔名），單張圖片上限 10MB，單次最多" +
+      "20 張。batch_id 是冪等鍵——省略時會自動產生一個新的。",
     annotations: { readOnlyHint: false, idempotentHint: true, destructiveHint: false },
     inputSchema: {
       type: "object",
