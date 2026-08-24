@@ -7,6 +7,7 @@ import {
 import { MedusaError } from "@medusajs/framework/utils"
 
 import { NEVERLAND_MCP } from "../../modules/neverland-mcp"
+import { inferMcpClientType } from "../../modules/neverland-mcp/lib/client-type"
 import { toJsonArray } from "../../modules/neverland-mcp/lib/json-array"
 import { generateOpaqueToken, hashToken } from "../../modules/neverland-mcp/lib/tokens"
 import type NeverlandMcpModuleService from "../../modules/neverland-mcp/service"
@@ -75,6 +76,7 @@ const approveMcpAuthorizationRequestStep = createStep(
         user_id: input.user_id,
         client_id: request.client_id,
         client_name: client.client_name,
+        client_type: inferMcpClientType(client.client_name),
         scopes: toJsonArray(input.granted_scopes),
         user_agent: input.user_agent ?? null,
       },

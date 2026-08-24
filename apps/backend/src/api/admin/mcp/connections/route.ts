@@ -26,6 +26,7 @@ export const GET = async (
     connections: connections.map((connection) => ({
       id: connection.id,
       client_name: connection.client_name,
+      client_type: connection.client_type,
       scopes: connection.scopes,
       last_used_at: connection.last_used_at,
       revoked_at: connection.revoked_at,

@@ -1409,6 +1409,22 @@
           "enumItems": [],
           "mappedType": "text"
         },
+        "client_type": {
+          "name": "client_type",
+          "type": "text",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "enumItems": [],
+          "mappedType": "text"
+        },
         "scopes": {
           "name": "scopes",
           "type": "jsonb",
