@@ -8,6 +8,10 @@ import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 import { urlencoded } from "express"
 
 import { setEcpayRuntimeConfig } from "../modules/ecpay-payment/lib/runtime-config"
+import {
+  getOauthAuthorizationServerMetadata,
+  getOauthProtectedResourceMetadata,
+} from "../modules/neverland-mcp/lib/discovery"
 import { createRateLimitMiddleware } from "../modules/neverland-mcp/lib/rate-limit"
 import { NEVERLAND_SETTINGS } from "../modules/neverland-settings"
 import type NeverlandSettingsModuleService from "../modules/neverland-settings/service"
@@ -60,8 +64,40 @@ const hydrateEcpaySettings = async (
   next()
 }
 
+/**
+ * OAuth 2.1 discovery 文件故意不放在 `src/api/.well-known/**` 底下當檔案
+ * 路由——實測部署到 Zeabur 之後發現 Medusa 正式 build 用 tsc 編譯
+ * `src/api` 時會靜默漏掉 `.well-known` 這個以「.」開頭的資料夾（本機
+ * `medusa develop` 是直接掃描原始檔案，不會踩到這個問題，所以本機測試
+ * 全部正常，正式環境卻整條 404，且沒有任何錯誤訊息）。改成在這個檔案
+ * 用 middleware 直接回應，不依賴目錄結構就不會被那個編譯行為影響。
+ */
+const respondWithOauthProtectedResource = (
+  _req: MedusaRequest,
+  res: MedusaResponse
+): void => {
+  res.json(getOauthProtectedResourceMetadata())
+}
+
+const respondWithOauthAuthorizationServer = (
+  _req: MedusaRequest,
+  res: MedusaResponse
+): void => {
+  res.json(getOauthAuthorizationServerMetadata())
+}
+
 export default defineMiddlewares({
   routes: [
+    {
+      matcher: "/.well-known/oauth-protected-resource",
+      method: ["GET"],
+      middlewares: [respondWithOauthProtectedResource],
+    },
+    {
+      matcher: "/.well-known/oauth-authorization-server",
+      method: ["GET"],
+      middlewares: [respondWithOauthAuthorizationServer],
+    },
     {
       /**
        * 綠界的回呼是 `application/x-www-form-urlencoded` 的表單 POST，
