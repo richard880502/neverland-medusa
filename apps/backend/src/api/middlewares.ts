@@ -8,8 +8,21 @@ import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 import { urlencoded } from "express"
 
 import { setEcpayRuntimeConfig } from "../modules/ecpay-payment/lib/runtime-config"
+import { createRateLimitMiddleware } from "../modules/neverland-mcp/lib/rate-limit"
 import { NEVERLAND_SETTINGS } from "../modules/neverland-settings"
 import type NeverlandSettingsModuleService from "../modules/neverland-settings/service"
+
+const mcpRateLimit = createRateLimitMiddleware({
+  keyPrefix: "mcp_ratelimit",
+  windowMs: 60_000,
+  max: 60,
+})
+
+const oauthRateLimit = createRateLimitMiddleware({
+  keyPrefix: "oauth_ratelimit",
+  windowMs: 60_000,
+  max: 30,
+})
 
 /**
  * 把後台的綠界設定推進 provider 讀得到的行程內快取。
@@ -86,6 +99,33 @@ export default defineMiddlewares({
       matcher: "/ecpay/logistics/*",
       method: ["POST"],
       middlewares: [urlencoded({ extended: false })],
+    },
+    {
+      // OAuth token/revoke 是 application/x-www-form-urlencoded（照 RFC
+      // 6749/7009 規範），同樣需要 urlencoded() 才能讀到 req.body。
+      matcher: "/oauth/token",
+      method: ["POST"],
+      middlewares: [urlencoded({ extended: false }), oauthRateLimit],
+    },
+    {
+      matcher: "/oauth/revoke",
+      method: ["POST"],
+      middlewares: [urlencoded({ extended: false }), oauthRateLimit],
+    },
+    {
+      matcher: "/oauth/authorize",
+      method: ["GET"],
+      middlewares: [oauthRateLimit],
+    },
+    {
+      matcher: "/oauth/register",
+      method: ["POST"],
+      middlewares: [oauthRateLimit],
+    },
+    {
+      matcher: "/mcp",
+      method: ["POST"],
+      middlewares: [mcpRateLimit],
     },
   ],
 })

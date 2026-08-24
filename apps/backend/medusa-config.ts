@@ -129,6 +129,13 @@ module.exports = defineConfig({
       resolve: "./src/modules/ecpay-logistics",
     },
     {
+      // Remote MCP Server + OAuth 2.1（issue #1 Phase 1+2）的資料層：
+      // client 註冊、待處理授權請求、連線、authorization code、access／
+      // refresh token、批次商品 draft 的稽核紀錄。容器解析 key 是
+      // "neverland_mcp"（見該模組的 index.ts）。
+      resolve: "./src/modules/neverland-mcp",
+    },
+    {
       // 明確宣告 payment module 是為了掛上自訂的綠界 provider。
       // 注意：這樣寫**不會**移除 Medusa 內建的 pp_system_default 測試用付款方式，
       // 它是 payment module 本身自帶的，不在 providers 清單裡。
