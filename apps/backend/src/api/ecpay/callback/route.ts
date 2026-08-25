@@ -95,6 +95,7 @@ import { getOrderIdForSessionWorkflow } from "../../../workflows/ecpay/get-order
 import { getPaymentIdForSessionWorkflow } from "../../../workflows/ecpay/get-payment-id-for-session"
 import { recordEcpayPaymentInfoWorkflow } from "../../../workflows/ecpay/record-payment-info"
 import { recordEcpayPaymentResultWorkflow } from "../../../workflows/ecpay/record-payment-result"
+import { syncOrderToErpWorkflow } from "../../../workflows/neverland-erp-sync/sync-order-to-erp"
 import { sendOrderConfirmationWorkflow } from "../../../workflows/send-order-confirmation"
 
 export const POST = async (
@@ -289,6 +290,7 @@ export const POST = async (
       }
 
       await maybeCreateEcpayLogisticsOrder(req.scope, existingOrderId, logger)
+      await maybeSyncOrderToErp(req.scope, existingOrderId, logger)
 
       // order.placed 已經在「取號成功」提早建立訂單那次觸發過（那時寄的是
       // 「請完成付款」信），不會在這裡再觸發第二次，所以「付款完成，感謝
@@ -339,6 +341,7 @@ export const POST = async (
             newOrderLookup.orderId,
             logger
           )
+          await maybeSyncOrderToErp(req.scope, newOrderLookup.orderId, logger)
         } else {
           logger.error(
             "[ecpay-logistics] 付款成功但查不到訂單，無法嘗試建立物流單！" +
@@ -453,6 +456,41 @@ async function maybeCreateEcpayLogisticsOrder(
       "[ecpay-logistics] 自動建立物流單失敗，綠界端可能已產生孤兒物流單，需人工核對！" +
         `order=${orderId}｜物流子類型=${resolved.input.logisticsSubType}｜` +
         `門市=${resolved.input.receiverStoreName ?? "-"}｜錯誤=${describeError(error)}`
+    )
+  }
+}
+
+/**
+ * 付款完成後，把訂單的庫存異動同步到 ERP（stockflow-erp）。跟
+ * maybeCreateEcpayLogisticsOrder 同一個呼叫時機——這是「錢真的到帳」
+ * 那一刻，不是 order.placed（那個事件在 ATM／CVS 只是取號成功、還沒真的
+ * 收到錢時就會先觸發一次，見 subscribers/order-placed.ts 的說明）。
+ *
+ * 冪等性與失敗記錄都在 syncOrderToErpWorkflow 內部處理（見
+ * workflows/neverland-erp-sync/sync-order-to-erp.ts），這裡只負責呼叫、
+ * 記 log、絕不往外拋——ERP 同步失敗不該讓已經確認成功的付款回呼跟著
+ * 回報失敗，失敗的訂單會被 jobs/retry-failed-erp-sync.ts 排程掃到重試。
+ */
+async function maybeSyncOrderToErp(
+  scope: MedusaRequest["scope"],
+  orderId: string,
+  logger: { warn: (message: string) => void }
+): Promise<void> {
+  try {
+    const { result } = await syncOrderToErpWorkflow(scope).run({
+      input: { order_id: orderId },
+    })
+
+    if (result.status === "failed") {
+      logger.warn(
+        `[erp-sync] 訂單同步到 ERP 失敗，等排程重試：order=${orderId}｜` +
+          `原因=${result.reason ?? "-"}`
+      )
+    }
+  } catch (error) {
+    logger.warn(
+      `[erp-sync] 呼叫訂單同步 workflow 時發生未預期錯誤：order=${orderId}｜` +
+        `錯誤=${describeError(error)}`
     )
   }
 }

@@ -136,6 +136,14 @@ module.exports = defineConfig({
       resolve: "./src/modules/neverland-mcp",
     },
     {
+      // 訂單／商品同步到 ERP（stockflow-erp）的稽核＋冪等紀錄。容器解析
+      // key 是 "neverland_erp_sync"（見該模組的 index.ts）。ERP 的 API base
+      // URL／API Key 是純環境變數（ERP_API_BASE_URL／ERP_API_KEY），不像
+      // 綠界那樣需要 DB-backed runtime-config——這是工程對工程的串接，
+      // 不需要給非技術同事在後台改設定。
+      resolve: "./src/modules/neverland-erp-sync",
+    },
+    {
       // 明確宣告 payment module 是為了掛上自訂的綠界 provider。
       // 注意：這樣寫**不會**移除 Medusa 內建的 pp_system_default 測試用付款方式，
       // 它是 payment module 本身自帶的，不在 providers 清單裡。
