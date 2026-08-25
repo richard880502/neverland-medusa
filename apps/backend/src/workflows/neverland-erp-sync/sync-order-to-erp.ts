@@ -150,7 +150,7 @@ const syncOrderToErpStep = createStep(
 
     const inputHash = hashInput(input.order_id, items)
 
-    const result = await syncOrderToErp({ orderId: input.order_id, items })
+    const result = await syncOrderToErp(container, { orderId: input.order_id, items })
 
     if (!result.ok) {
       await recordResult(

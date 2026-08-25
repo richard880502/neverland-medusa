@@ -31,13 +31,14 @@ export type EnsureProductsInErpResult =
 const ensureProductsInErpStep = createStep(
   "ensure-products-in-erp",
   async (
-    input: EnsureProductsInErpInput
+    input: EnsureProductsInErpInput,
+    { container }
   ): Promise<StepResponse<EnsureProductsInErpResult>> => {
     if (!input.items.length) {
       return new StepResponse({ ok: true, created: [], alreadyExisted: [] })
     }
 
-    const result = await ensureProductsInErp(input.items)
+    const result = await ensureProductsInErp(container, input.items)
 
     if (!result.ok) {
       return new StepResponse({ ok: false, reason: result.reason })

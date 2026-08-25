@@ -164,6 +164,28 @@ const NeverlandSettingsPage = () => {
     },
   })
 
+  // 目前只有 ERP 整合這個群組需要「測試連線」，先不做成通用 schema 欄位——
+  // 等真的有第二個群組需要時再抽象化。
+  const testErpConnection = useMutation({
+    mutationFn: () =>
+      sdk.client.fetch<{ ok: boolean; reason?: string }>(
+        "/admin/erp-sync/test-connection",
+        { method: "POST" }
+      ),
+    onSuccess: (result) => {
+      if (result.ok) {
+        toast.success("連線成功", { description: "ERP 整合的網址與金鑰都正確。" })
+      } else {
+        toast.error("連線失敗", { description: result.reason ?? "未知錯誤" })
+      }
+    },
+    onError: (err: unknown) => {
+      toast.error("測試連線失敗", {
+        description: err instanceof Error ? err.message : "請查看伺服器日誌",
+      })
+    },
+  })
+
   const setField = (groupKey: string, fieldKey: string, value: string) => {
     setDrafts((prev) => ({
       ...prev,
@@ -320,6 +342,16 @@ const NeverlandSettingsPage = () => {
                       <Text className="text-ui-fg-error" size="small">
                         必填未完成：{missingRequired.join("、")}
                       </Text>
+                    )}
+                    {group.key === "erp" && (
+                      <Button
+                        variant="secondary"
+                        disabled={isDirty || testErpConnection.isPending}
+                        isLoading={testErpConnection.isPending}
+                        onClick={() => testErpConnection.mutate()}
+                      >
+                        測試連線
+                      </Button>
                     )}
                     <Button
                       variant="primary"

@@ -421,6 +421,32 @@ export const SETTINGS_SCHEMA: SettingGroup[] = [
       },
     ],
   },
+  {
+    key: "erp",
+    label: "ERP 整合",
+    description:
+      "stockflow-erp（進銷存系統）的伺服器對伺服器整合憑證。到 ERP 後台的" +
+      "「API Key 管理」頁產生新 key，撤銷舊 key 之後記得回來這裡換成新的。",
+    fields: [
+      {
+        key: "api_base_url",
+        label: "ERP API 網址",
+        type: "url",
+        env: "ERP_API_BASE_URL",
+        placeholder: "https://neverland-erp.zeabur.app",
+        required: true,
+      },
+      {
+        key: "api_key",
+        label: "ERP API Key",
+        type: "password",
+        secret: true,
+        env: "ERP_API_KEY",
+        description: "在 ERP 後台的「API Key 管理」頁產生，只會顯示一次，請立即保存。",
+        required: true,
+      },
+    ],
+  },
 ]
 
 /** 取得某個群組的定義 */
