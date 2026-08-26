@@ -6,6 +6,18 @@
  * by Neverland_Medusa_Member_Controller::render_account() alongside
  * `$customer`) in addition to the pre-existing `$customer`/`$token`/
  * `$notice`/`$notice_msg`/`$redirect_to` variables.
+ *
+ * Markup rebuilt to reuse WooCommerce's own account-page CSS classes
+ * (`#customer_login` + `.col-1`/`.col-2`, `.woocommerce-form-row`/
+ * `.form-row`, `.woocommerce-Input`, `.woocommerce-button`,
+ * `.woocommerce-MyAccount-content`, `.addresses .woocommerce-Address`)
+ * instead of the plugin's own unstyled `neverland-medusa-member__*`
+ * classes — same trick `templates/cart.php` already uses successfully.
+ * The `#customer_login` two-column layout only actually floats side by
+ * side with the theme's `account-side-style` body class present, which
+ * `class-checkout-assets.php::add_woocommerce_body_classes()` now adds
+ * for this page type. Confirmed real class names/structure against
+ * `themes/oceanwp/assets/css/woo/woocommerce.css`.
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -24,16 +36,16 @@ $messages = array(
 	'address_deleted'      => __( '地址已刪除。', 'neverland-medusa' ),
 );
 ?>
-<div class="neverland-medusa-member">
+<div class="woocommerce woocommerce-account neverland-medusa-member">
 	<?php if ( 'error' === $notice && $notice_msg ) : ?>
-		<p class="neverland-medusa-error"><?php echo esc_html( $notice_msg ); ?></p>
+		<div class="woocommerce-error" role="alert"><?php echo esc_html( $notice_msg ); ?></div>
 	<?php elseif ( isset( $messages[ $notice ] ) ) : ?>
-		<p class="neverland-medusa-notice"><?php echo esc_html( $messages[ $notice ] ); ?></p>
+		<div class="woocommerce-message" role="alert"><?php echo esc_html( $messages[ $notice ] ); ?></div>
 	<?php endif; ?>
 
 	<?php if ( $customer ) : ?>
-		<section class="neverland-medusa-member__summary">
-			<h3><?php esc_html_e( '會員中心', 'neverland-medusa' ); ?></h3>
+		<div class="woocommerce-MyAccount-content">
+			<h2><?php esc_html_e( '會員中心', 'neverland-medusa' ); ?></h2>
 			<p>
 				<?php
 				echo esc_html(
@@ -48,42 +60,56 @@ $messages = array(
 			<p><?php echo esc_html( $customer['email'] ?? '' ); ?></p>
 
 			<?php if ( empty( $customer['metadata']['email_verified_at'] ) ) : ?>
-				<p class="neverland-medusa-notice">
+				<div class="woocommerce-info" role="alert">
 					<?php esc_html_e( '您的 Email 尚未驗證。', 'neverland-medusa' ); ?>
 					<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" style="display:inline;">
 						<input type="hidden" name="action" value="<?php echo esc_attr( Neverland_Medusa_Member_Controller::RESEND_VERIFICATION_ACTION ); ?>" />
 						<input type="hidden" name="redirect_to" value="<?php echo esc_url( $redirect_to ); ?>" />
 						<?php wp_nonce_field( Neverland_Medusa_Member_Controller::RESEND_VERIFICATION_ACTION, Neverland_Medusa_Member_Controller::NONCE_FIELD ); ?>
-						<button type="submit" class="neverland-medusa-link-button"><?php esc_html_e( '重新寄送驗證信', 'neverland-medusa' ); ?></button>
+						<button type="submit" class="woocommerce-button button"><?php esc_html_e( '重新寄送驗證信', 'neverland-medusa' ); ?></button>
 					</form>
-				</p>
+				</div>
 			<?php endif; ?>
 
 			<?php echo do_shortcode( '[medusa_order_history]' ); ?>
 
-			<h4><?php esc_html_e( '會員資料', 'neverland-medusa' ); ?></h4>
-			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+			<h2><?php esc_html_e( '會員資料', 'neverland-medusa' ); ?></h2>
+			<form class="woocommerce-EditAccountForm edit-account" method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
 				<input type="hidden" name="action" value="<?php echo esc_attr( Neverland_Medusa_Member_Controller::UPDATE_PROFILE_ACTION ); ?>" />
 				<input type="hidden" name="redirect_to" value="<?php echo esc_url( $redirect_to ); ?>" />
 				<?php wp_nonce_field( Neverland_Medusa_Member_Controller::UPDATE_PROFILE_ACTION, Neverland_Medusa_Member_Controller::NONCE_FIELD ); ?>
-				<p><label><?php esc_html_e( '名字', 'neverland-medusa' ); ?><br /><input type="text" name="first_name" value="<?php echo esc_attr( $customer['first_name'] ?? '' ); ?>" autocomplete="given-name" required /></label></p>
-				<p><label><?php esc_html_e( '姓氏', 'neverland-medusa' ); ?><br /><input type="text" name="last_name" value="<?php echo esc_attr( $customer['last_name'] ?? '' ); ?>" autocomplete="family-name" /></label></p>
-				<p><label><?php esc_html_e( '電話', 'neverland-medusa' ); ?><br /><input type="tel" name="phone" value="<?php echo esc_attr( $customer['phone'] ?? '' ); ?>" autocomplete="tel" /></label></p>
-				<button type="submit" class="neverland-medusa-button"><?php esc_html_e( '更新資料', 'neverland-medusa' ); ?></button>
+				<p class="woocommerce-form-row woocommerce-form-row--first form-row form-row-first">
+					<label for="first_name"><?php esc_html_e( '名字', 'neverland-medusa' ); ?></label>
+					<input type="text" class="woocommerce-Input woocommerce-Input--text input-text" id="first_name" name="first_name" value="<?php echo esc_attr( $customer['first_name'] ?? '' ); ?>" autocomplete="given-name" required />
+				</p>
+				<p class="woocommerce-form-row woocommerce-form-row--last form-row form-row-last">
+					<label for="last_name"><?php esc_html_e( '姓氏', 'neverland-medusa' ); ?></label>
+					<input type="text" class="woocommerce-Input woocommerce-Input--text input-text" id="last_name" name="last_name" value="<?php echo esc_attr( $customer['last_name'] ?? '' ); ?>" autocomplete="family-name" />
+				</p>
+				<p class="woocommerce-form-row woocommerce-form-row--wide form-row form-row-wide">
+					<label for="phone"><?php esc_html_e( '電話', 'neverland-medusa' ); ?></label>
+					<input type="tel" class="woocommerce-Input woocommerce-Input--text input-text" id="phone" name="phone" value="<?php echo esc_attr( $customer['phone'] ?? '' ); ?>" autocomplete="tel" />
+				</p>
+				<p>
+					<button type="submit" class="woocommerce-Button button"><?php esc_html_e( '更新資料', 'neverland-medusa' ); ?></button>
+				</p>
 			</form>
 
-			<h4><?php esc_html_e( '收件地址', 'neverland-medusa' ); ?></h4>
+			<h2><?php esc_html_e( '收件地址', 'neverland-medusa' ); ?></h2>
 			<?php if ( ! empty( $addresses ) ) : ?>
-				<ul class="neverland-medusa-member__addresses">
+				<div class="addresses">
 					<?php foreach ( $addresses as $address ) : ?>
-						<li>
+						<address class="woocommerce-Address">
+							<header class="woocommerce-Address-title title">
+								<h3>
+									<?php
+									echo esc_html(
+										trim( ( $address['first_name'] ?? '' ) . ' ' . ( $address['last_name'] ?? '' ) )
+									);
+									?>
+								</h3>
+							</header>
 							<p>
-								<?php
-								echo esc_html(
-									trim( ( $address['first_name'] ?? '' ) . ' ' . ( $address['last_name'] ?? '' ) )
-								);
-								?>
-								<br />
 								<?php echo esc_html( $address['address_1'] ?? '' ); ?>
 								<br />
 								<?php echo esc_html( trim( ( $address['city'] ?? '' ) . ' ' . ( $address['province'] ?? '' ) . ' ' . ( $address['postal_code'] ?? '' ) ) ); ?>
@@ -92,50 +118,96 @@ $messages = array(
 								<?php endif; ?>
 							</p>
 							<details>
-								<summary><?php esc_html_e( '編輯', 'neverland-medusa' ); ?></summary>
-								<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+								<summary class="woocommerce-Button button"><?php esc_html_e( '編輯', 'neverland-medusa' ); ?></summary>
+								<form class="woocommerce-address-fields" method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
 									<input type="hidden" name="action" value="<?php echo esc_attr( Neverland_Medusa_Member_Controller::SAVE_ADDRESS_ACTION ); ?>" />
 									<input type="hidden" name="redirect_to" value="<?php echo esc_url( $redirect_to ); ?>" />
 									<input type="hidden" name="address_id" value="<?php echo esc_attr( $address['id'] ?? '' ); ?>" />
 									<?php wp_nonce_field( Neverland_Medusa_Member_Controller::SAVE_ADDRESS_ACTION, Neverland_Medusa_Member_Controller::NONCE_FIELD ); ?>
-									<p><label><?php esc_html_e( '名字', 'neverland-medusa' ); ?><br /><input type="text" name="first_name" value="<?php echo esc_attr( $address['first_name'] ?? '' ); ?>" required /></label></p>
-									<p><label><?php esc_html_e( '姓氏', 'neverland-medusa' ); ?><br /><input type="text" name="last_name" value="<?php echo esc_attr( $address['last_name'] ?? '' ); ?>" /></label></p>
-									<p><label><?php esc_html_e( '電話', 'neverland-medusa' ); ?><br /><input type="tel" name="phone" value="<?php echo esc_attr( $address['phone'] ?? '' ); ?>" /></label></p>
-									<p><label><?php esc_html_e( '地址', 'neverland-medusa' ); ?><br /><input type="text" name="address_1" value="<?php echo esc_attr( $address['address_1'] ?? '' ); ?>" required /></label></p>
-									<p><label><?php esc_html_e( '縣/市', 'neverland-medusa' ); ?><br /><input type="text" name="province" value="<?php echo esc_attr( $address['province'] ?? '' ); ?>" /></label></p>
-									<p><label><?php esc_html_e( '鄉鎮市區', 'neverland-medusa' ); ?><br /><input type="text" name="city" value="<?php echo esc_attr( $address['city'] ?? '' ); ?>" /></label></p>
-									<p><label><?php esc_html_e( '郵遞區號', 'neverland-medusa' ); ?><br /><input type="text" name="postal_code" value="<?php echo esc_attr( $address['postal_code'] ?? '' ); ?>" /></label></p>
-									<button type="submit" class="neverland-medusa-button"><?php esc_html_e( '儲存', 'neverland-medusa' ); ?></button>
+									<p class="woocommerce-form-row form-row form-row-first">
+										<label><?php esc_html_e( '名字', 'neverland-medusa' ); ?></label>
+										<input type="text" class="woocommerce-Input woocommerce-Input--text input-text" name="first_name" value="<?php echo esc_attr( $address['first_name'] ?? '' ); ?>" required />
+									</p>
+									<p class="woocommerce-form-row form-row form-row-last">
+										<label><?php esc_html_e( '姓氏', 'neverland-medusa' ); ?></label>
+										<input type="text" class="woocommerce-Input woocommerce-Input--text input-text" name="last_name" value="<?php echo esc_attr( $address['last_name'] ?? '' ); ?>" />
+									</p>
+									<p class="woocommerce-form-row form-row form-row-wide">
+										<label><?php esc_html_e( '電話', 'neverland-medusa' ); ?></label>
+										<input type="tel" class="woocommerce-Input woocommerce-Input--text input-text" name="phone" value="<?php echo esc_attr( $address['phone'] ?? '' ); ?>" />
+									</p>
+									<p class="woocommerce-form-row form-row form-row-wide">
+										<label><?php esc_html_e( '地址', 'neverland-medusa' ); ?></label>
+										<input type="text" class="woocommerce-Input woocommerce-Input--text input-text" name="address_1" value="<?php echo esc_attr( $address['address_1'] ?? '' ); ?>" required />
+									</p>
+									<p class="woocommerce-form-row form-row form-row-first">
+										<label><?php esc_html_e( '縣/市', 'neverland-medusa' ); ?></label>
+										<input type="text" class="woocommerce-Input woocommerce-Input--text input-text" name="province" value="<?php echo esc_attr( $address['province'] ?? '' ); ?>" />
+									</p>
+									<p class="woocommerce-form-row form-row form-row-last">
+										<label><?php esc_html_e( '鄉鎮市區', 'neverland-medusa' ); ?></label>
+										<input type="text" class="woocommerce-Input woocommerce-Input--text input-text" name="city" value="<?php echo esc_attr( $address['city'] ?? '' ); ?>" />
+									</p>
+									<p class="woocommerce-form-row form-row form-row-wide">
+										<label><?php esc_html_e( '郵遞區號', 'neverland-medusa' ); ?></label>
+										<input type="text" class="woocommerce-Input woocommerce-Input--text input-text" name="postal_code" value="<?php echo esc_attr( $address['postal_code'] ?? '' ); ?>" />
+									</p>
+									<p>
+										<button type="submit" class="woocommerce-Button button"><?php esc_html_e( '儲存', 'neverland-medusa' ); ?></button>
+									</p>
 								</form>
 								<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
 									<input type="hidden" name="action" value="<?php echo esc_attr( Neverland_Medusa_Member_Controller::DELETE_ADDRESS_ACTION ); ?>" />
 									<input type="hidden" name="redirect_to" value="<?php echo esc_url( $redirect_to ); ?>" />
 									<input type="hidden" name="address_id" value="<?php echo esc_attr( $address['id'] ?? '' ); ?>" />
 									<?php wp_nonce_field( Neverland_Medusa_Member_Controller::DELETE_ADDRESS_ACTION, Neverland_Medusa_Member_Controller::NONCE_FIELD ); ?>
-									<button type="submit" class="neverland-medusa-link-button"><?php esc_html_e( '刪除這筆地址', 'neverland-medusa' ); ?></button>
+									<button type="submit" class="woocommerce-Button button"><?php esc_html_e( '刪除這筆地址', 'neverland-medusa' ); ?></button>
 								</form>
 							</details>
-						</li>
+						</address>
 					<?php endforeach; ?>
-				</ul>
+				</div>
 			<?php else : ?>
 				<p><?php esc_html_e( '尚未新增任何地址。', 'neverland-medusa' ); ?></p>
 			<?php endif; ?>
 
 			<details>
-				<summary><?php esc_html_e( '新增地址', 'neverland-medusa' ); ?></summary>
-				<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+				<summary class="woocommerce-Button button"><?php esc_html_e( '新增地址', 'neverland-medusa' ); ?></summary>
+				<form class="woocommerce-address-fields" method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
 					<input type="hidden" name="action" value="<?php echo esc_attr( Neverland_Medusa_Member_Controller::SAVE_ADDRESS_ACTION ); ?>" />
 					<input type="hidden" name="redirect_to" value="<?php echo esc_url( $redirect_to ); ?>" />
 					<?php wp_nonce_field( Neverland_Medusa_Member_Controller::SAVE_ADDRESS_ACTION, Neverland_Medusa_Member_Controller::NONCE_FIELD ); ?>
-					<p><label><?php esc_html_e( '名字', 'neverland-medusa' ); ?><br /><input type="text" name="first_name" required /></label></p>
-					<p><label><?php esc_html_e( '姓氏', 'neverland-medusa' ); ?><br /><input type="text" name="last_name" /></label></p>
-					<p><label><?php esc_html_e( '電話', 'neverland-medusa' ); ?><br /><input type="tel" name="phone" /></label></p>
-					<p><label><?php esc_html_e( '地址', 'neverland-medusa' ); ?><br /><input type="text" name="address_1" required /></label></p>
-					<p><label><?php esc_html_e( '縣/市', 'neverland-medusa' ); ?><br /><input type="text" name="province" /></label></p>
-					<p><label><?php esc_html_e( '鄉鎮市區', 'neverland-medusa' ); ?><br /><input type="text" name="city" /></label></p>
-					<p><label><?php esc_html_e( '郵遞區號', 'neverland-medusa' ); ?><br /><input type="text" name="postal_code" /></label></p>
-					<button type="submit" class="neverland-medusa-button"><?php esc_html_e( '新增地址', 'neverland-medusa' ); ?></button>
+					<p class="woocommerce-form-row form-row form-row-first">
+						<label><?php esc_html_e( '名字', 'neverland-medusa' ); ?></label>
+						<input type="text" class="woocommerce-Input woocommerce-Input--text input-text" name="first_name" required />
+					</p>
+					<p class="woocommerce-form-row form-row form-row-last">
+						<label><?php esc_html_e( '姓氏', 'neverland-medusa' ); ?></label>
+						<input type="text" class="woocommerce-Input woocommerce-Input--text input-text" name="last_name" />
+					</p>
+					<p class="woocommerce-form-row form-row form-row-wide">
+						<label><?php esc_html_e( '電話', 'neverland-medusa' ); ?></label>
+						<input type="tel" class="woocommerce-Input woocommerce-Input--text input-text" name="phone" />
+					</p>
+					<p class="woocommerce-form-row form-row form-row-wide">
+						<label><?php esc_html_e( '地址', 'neverland-medusa' ); ?></label>
+						<input type="text" class="woocommerce-Input woocommerce-Input--text input-text" name="address_1" required />
+					</p>
+					<p class="woocommerce-form-row form-row form-row-first">
+						<label><?php esc_html_e( '縣/市', 'neverland-medusa' ); ?></label>
+						<input type="text" class="woocommerce-Input woocommerce-Input--text input-text" name="province" />
+					</p>
+					<p class="woocommerce-form-row form-row form-row-last">
+						<label><?php esc_html_e( '鄉鎮市區', 'neverland-medusa' ); ?></label>
+						<input type="text" class="woocommerce-Input woocommerce-Input--text input-text" name="city" />
+					</p>
+					<p class="woocommerce-form-row form-row form-row-wide">
+						<label><?php esc_html_e( '郵遞區號', 'neverland-medusa' ); ?></label>
+						<input type="text" class="woocommerce-Input woocommerce-Input--text input-text" name="postal_code" />
+					</p>
+					<p>
+						<button type="submit" class="woocommerce-Button button"><?php esc_html_e( '新增地址', 'neverland-medusa' ); ?></button>
+					</p>
 				</form>
 			</details>
 
@@ -143,39 +215,66 @@ $messages = array(
 				<input type="hidden" name="action" value="<?php echo esc_attr( Neverland_Medusa_Member_Controller::LOGOUT_ACTION ); ?>" />
 				<input type="hidden" name="redirect_to" value="<?php echo esc_url( $redirect_to ); ?>" />
 				<?php wp_nonce_field( Neverland_Medusa_Member_Controller::LOGOUT_ACTION, Neverland_Medusa_Member_Controller::NONCE_FIELD ); ?>
-				<button type="submit" class="neverland-medusa-button"><?php esc_html_e( '登出', 'neverland-medusa' ); ?></button>
+				<button type="submit" class="woocommerce-Button button"><?php esc_html_e( '登出', 'neverland-medusa' ); ?></button>
 			</form>
-		</section>
+		</div>
 	<?php else : ?>
-		<div class="neverland-medusa-member__forms">
-			<section class="neverland-medusa-member__login">
-				<h3><?php esc_html_e( '會員登入', 'neverland-medusa' ); ?></h3>
-				<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+		<div id="customer_login">
+			<div class="col-1">
+				<h2><?php esc_html_e( '會員登入', 'neverland-medusa' ); ?></h2>
+				<form class="woocommerce-form woocommerce-form-login login" method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
 					<input type="hidden" name="action" value="<?php echo esc_attr( Neverland_Medusa_Member_Controller::LOGIN_ACTION ); ?>" />
 					<input type="hidden" name="redirect_to" value="<?php echo esc_url( $redirect_to ); ?>" />
 					<?php wp_nonce_field( Neverland_Medusa_Member_Controller::LOGIN_ACTION, Neverland_Medusa_Member_Controller::NONCE_FIELD ); ?>
-					<p><label><?php esc_html_e( 'Email', 'neverland-medusa' ); ?><br /><input type="email" name="email" autocomplete="email" required /></label></p>
-					<p><label><?php esc_html_e( '密碼', 'neverland-medusa' ); ?><br /><input type="password" name="password" autocomplete="current-password" required /></label></p>
-					<button type="submit" class="neverland-medusa-button"><?php esc_html_e( '登入', 'neverland-medusa' ); ?></button>
+					<p class="woocommerce-form-row woocommerce-form-row--wide form-row form-row-wide">
+						<label for="login-email" class="woocommerce-form__label"><?php esc_html_e( 'Email', 'neverland-medusa' ); ?></label>
+						<input type="email" class="woocommerce-Input woocommerce-form__input woocommerce-Input--text input-text" id="login-email" name="email" autocomplete="email" required />
+					</p>
+					<p class="woocommerce-form-row woocommerce-form-row--wide form-row form-row-wide">
+						<label for="login-password" class="woocommerce-form__label"><?php esc_html_e( '密碼', 'neverland-medusa' ); ?></label>
+						<input type="password" class="woocommerce-Input woocommerce-form__input woocommerce-Input--text input-text" id="login-password" name="password" autocomplete="current-password" required />
+					</p>
+					<p class="woocommerce-form-row form-row">
+						<button type="submit" class="woocommerce-button button woocommerce-form-login__submit"><?php esc_html_e( '登入', 'neverland-medusa' ); ?></button>
+					</p>
+					<p class="lost_password">
+						<a href="<?php echo esc_url( home_url( '/forgot-password/' ) ); ?>"><?php esc_html_e( '忘記密碼？', 'neverland-medusa' ); ?></a>
+					</p>
 				</form>
-				<p><a href="<?php echo esc_url( home_url( '/forgot-password/' ) ); ?>"><?php esc_html_e( '忘記密碼？', 'neverland-medusa' ); ?></a></p>
-			</section>
+			</div>
 
-			<section class="neverland-medusa-member__register">
-				<h3><?php esc_html_e( '註冊會員', 'neverland-medusa' ); ?></h3>
-				<p><?php esc_html_e( '在這裡註冊後會直接建立 Medusa 會員，仍可使用訪客結帳。', 'neverland-medusa' ); ?></p>
-				<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+			<div class="col-2">
+				<h2><?php esc_html_e( '註冊會員', 'neverland-medusa' ); ?></h2>
+				<form class="woocommerce-form woocommerce-form-register register" method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
 					<input type="hidden" name="action" value="<?php echo esc_attr( Neverland_Medusa_Member_Controller::REGISTER_ACTION ); ?>" />
 					<input type="hidden" name="redirect_to" value="<?php echo esc_url( $redirect_to ); ?>" />
 					<?php wp_nonce_field( Neverland_Medusa_Member_Controller::REGISTER_ACTION, Neverland_Medusa_Member_Controller::NONCE_FIELD ); ?>
-					<p><label><?php esc_html_e( '名字', 'neverland-medusa' ); ?><br /><input type="text" name="first_name" autocomplete="given-name" required /></label></p>
-					<p><label><?php esc_html_e( '姓氏', 'neverland-medusa' ); ?><br /><input type="text" name="last_name" autocomplete="family-name" /></label></p>
-					<p><label><?php esc_html_e( 'Email', 'neverland-medusa' ); ?><br /><input type="email" name="email" autocomplete="email" required /></label></p>
-					<p><label><?php esc_html_e( '密碼（至少 8 個字元）', 'neverland-medusa' ); ?><br /><input type="password" name="password" autocomplete="new-password" minlength="8" required /></label></p>
-					<p><label><?php esc_html_e( '再次輸入密碼', 'neverland-medusa' ); ?><br /><input type="password" name="password_confirm" autocomplete="new-password" minlength="8" required /></label></p>
-					<button type="submit" class="neverland-medusa-button"><?php esc_html_e( '建立會員', 'neverland-medusa' ); ?></button>
+					<p><?php esc_html_e( '在這裡註冊後會直接建立 Medusa 會員，仍可使用訪客結帳。', 'neverland-medusa' ); ?></p>
+					<p class="woocommerce-form-row woocommerce-form-row--first form-row form-row-first">
+						<label for="register-first-name" class="woocommerce-form__label"><?php esc_html_e( '名字', 'neverland-medusa' ); ?></label>
+						<input type="text" class="woocommerce-Input woocommerce-form__input woocommerce-Input--text input-text" id="register-first-name" name="first_name" autocomplete="given-name" required />
+					</p>
+					<p class="woocommerce-form-row woocommerce-form-row--last form-row form-row-last">
+						<label for="register-last-name" class="woocommerce-form__label"><?php esc_html_e( '姓氏', 'neverland-medusa' ); ?></label>
+						<input type="text" class="woocommerce-Input woocommerce-form__input woocommerce-Input--text input-text" id="register-last-name" name="last_name" autocomplete="family-name" />
+					</p>
+					<p class="woocommerce-form-row woocommerce-form-row--wide form-row form-row-wide">
+						<label for="register-email" class="woocommerce-form__label"><?php esc_html_e( 'Email', 'neverland-medusa' ); ?></label>
+						<input type="email" class="woocommerce-Input woocommerce-form__input woocommerce-Input--text input-text" id="register-email" name="email" autocomplete="email" required />
+					</p>
+					<p class="woocommerce-form-row woocommerce-form-row--wide form-row form-row-wide">
+						<label for="register-password" class="woocommerce-form__label"><?php esc_html_e( '密碼（至少 8 個字元）', 'neverland-medusa' ); ?></label>
+						<input type="password" class="woocommerce-Input woocommerce-form__input woocommerce-Input--text input-text" id="register-password" name="password" autocomplete="new-password" minlength="8" required />
+					</p>
+					<p class="woocommerce-form-row woocommerce-form-row--wide form-row form-row-wide">
+						<label for="register-password-confirm" class="woocommerce-form__label"><?php esc_html_e( '再次輸入密碼', 'neverland-medusa' ); ?></label>
+						<input type="password" class="woocommerce-Input woocommerce-form__input woocommerce-Input--text input-text" id="register-password-confirm" name="password_confirm" autocomplete="new-password" minlength="8" required />
+					</p>
+					<p class="woocommerce-form-row form-row">
+						<button type="submit" class="woocommerce-Button woocommerce-button button woocommerce-form-register__submit"><?php esc_html_e( '建立會員', 'neverland-medusa' ); ?></button>
+					</p>
 				</form>
-			</section>
+			</div>
 		</div>
 	<?php endif; ?>
 </div>

@@ -122,7 +122,9 @@ class Neverland_Checkout_Assets {
 	 * CSS 快取衝突，快取看不到外掛層級的狀態變化）。
 	 */
 	public function maybe_enqueue_theme_woo_styles() {
-		if ( ! $this->is_medusa_commerce_page() ) {
+		$type = $this->get_medusa_commerce_page_type();
+
+		if ( '' === $type ) {
 			return;
 		}
 
@@ -137,7 +139,12 @@ class Neverland_Checkout_Assets {
 			);
 		}
 
-		$this->enqueue_compat_layer();
+		// checkout-compat.css／checkout.js 補的是結帳頁專屬的規則（付款方式
+		// 切換、超商取貨地址欄位）——會員帳號頁不需要，也沒有對應的 DOM
+		// 結構，載入了只是浪費一個請求。
+		if ( 'account' !== $type ) {
+			$this->enqueue_compat_layer();
+		}
 	}
 
 	/**
@@ -193,9 +200,9 @@ class Neverland_Checkout_Assets {
 	}
 
 	/**
-	 * 這一頁是否需要結帳版面樣式。
+	 * 這一頁是否需要 WooCommerce 版面樣式。
 	 *
-	 * 只在購物車／結帳頁載入，不讓 96KB 的樣式拖累其他頁面。
+	 * 只在購物車／結帳／會員帳號頁載入，不讓 96KB 的樣式拖累其他頁面。
 	 *
 	 * 刻意不能只查 `$post->post_content`：正式換成 Medusa 的頁面走 Elementor
 	 * 的「shortcode 小工具」，`post_content` 本身是空字串，短代碼實際存在
@@ -212,11 +219,19 @@ class Neverland_Checkout_Assets {
 
 	/**
 	 * Same detection as `is_medusa_commerce_page()`, but distinguishes which
-	 * of the two shortcodes is present — needed by `add_woocommerce_body_classes()`
-	 * below, which has to know cart vs. checkout specifically, not just "is
-	 * this either one."
+	 * of the shortcodes is present — needed by `add_woocommerce_body_classes()`
+	 * below, which has to know cart vs. checkout vs. account specifically,
+	 * not just "is this any of them."
 	 *
-	 * @return string 'cart', 'checkout', or '' if neither.
+	 * `member` 對應的是 `[medusa_member_account]`（會員登入／註冊／訂單查詢
+	 * 那頁）。回傳值刻意用 `account`，不是 `member`——WooCommerce 原生的
+	 * body class 是 `woocommerce-account`（`wc_get_page_id('myaccount')`
+	 * 對應的 endpoint class），CSS 裡也是照這個字串在配對規則，跟這裡的
+	 * shortcode 名稱本身無關，回傳自創的 `member` 會讓
+	 * `add_woocommerce_body_classes()` 拼出 `woocommerce-member`，對不上
+	 * 樣式檔案裡真正在用的 class，補償樣式一樣會套不上去。
+	 *
+	 * @return string 'cart', 'checkout', 'account', or '' if none.
 	 */
 	protected function get_medusa_commerce_page_type() {
 		if ( ! is_page() ) {
@@ -231,8 +246,13 @@ class Neverland_Checkout_Assets {
 
 		$elementor_data = get_post_meta( $post->ID, '_elementor_data', true );
 
-		foreach ( array( 'checkout', 'cart' ) as $type ) {
-			$shortcode = 'medusa_' . $type;
+		$shortcode_to_type = array(
+			'medusa_checkout'       => 'checkout',
+			'medusa_cart'           => 'cart',
+			'medusa_member_account' => 'account',
+		);
+
+		foreach ( $shortcode_to_type as $shortcode => $type ) {
 			if (
 				has_shortcode( $post->post_content, $shortcode )
 				|| ( $elementor_data && false !== strpos( $elementor_data, $shortcode ) )
@@ -260,14 +280,19 @@ class Neverland_Checkout_Assets {
 	 * classes on the element, missing ancestor class higher up" shape as the
 	 * mini-cart's `.widget_shopping_cart` gap above.
 	 *
-	 * Deliberately only replicates the cart/checkout branch of the real
-	 * function, not the full `is_shop()`/`is_account_page()`/endpoint-class
-	 * logic — this plugin's `/product/`, `/category/`, and `/shop/` routes
-	 * already have their own independent `nvmd-*`-namespaced CSS
-	 * (see [[neverland_medusa_elementor_poc]] Phase 7) specifically so they
-	 * *don't* need to depend on WooCommerce-scoped body classes; only
-	 * cart/checkout kept the "reuse WooCommerce's real classes" approach
-	 * (Phase 5/6/10), so only those two need this restored.
+	 * Deliberately only replicates the cart/checkout/account branch of the
+	 * real function, not the full `is_shop()`/endpoint-class logic — this
+	 * plugin's `/product/`, `/category/`, and `/shop/` routes already have
+	 * their own independent `nvmd-*`-namespaced CSS (see
+	 * [[neverland_medusa_elementor_poc]] Phase 7) specifically so they
+	 * *don't* need to depend on WooCommerce-scoped body classes. Cart/
+	 * checkout kept the "reuse WooCommerce's real classes" approach since
+	 * Phase 5/6/10; `[medusa_member_account]` (帳號登入／訂單查詢頁) joined
+	 * the same approach later for the same reason — the template reuses
+	 * real `.woocommerce`/`.shop_table`/`.woocommerce-orders-table` class
+	 * names, so it needs the exact same ancestor `woocommerce`/
+	 * `woocommerce-account` body classes to actually match anything in the
+	 * theme's stylesheet.
 	 */
 	public function add_woocommerce_body_classes( $classes ) {
 		$type = $this->get_medusa_commerce_page_type();
@@ -279,6 +304,16 @@ class Neverland_Checkout_Assets {
 		$classes[] = 'woocommerce';
 		$classes[] = 'woocommerce-page';
 		$classes[] = 'woocommerce-' . $type;
+
+		// OceanWP 的 #customer_login 版面有兩種 Customizer 選項：
+		// account-original-style（只顯示登入，註冊要點連結才切換出來）跟
+		// account-side-style（登入／註冊左右並排，都同時可見）。這裡的
+		// member-account.php 樣板本來就是兩個表單同時顯示（不是切換式），
+		// 跟 account-side-style 的呈現方式一致，所以固定加這個 class，
+		// 不用去猜 Customizer 目前設定的是哪一種。
+		if ( 'account' === $type ) {
+			$classes[] = 'account-side-style';
+		}
 
 		return $classes;
 	}
