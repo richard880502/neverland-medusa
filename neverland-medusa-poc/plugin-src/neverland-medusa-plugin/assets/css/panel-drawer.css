@@ -1,0 +1,160 @@
+/*
+ * Cart drawer + member popup — trigger buttons and the shared full-height
+ * slide-in panel shell (overlay + right-side content-wrap). Unlike
+ * quick-view.css (which only adds a few gap-filling rules on top of
+ * OceanWP's own borrowed woo-quick-view.min.css), there is no existing
+ * theme CSS for this UI — Zipper-style click-triggered drawers are new to
+ * this site — so the whole panel shell is defined here from scratch.
+ *
+ * Colors/fonts below are copied from the real site's own computed styles
+ * (not invented) — checked directly against neverland-shop.com's rendered
+ * CSS 2026-08-26: the CTA/badge color `#8c7e17` is
+ * `.woocommerce-button`/`.wcmenucart-details.count`'s real background
+ * (both share the same value, confirmed via getComputedStyle), body/menu
+ * text uses "Open Sans", headings use Roboto — same two font stacks the
+ * theme itself uses, not a plugin-specific choice.
+ *
+ * z-index 999999 matches the one other "must always be on top" value
+ * already in this plugin (medusa-oceanwp-single.css's sticky purchase
+ * bar) — comfortably above every z-index OceanWP's own compiled CSS uses
+ * (nothing there exceeds ~1045), including a sticky header.
+ */
+
+.nvmd-cart-drawer-trigger__button,
+.nvmd-member-popup-trigger__button {
+	position: relative;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	background: none;
+	border: none;
+	padding: 8px;
+	cursor: pointer;
+	line-height: 1;
+	color: inherit;
+	font-size: inherit;
+}
+
+.nvmd-cart-drawer-trigger__count {
+	position: absolute;
+	top: -2px;
+	right: -2px;
+	min-width: 16px;
+	height: 18px;
+	padding: 0 4px;
+	border-radius: 2px;
+	background: #8c7e17;
+	color: #fff;
+	font-size: 12px;
+	line-height: 18px;
+	text-align: center;
+}
+
+.nvmd-panel {
+	display: none;
+	position: fixed;
+	inset: 0;
+	z-index: 999999;
+}
+
+.nvmd-panel__overlay {
+	position: absolute;
+	inset: 0;
+	background: rgba( 0, 0, 0, 0.5 );
+	opacity: 0;
+	transition: opacity 0.3s ease;
+}
+
+.nvmd-panel.is-open .nvmd-panel__overlay {
+	opacity: 1;
+}
+
+.nvmd-panel__content-wrap {
+	position: absolute;
+	top: 0;
+	right: 0;
+	bottom: 0;
+	width: min( 400px, 100vw );
+	background: #fff;
+	box-shadow: -4px 0 16px rgba( 0, 0, 0, 0.15 );
+	display: flex;
+	flex-direction: column;
+	transform: translateX( 100% );
+	transition: transform 0.3s ease;
+}
+
+.nvmd-panel.is-open .nvmd-panel__content-wrap {
+	transform: translateX( 0 );
+}
+
+.nvmd-panel__header {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	padding: 20px;
+	border-bottom: 1px solid #eee;
+	flex-shrink: 0;
+}
+
+.nvmd-panel__title {
+	margin: 0;
+	font-size: 18px;
+	font-family: Roboto, sans-serif;
+}
+
+.nvmd-panel__close {
+	background: none;
+	border: none;
+	cursor: pointer;
+	font-size: 24px;
+	line-height: 1;
+	padding: 0 4px;
+	color: inherit;
+}
+
+.nvmd-panel__body {
+	flex: 1;
+	overflow-y: auto;
+	padding: 20px;
+	font-family: "Open Sans", sans-serif;
+}
+
+.nvmd-panel__loading {
+	text-align: center;
+	color: #767676;
+}
+
+/* 只在文件開著任一面板時鎖住背景捲動，避免疊在遮罩底下的頁面一起滾動。 */
+body.nvmd-panel-open {
+	overflow: hidden;
+}
+
+.nvmd-panel__tabs {
+	display: flex;
+	gap: 8px;
+	margin-bottom: 20px;
+	border-bottom: 1px solid #eee;
+}
+
+.nvmd-panel__tab {
+	background: none;
+	border: none;
+	border-bottom: 2px solid transparent;
+	padding: 10px 4px;
+	cursor: pointer;
+	font-size: 15px;
+	font-family: "Open Sans", sans-serif;
+	color: #767676;
+}
+
+.nvmd-panel__tab.is-active {
+	color: #8c7e17;
+	border-bottom-color: #8c7e17;
+	font-weight: 600;
+}
+
+@media screen and ( max-width: 480px ) {
+	.nvmd-panel__content-wrap {
+		width: 100vw;
+	}
+}

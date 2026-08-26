@@ -29,6 +29,11 @@
 - 主選單（`主選單` nav menu）指向 Medusa 路由的項目。
 - WP Rocket 的 `cache_reject_uri`（購物車/結帳/忘記密碼/驗證信頁面的快取排除設定，見下方
   第三節）。
+- **Elementor 頭部樣板**（2026-08-26 新增，見第六節）——整個頭部（Logo、選單、購物車側滑
+  面板、會員彈窗）是一篇 `elementor_library` 文章，還原會直接把這篇文章連同它的
+  `_elementor_data`/`_elementor_conditions` meta 一起蓋掉，消失後**不會出錯，只會悄悄退回
+  OceanWP 原生頭部**（見第六節說明——這是設計上的安全網，但也代表「頭部看起來變舊了」不會有
+  任何錯誤訊息）。
 
 **不會**被還原影響（各自獨立系統，資料庫還原不會動到）：
 
@@ -104,3 +109,42 @@ WP Rocket 預設會把「訪客沒有 cookie 時看到的頁面」快取成靜�
 - 任何 `<button>` 元素只要出現在被 WooCommerce class 覆蓋的版面裡，都可能中同一條
   `button[type="submit"]` 的客製化 CTA 樣式（padding 洩漏），不限於購物車的移除鈕——這次是
   被動發現兩個實例才修，沒有主動全站搜尋還有沒有第三個。
+
+## 六、Elementor 頭部樣板——資料庫內容，不是外掛檔案，遷移/還原不會自動帶過去（2026-08-26 新增）
+
+頭部（Logo、主選單、購物車側滑面板、會員登入彈窗）現在是**一篇 `elementor_library` 文章**，
+不是寫死在佈景或外掛的 PHP 裡。這篇文章要靠三個 postmeta 才會生效：
+
+- `_elementor_data`：實際版面 JSON（Logo、Nav Menu、`neverland_cart_drawer`、
+  `neverland_member_popup` 幾個 widget 的排版）。
+- `_elementor_template_type` = `header`。
+- `_elementor_conditions` = `['include/general']`（全站套用）——這個欄位比較特殊，光改
+  postmeta 不夠，Elementor Pro 還有一份**快取過的 option**（`elementor_pro_theme_builder_conditions`）
+  才是實際渲染時查的來源，必須透過 `\ElementorPro\Modules\ThemeBuilder\Module::instance()
+  ->get_conditions_manager()->save_conditions($post_id, [['include','general']])` 這個
+  官方 API 寫入，才會同時更新 postmeta 跟重建那份快取——單純用 SQL/wp-cli 改 postmeta 不會
+  讓頭部生效。
+
+**這篇文章能不能生效，完全靠 OceanWP 自己的原生機制**（`partials/header/layout.php` 呼叫
+Elementor Pro 的 `elementor_theme_do_location('header')`）——這代表：
+
+- 這篇文章消失（還原覆蓋、或搬家時資料庫沒帶過去）→ 頭部自動退回 OceanWP 原生版本，
+  **不會報錯、不會 500**，只是購物車/會員入口變回舊版，選單也可能因為條件被拿掉而跟著消失，
+  但整個網站仍然照常運作。
+- 但草稿化這篇文章 (`post_status` 改成非 `publish`) 也一樣會觸發同一個退路——這是刻意設計的
+  「一鍵回滾」開關，不是 bug。
+
+**檢查是否還活著**：`wp post list --post_type=elementor_library --post_status=publish
+--fields=ID,post_title` 應該看得到一篇 `_elementor_template_type=header` 的文章；前台檢查
+更快的方式是看首頁有沒有購物車側滑面板觸發鈕（點了會滑出面板，不是連去 `/cart-2/`）。
+
+**重建方式**：不要在 Elementor 編輯器裡從零手動拖——目前的作法是整份 `_elementor_data` JSON
+（含選單 slug、widget 設定）已經寫好在部署紀錄裡，透過 Zeabur `executeCommand` 對 wordpress
+服務跑一段 PHP（`require wp-load.php` 後照上面三個 meta + `save_conditions()` 的順序寫入）
+直接重建，比在 UI 裡重新排版快也不容易排版跑掉。前提是 `includes/class-cart-drawer-widget.php`
+／`includes/class-member-popup-widget.php` 這兩個 widget 類別的外掛檔案本身要先存在（外掛檔案
+不受資料庫還原影響，正常情況下不用擔心，除非還原來源本身就是更早期、還沒有這兩個檔案的外掛版本）。
+
+**選單裡的「會員中心」文字連結**：搬到 Elementor 頭部後這個連結被移除了（改用會員彈窗觸發鈕取代），
+如果哪次還原/遷移後主選單又跑出這個項目，是正常的（代表選單資料被還原成更早的版本），不影響
+運作，但視覺上會跟彈窗觸發鈕重複，可以直接刪掉。

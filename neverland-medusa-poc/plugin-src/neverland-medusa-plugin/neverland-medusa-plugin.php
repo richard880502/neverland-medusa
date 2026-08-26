@@ -21,13 +21,24 @@
  * selection and add-to-cart, reusing the Phase 2 admin-post.php flow. See
  * includes/class-elementor-widget.php and
  * includes/class-single-product-widget.php.
+ *
+ * 2026-08-26: added "Cart Drawer" and "Member Popup" Elementor widgets
+ * (includes/class-cart-drawer-widget.php, class-member-popup-widget.php) —
+ * click-triggered slide panels reusing the existing mini-cart AJAX endpoint
+ * and member login/register admin-post.php actions unchanged, just with a
+ * different trigger/container. Intended for a site-wide Elementor "Header"
+ * template (an elementor_library post, not a file — see
+ * docs/FRAGILE_DEPENDENCIES.md section 六 for what that means for backups/
+ * host migrations) that takes over OceanWP's native header via its built-in
+ * Elementor Theme Builder support, with automatic fallback to the original
+ * header if that template is unpublished or missing.
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit; // Exit if accessed directly.
 }
 
-define( 'NEVERLAND_MEDUSA_VERSION', '1.0.18' );
+define( 'NEVERLAND_MEDUSA_VERSION', '1.0.21' );
 define( 'NEVERLAND_MEDUSA_PATH', plugin_dir_path( __FILE__ ) );
 define( 'NEVERLAND_MEDUSA_URL', plugin_dir_url( __FILE__ ) );
 
@@ -123,6 +134,8 @@ function neverland_medusa_register_elementor_widget( $widgets_manager ) {
 	require_once NEVERLAND_MEDUSA_PATH . 'includes/class-elementor-widget.php';
 	require_once NEVERLAND_MEDUSA_PATH . 'includes/class-single-product-widget.php';
 	require_once NEVERLAND_MEDUSA_PATH . 'includes/class-product-component-widgets.php';
+	require_once NEVERLAND_MEDUSA_PATH . 'includes/class-cart-drawer-widget.php';
+	require_once NEVERLAND_MEDUSA_PATH . 'includes/class-member-popup-widget.php';
 
 	$widgets_manager->register( new \Neverland_Medusa_Product_Grid_Widget() );
 	$widgets_manager->register( new \Neverland_Medusa_Single_Product_Widget() );
@@ -134,6 +147,8 @@ function neverland_medusa_register_elementor_widget( $widgets_manager ) {
 	$widgets_manager->register( new \Neverland_Medusa_Product_Meta_Widget() );
 	$widgets_manager->register( new \Neverland_Medusa_Product_Tabs_Widget() );
 	$widgets_manager->register( new \Neverland_Medusa_Related_Products_Widget() );
+	$widgets_manager->register( new \Neverland_Cart_Drawer_Widget() );
+	$widgets_manager->register( new \Neverland_Member_Popup_Widget() );
 }
 add_action( 'elementor/widgets/register', 'neverland_medusa_register_elementor_widget' );
 
