@@ -103,5 +103,29 @@
 		}
 	} );
 
+	/**
+	 * A failed login/register submit does a full-page redirect back with
+	 * ?nvmd_member_notice=error in the URL (see class-member-controller.php),
+	 * and the popup's own render() puts that error message inside
+	 * templates/partials/login-popup.php — but every panel starts closed by
+	 * default, so without this the visitor just sees the page reload with
+	 * no visible feedback at all (the error is sitting in the DOM, just
+	 * hidden). Auto-open whichever panel actually has a notice in it on
+	 * page load, so the error is where they were just typing.
+	 */
+	function openPanelsWithNotices() {
+		document.querySelectorAll( '.nvmd-panel' ).forEach( function ( panel ) {
+			if ( panel.querySelector( '.woocommerce-error, .woocommerce-message' ) ) {
+				openPanel( panel.id );
+			}
+		} );
+	}
+
+	if ( document.readyState === 'loading' ) {
+		document.addEventListener( 'DOMContentLoaded', openPanelsWithNotices );
+	} else {
+		openPanelsWithNotices();
+	}
+
 	window.NeverlandPanelToggle = { open: openPanel, close: closePanel };
 } )();
