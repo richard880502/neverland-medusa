@@ -374,7 +374,11 @@ if ( ! empty( $_POST['apply_coupon'] ) && ! empty( $_POST['coupon_code'] ) ) {
 ## 七、還沒解決、正式上線前必須處理的缺口
 
 - **ECPay 正式化**:信用卡 AIO Payment Provider 已完成且通過 Stage 實測,不再是「完全沒開始」。**2026-08-16 更新**:`ReturnURL` 已改指向 staging 自己的固定網址（不再是臨時隧道）；付款完成頁的斷點（`OrderResultURL` 指向不存在的頁面、`MerchantTradeNo` 反查訂單邏輯有 `query.graph` 巢狀欄位地雷）已查出並修好，實測驗證過真實訂單的商品明細與總額正確。目前仍不可直接正式收單,因為 ATM／超商條碼的完整流程、超商取貨前台（B3）、監控與自動對帳都還沒完成。第一階段退款由綠界後台人工處理,不列為上線阻塞；Medusa 全自動退款列入後續開發。完整狀態與搬遷步驟見第八節。
-- **商品圖片實體遷移 + 正式 MinIO/CDN**:見第二節。**2026-08-18 更新**：staging 的 MinIO＋S3 File Provider 這條路已經是真的在跑的服務，不是只有本機驗證——直接用 Admin API 上傳一張測試圖、建立一筆測試商品驗證過完整鏈路：上傳 → 存進 staging 自己的 MinIO（`neverland-media-staging.zeabur.app`，不是舊站網址）→ 商品建立後 Store API 正確回傳新網址的縮圖 → WordPress／Elementor 前台（沿用既有的 `nvmd-product-card` 元件）正確顯示圖片，測試商品驗證完已刪除。**仍然沒做的**：441 筆既有 Neverland 圖片資料仍引用正式站網址，尚未批次搬遷；正式環境要綁 `img.neverland-shop.com`、接 CDN、建立 PostgreSQL/MinIO 備份後才能執行完整 plan/stage/apply/verify。圖片驗證與觀察期完成前不得移除舊站檔案或 manifest。
+- **商品圖片實體遷移 + 正式 MinIO/CDN**:見第二節。**2026-08-18 更新**：staging 的 MinIO＋S3 File Provider 這條路已經是真的在跑的服務，不是只有本機驗證——直接用 Admin API 上傳一張測試圖、建立一筆測試商品驗證過完整鏈路：上傳 → 存進 staging 自己的 MinIO（`neverland-media-staging.zeabur.app`，不是舊站網址）→ 商品建立後 Store API 正確回傳新網址的縮圖 → WordPress／Elementor 前台（沿用既有的 `nvmd-product-card` 元件）正確顯示圖片，測試商品驗證完已刪除。
+
+  **2026-08-27 更新（現況修正）**：直接查證 staging 目前**已經遷移進 Medusa 的全部商品**——用 Store API 拉出所有 65 件商品的縮圖網址逐一檢查，**65/65 件全部指向 `neverland-media-staging.zeabur.app`（MinIO），0 件還指向舊站網址**。也就是「這 65 件商品的圖片還沒搬完」這個講法已經不成立，這批圖片是完成的，不是待辦。之前這裡寫的「441 筆既有 Neverland 圖片資料仍引用正式站網址」講的**不是**這 65 件已遷移商品，範圍應該是正式站 WordPress 媒體庫裡更大量、還沒被商品遷移腳本碰過的圖片（例如尚未匯入 Medusa 的其餘商品、或跟商品無關的媒體內容）——但這個「441」的實際定義/範圍這次沒有重新查證，不確定是否仍準確，下次要處理這塊時應該先重新盤點正式站媒體庫，不要直接沿用這個舊數字。
+
+  **仍然沒做的**：正式環境要綁 `img.neverland-shop.com`、接 CDN、建立 PostgreSQL/MinIO 備份後才能執行完整 plan/stage/apply/verify；上述「441 筆」所指的範圍待重新盤點後才能列出具體遷移清單。圖片驗證與觀察期完成前不得移除舊站檔案或 manifest。
 - **staging 部署與正式切換**：獨立 Zeabur staging 的 WordPress、MariaDB、PostgreSQL、Redis、MinIO 已建立，Medusa API／worker 正在部署驗證。這不等於正式站已切換；完成全項 staging 驗收、備份/回復演練及容量監控前，不得把正式網域導過去。
 - ~~**Quick View（商品快速預覽）尚未補上**~~（2026-08-19 已解決）：新增 `includes/class-quick-view.php`，架構刻意仿照 OceanWP 原本的做法（`themes/oceanwp/inc/woocommerce/woocommerce-config.php`／`woocommerce/quick-view*.php`）——同一顆 `#owp-qv-wrap` 彈窗殼、同樣的 `.owp-qv-open`/`.is-visible` 開關 class，直接沿用佈景自己的 `assets/css/woo/woo-quick-view.min.css`(免費、無需 WooCommerce)取得外殼視覺(背板、置中、淡入動畫、關閉鈕)。三個原本綁死 WooCommerce 的地方換成 Medusa 版本：觸發鈕帶的是商品 *handle*（不是 WP 文章 ID）；AJAX handler（`nvmd_quick_view` action）改用 `Neverland_Medusa_Client::get_product_by_handle()` 查商品；彈窗內容**直接 include 既有的 `templates/single-product-widget.php`**（新增一個 `$nvmd_quick_view_mode` 旗標，跳過上下一頁導覽／描述頁籤／相關商品，對齊 WooCommerce 原本 Quick View 只顯示圖庫+購買區的範圍)——內容渲染邏輯零重複，跟真正的 `/product/{handle}/` 頁面共用同一份樣板。新的 `assets/js/quick-view.js`(vanilla JS，未沿用佈景原本吃 jQuery/babel 的 `woo-quick-view.min.js`)。**過程踩到兩個坑，值得記錄**:(1) `single-product.js` 的變體切換只在 `DOMContentLoaded` 時掃描一次 DOM,彈窗事後注入的內容原本抓不到——改成把 `initSingleProductWidget()` 掛到 `window.NeverlandMedusaSingleProduct`,彈窗內容注入後由 `quick-view.js` 直接呼叫,只初始化剛注入的那個節點(不是重新掃描全頁,避免在同時有多個 `.neverland-medusa-single-product` 的頁面上重複綁定)。(2) 手機版一直顯示不出快速預覽按鈕(`@media (hover: none)`覆寫規則明明比對了但沒生效)——**又是 WP Rocket 的快取**,這次是 CSS 合併/最佳化快取(`wp-content/cache/{min,page_optimize,busting,background-css,critical-css}/`,不是先前處理過的那個 `wp-content/cache/wp-rocket/` 頁面快取目錄),跟 `?ver=` 版本號無關,必須把這幾個目錄也一起清掉;順手把兩條 hover 判斷式都加上 `body` 前綴墊高選擇器優先權,避免佈景自己的 CSS 剛好排在後面時打平specificity後反而蓋掉我們的規則。
 
@@ -552,6 +556,52 @@ Medusa 2.18 的標準註冊不會把同 Email 的 guest Customer 原地升級，
 4. WordPress 與 Medusa 使用不同密碼雜湊,不可直接搬移密碼。既有會員須走一次性的「設定新密碼」/啟用 Medusa identity 流程,不得匯出明文舊密碼或設共用密碼。
 5. 歷史 WooCommerce 訂單遷移後要連到正確 Medusa Customer,不能只保留 email。
 6. 搬遷後輸出比對報表：來源會員數、Customer 數、重複 email、缺少 group/identity、訂單未綁 customer 等異常必須為零或有人工處理紀錄。
+
+#### 2026-08-27 staging 實測記錄——一個關鍵坑，目前已回滾
+
+在 staging 上實測跑過一次 `scripts/migrate-members.js` 的邏輯(改成直接讀 staging 自己的
+`wp_pmpro_memberships_users`、寫 staging 的 Medusa Admin API，而不是本機沙盒的
+`ee_*`/`localhost:9000`)。6 筆 PMPro 會員(5 active、1 inactive)全部成功建立成 Medusa
+Customer，0 個錯誤——**但後來發現這樣建出來的 Customer 沒辦法真的完成「忘記密碼」**，已經
+把這 6 筆全部刪除回滾，源頭的 PMPro 資料表本身沒有動過，之後隨時可以重跑。
+
+**踩到的坑**：透過 `POST /admin/customers`(Admin API)建立的 Customer，**完全沒有對應的
+登入身分(auth identity)**——`has_account` 是 `false`。這種情況下呼叫
+`POST /auth/customer/emailpass/reset-password`，Medusa 表面上一律回 201(刻意不洩漏帳號是否
+存在，這是它的資安設計，不是 bug)，但**背地裡什麼都不會發生**：用 `GET
+/admin/notifications?to=...` 查證過兩次，都是零筆通知記錄——也就是說，不管 Resend 有沒有設定
+好，重設密碼信根本不會被排入寄送。
+
+**另一個踩到的坑**：直覺的補救方式是讓該 email 走一般的
+`POST /auth/customer/emailpass/register`（建立身分）再呼叫
+`POST /store/customers`（建立/掛上 Customer）——**這是錯的**：`@medusajs/core-flows` 的
+`createCustomerAccountWorkflow`（`/store/customers` 底層邏輯）**一律呼叫
+`createCustomersWorkflow` 建立全新 Customer，不會檢查/合併同 email 的既有 Customer**，實測
+出來就是真的建出第二筆重複資料（`first_name`/`last_name`/metadata 全空，PMPro 資料留在原本
+那筆孤兒記錄上）。這正好對應第 9.3 節那句「不得只憑相同 Email 自動合併」——Medusa 官方就是
+不做這件事，得自己接對正確的底層 API。
+
+**驗證過可行、不會建重複資料的正確流程**（3 步，已用合成測試帳號跑通、看到真實的
+`resetUrl` 出現在 `/admin/notifications`）：
+
+1. 對該 email 呼叫 `POST /auth/customer/emailpass/register`，帶一組隨機產生、沒人知道、
+   之後也用不到的密碼——這步只會建立 auth identity，**不會**建立 Customer。從回傳的 JWT
+   `token` 解出 payload 裡的 `auth_identity_id`。
+2. 用 `medusa exec` 在 Medusa 容器內跑一段腳本，呼叫 `@medusajs/core-flows` 官方匯出的
+   `setAuthAppMetadataWorkflow({authIdentityId, actorType: "customer", value: <既有
+   customer_id>})`——這才是正確的「把身分掛到既有 Customer」低階 API，跳過
+   `createCustomerAccountWorkflow` 那個一律新建的高階流程。
+3. 這時候才呼叫 `POST /auth/customer/emailpass/reset-password`，通知才會真的被排入寄送。
+
+**下次要重跑遷移時**：對每一筆遷移建立的 Customer，跑完 `migrate-members.js` 之後**必須**
+再補跑上面這 3 步，不能只做完 Customer 建立/更新就結束——不然這批會員永遠卡在「帳號存在但
+沒辦法登入也沒辦法重設密碼」的死巷。
+
+**還沒決定的部分**（2026-08-27 討論到這裡先停下，之後再議）：要不要在建完 identity 後**立刻**
+批次觸發重設密碼信，還是先只做「建 identity、不寄信」，讓會員自己下次登入失敗時，靠介面上
+既有的「忘記密碼？」連結自然觸發（好處是不用等 Resend 就緒也能先把地基打好；壞處是 Medusa
+的登入錯誤訊息「Email 或密碼不正確」在「帳號不存在」跟「帳號存在但沒密碼」兩種情況下**完全
+一樣**，沒辦法在登入失敗當下顯示客製化的引導訊息，只能讓既有連結從原本的假動作變成真的能用）。
 
 ### 9.5 會員分級
 
