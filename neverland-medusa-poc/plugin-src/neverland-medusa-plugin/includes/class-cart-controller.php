@@ -179,7 +179,7 @@ class Neverland_Cart_Controller {
 		if ( ! $region_id ) {
 			return array(
 				'error'   => true,
-				'message' => __( 'Could not determine a Medusa region to create a cart in.', 'neverland-medusa' ),
+				'message' => __( 'Could not determine a region to create a cart in.', 'neverland-medusa' ),
 			);
 		}
 
@@ -224,7 +224,7 @@ class Neverland_Cart_Controller {
 		if ( empty( $created['cart']['id'] ) ) {
 			return array(
 				'error'   => true,
-				'message' => __( 'Medusa did not return a cart id when creating a new cart.', 'neverland-medusa' ),
+				'message' => __( 'Server did not return a cart id when creating a new cart.', 'neverland-medusa' ),
 			);
 		}
 

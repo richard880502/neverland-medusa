@@ -23,7 +23,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 			echo esc_html(
 				sprintf(
 					/* translators: %s: error message from the Medusa API client */
-					__( 'Could not load Medusa product: %s', 'neverland-medusa' ),
+					__( 'Could not load product: %s', 'neverland-medusa' ),
 					$product['message'] ?? __( 'unknown error', 'neverland-medusa' )
 				)
 			);
@@ -32,7 +32,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 	<?php elseif ( empty( $product ) || ! is_array( $product ) ) : ?>
 
-		<p class="neverland-medusa-error"><?php esc_html_e( 'Medusa product not found.', 'neverland-medusa' ); ?></p>
+		<p class="neverland-medusa-error"><?php esc_html_e( 'Product not found.', 'neverland-medusa' ); ?></p>
 
 	<?php else : ?>
 

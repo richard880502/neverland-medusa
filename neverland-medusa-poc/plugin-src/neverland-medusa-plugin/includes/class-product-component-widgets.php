@@ -42,7 +42,7 @@ abstract class Neverland_Medusa_Product_Component_Widget extends \Elementor\Widg
 	}
 
 	protected function render_missing_product() {
-		echo '<p class="neverland-medusa-error">' . esc_html__( '此元件只會在 Medusa 商品網址中顯示商品資料。', 'neverland-medusa' ) . '</p>';
+		echo '<p class="neverland-medusa-error">' . esc_html__( '此元件只會在商品網址中顯示商品資料。', 'neverland-medusa' ) . '</p>';
 	}
 }
 

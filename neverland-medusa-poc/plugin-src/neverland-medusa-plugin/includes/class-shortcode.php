@@ -45,7 +45,7 @@ class Neverland_Medusa_Shortcode {
 		$handle = sanitize_title( $atts['handle'] );
 
 		if ( '' === $handle ) {
-			return '<p class="neverland-medusa-error">' . esc_html__( 'Neverland Medusa: please specify a handle, e.g. [medusa_product handle="sweatshirt"].', 'neverland-medusa' ) . '</p>';
+			return '<p class="neverland-medusa-error">' . esc_html__( 'Neverland: please specify a handle, e.g. [medusa_product handle="sweatshirt"].', 'neverland-medusa' ) . '</p>';
 		}
 
 		$client  = new Neverland_Medusa_Client();

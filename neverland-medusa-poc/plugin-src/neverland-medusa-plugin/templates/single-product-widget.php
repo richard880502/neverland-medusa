@@ -114,7 +114,7 @@ if ( ! function_exists( 'neverland_medusa_build_variant_map' ) ) {
 			echo esc_html(
 				sprintf(
 					/* translators: %s: error message from the Medusa API client */
-					__( 'Could not load Medusa product: %s', 'neverland-medusa' ),
+					__( 'Could not load product: %s', 'neverland-medusa' ),
 					$product['message'] ?? __( 'unknown error', 'neverland-medusa' )
 				)
 			);
@@ -123,7 +123,7 @@ if ( ! function_exists( 'neverland_medusa_build_variant_map' ) ) {
 
 	<?php elseif ( empty( $product ) || ! is_array( $product ) ) : ?>
 
-		<p class="neverland-medusa-error"><?php esc_html_e( 'Please select a Medusa product in the widget settings.', 'neverland-medusa' ); ?></p>
+		<p class="neverland-medusa-error"><?php esc_html_e( 'Please select a product in the widget settings.', 'neverland-medusa' ); ?></p>
 
 	<?php else : ?>
 

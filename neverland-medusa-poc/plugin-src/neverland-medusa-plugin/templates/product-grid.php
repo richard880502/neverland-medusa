@@ -50,7 +50,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 			echo esc_html(
 				sprintf(
 					/* translators: %s: error message from the Medusa API client */
-					__( 'Could not load Medusa products: %s', 'neverland-medusa' ),
+					__( 'Could not load products: %s', 'neverland-medusa' ),
 					$result['message'] ?? __( 'unknown error', 'neverland-medusa' )
 				)
 			);
@@ -65,14 +65,14 @@ if ( ! defined( 'ABSPATH' ) ) {
 				echo esc_html(
 					sprintf(
 						/* translators: %s: category name */
-						__( 'No Medusa products found in category "%s".', 'neverland-medusa' ),
+						__( 'No products found in category "%s".', 'neverland-medusa' ),
 						$category_label
 					)
 				);
 				?>
 			</p>
 		<?php else : ?>
-			<p class="neverland-medusa-error"><?php esc_html_e( 'No Medusa products found.', 'neverland-medusa' ); ?></p>
+			<p class="neverland-medusa-error"><?php esc_html_e( 'No products found.', 'neverland-medusa' ); ?></p>
 		<?php endif; ?>
 
 	<?php else : ?>

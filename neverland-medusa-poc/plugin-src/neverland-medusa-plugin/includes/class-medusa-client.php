@@ -386,7 +386,7 @@ class Neverland_Medusa_Client {
 		if ( null === $decoded && JSON_ERROR_NONE !== json_last_error() ) {
 			return array(
 				'error'   => true,
-				'message' => __( 'Could not decode Medusa API response as JSON.', 'neverland-medusa' ),
+				'message' => __( 'Could not decode API response as JSON.', 'neverland-medusa' ),
 			);
 		}
 
@@ -441,7 +441,7 @@ class Neverland_Medusa_Client {
 		if ( null === $decoded && JSON_ERROR_NONE !== json_last_error() ) {
 			return array(
 				'error'   => true,
-				'message' => __( 'Could not decode Medusa API response as JSON.', 'neverland-medusa' ),
+				'message' => __( 'Could not decode API response as JSON.', 'neverland-medusa' ),
 			);
 		}
 
@@ -499,7 +499,7 @@ class Neverland_Medusa_Client {
 		if ( null === $decoded && JSON_ERROR_NONE !== json_last_error() ) {
 			return array(
 				'error'   => true,
-				'message' => __( 'Could not decode Medusa API response as JSON.', 'neverland-medusa' ),
+				'message' => __( 'Could not decode API response as JSON.', 'neverland-medusa' ),
 			);
 		}
 
@@ -528,7 +528,7 @@ class Neverland_Medusa_Client {
 			'code'    => $code,
 			'message' => sprintf(
 				/* translators: 1: HTTP status code, 2: error message from the Medusa API */
-				__( 'Medusa API returned HTTP %1$d: %2$s', 'neverland-medusa' ),
+				__( 'Server returned HTTP %1$d: %2$s', 'neverland-medusa' ),
 				$code,
 				$medusa_message
 			),
@@ -1086,7 +1086,7 @@ class Neverland_Medusa_Client {
 
 		$decoded = json_decode( $response_body, true );
 		if ( null === $decoded && JSON_ERROR_NONE !== json_last_error() ) {
-			return array( 'error' => true, 'message' => __( 'Could not decode Medusa API response as JSON.', 'neverland-medusa' ) );
+			return array( 'error' => true, 'message' => __( 'Could not decode API response as JSON.', 'neverland-medusa' ) );
 		}
 
 		return is_array( $decoded ) ? $decoded : array();

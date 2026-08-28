@@ -249,7 +249,7 @@ $messages = array(
 					<input type="hidden" name="action" value="<?php echo esc_attr( Neverland_Medusa_Member_Controller::REGISTER_ACTION ); ?>" />
 					<input type="hidden" name="redirect_to" value="<?php echo esc_url( $redirect_to ); ?>" />
 					<?php wp_nonce_field( Neverland_Medusa_Member_Controller::REGISTER_ACTION, Neverland_Medusa_Member_Controller::NONCE_FIELD ); ?>
-					<p><?php esc_html_e( '在這裡註冊後會直接建立 Medusa 會員，仍可使用訪客結帳。', 'neverland-medusa' ); ?></p>
+					<p><?php esc_html_e( '在這裡註冊後會直接建立 Neverland 會員，仍可使用訪客結帳。', 'neverland-medusa' ); ?></p>
 					<p class="woocommerce-form-row woocommerce-form-row--first form-row form-row-first">
 						<label for="register-first-name" class="woocommerce-form__label"><?php esc_html_e( '名字', 'neverland-medusa' ); ?></label>
 						<input type="text" class="woocommerce-Input woocommerce-form__input woocommerce-Input--text input-text" id="register-first-name" name="first_name" autocomplete="given-name" required />
