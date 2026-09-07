@@ -34,6 +34,7 @@ $messages = array(
 	'profile_updated'      => __( '會員資料已更新。', 'neverland-medusa' ),
 	'address_saved'        => __( '地址已儲存。', 'neverland-medusa' ),
 	'address_deleted'      => __( '地址已刪除。', 'neverland-medusa' ),
+	'order_claim_submitted' => __( '若該訂單與 Email 相符，認領連結已寄至該筆訂單的原始信箱。', 'neverland-medusa' ),
 );
 ?>
 <div class="woocommerce woocommerce-account neverland-medusa-member">

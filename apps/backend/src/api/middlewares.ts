@@ -29,6 +29,18 @@ const oauthRateLimit = createRateLimitMiddleware({
 })
 
 /**
+ * order_code 的隨機碼有 32^6 ≈ 10.7 億種組合/每個日曆天（見
+ * workflows/steps/assign-order-code.ts 的 CODE_ALPHABET／CODE_LENGTH），
+ * 還要同時猜中對應的結帳 email 才查得到東西——單純 IP 固定窗口限流就足夠
+ * 擋暴力猜測，不需要 CAPTCHA。這裡沿用跟 mcp／oauth 端點一樣的作法。
+ */
+const orderTransferLookupRateLimit = createRateLimitMiddleware({
+  keyPrefix: "order_transfer_lookup_ratelimit",
+  windowMs: 60_000,
+  max: 20,
+})
+
+/**
  * 把後台的綠界設定推進 provider 讀得到的行程內快取。
  *
  * 為什麼要用 middleware 做這件事：payment provider 是模組隔離的，它的容器
@@ -162,6 +174,11 @@ export default defineMiddlewares({
       matcher: "/mcp",
       method: ["POST"],
       middlewares: [mcpRateLimit],
+    },
+    {
+      matcher: "/store/order-transfer/lookup",
+      method: ["POST"],
+      middlewares: [orderTransferLookupRateLimit],
     },
   ],
 })

@@ -32,13 +32,22 @@
  * host migrations) that takes over OceanWP's native header via its built-in
  * Elementor Theme Builder support, with automatic fallback to the original
  * header if that template is unpublished or missing.
+ *
+ * 2026-09-07: added guest order claiming — a logged-in member can attach a
+ * past guest order (identified by its order_code + checkout email, see
+ * class-order-history-shortcode.php's claim form) to their account via
+ * Medusa's built-in order-transfer workflow. See
+ * includes/class-order-transfer-shortcode.php for the guest-facing
+ * confirmation landing page ([medusa_accept_order_transfer], requires a
+ * manually-created /accept-order-transfer/ page — not created by this
+ * plugin, same as /reset-password/ and /verify-email/).
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit; // Exit if accessed directly.
 }
 
-define( 'NEVERLAND_MEDUSA_VERSION', '1.0.23' );
+define( 'NEVERLAND_MEDUSA_VERSION', '1.0.24' );
 define( 'NEVERLAND_MEDUSA_PATH', plugin_dir_path( __FILE__ ) );
 define( 'NEVERLAND_MEDUSA_URL', plugin_dir_url( __FILE__ ) );
 
@@ -57,6 +66,7 @@ require_once NEVERLAND_MEDUSA_PATH . 'includes/class-member-session.php';
 require_once NEVERLAND_MEDUSA_PATH . 'includes/class-member-controller.php';
 require_once NEVERLAND_MEDUSA_PATH . 'includes/class-oceanwp-cart-icon.php';
 require_once NEVERLAND_MEDUSA_PATH . 'includes/class-order-history-shortcode.php';
+require_once NEVERLAND_MEDUSA_PATH . 'includes/class-order-transfer-shortcode.php';
 require_once NEVERLAND_MEDUSA_PATH . 'includes/class-search-shortcode.php';
 require_once NEVERLAND_MEDUSA_PATH . 'includes/class-rewrite-routes.php';
 require_once NEVERLAND_MEDUSA_PATH . 'includes/class-current-product.php';
@@ -93,6 +103,7 @@ function neverland_medusa_bootstrap() {
 
 	new Neverland_OceanWP_Cart_Icon();
 	new Neverland_Order_History_Shortcode();
+	new Neverland_Medusa_Order_Transfer_Shortcode();
 	new Neverland_Search_Shortcode();
 	new Neverland_Rewrite_Routes();
 	new Neverland_Medusa_OceanWP_Product_Layout();

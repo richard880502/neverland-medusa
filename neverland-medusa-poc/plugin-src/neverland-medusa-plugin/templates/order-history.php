@@ -106,4 +106,25 @@ if ( ! defined( 'ABSPATH' ) ) {
 		</table>
 
 	<?php endif; ?>
+
+	<details class="neverland-medusa-claim-order">
+		<summary class="woocommerce-Button button"><?php esc_html_e( '找不到某筆訂單？', 'neverland-medusa' ); ?></summary>
+		<p><?php esc_html_e( '如果您先前是以訪客身分結帳，可以在這裡把那筆訂單認領到目前的會員帳號。', 'neverland-medusa' ); ?></p>
+		<form class="woocommerce-form" method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+			<input type="hidden" name="action" value="<?php echo esc_attr( Neverland_Medusa_Member_Controller::CLAIM_ORDER_ACTION ); ?>" />
+			<input type="hidden" name="redirect_to" value="<?php echo esc_url( $redirect_to ); ?>" />
+			<?php wp_nonce_field( Neverland_Medusa_Member_Controller::CLAIM_ORDER_ACTION, Neverland_Medusa_Member_Controller::NONCE_FIELD ); ?>
+			<p class="woocommerce-form-row form-row form-row-first">
+				<label for="nvmd-claim-order-code"><?php esc_html_e( '訂單編號', 'neverland-medusa' ); ?></label>
+				<input type="text" class="woocommerce-Input woocommerce-Input--text input-text" id="nvmd-claim-order-code" name="order_code" placeholder="NL20260815-X7K2P9" required />
+			</p>
+			<p class="woocommerce-form-row form-row form-row-last">
+				<label for="nvmd-claim-order-email"><?php esc_html_e( '當初結帳使用的 Email', 'neverland-medusa' ); ?></label>
+				<input type="email" class="woocommerce-Input woocommerce-Input--text input-text" id="nvmd-claim-order-email" name="order_email" required />
+			</p>
+			<p>
+				<button type="submit" class="woocommerce-button button"><?php esc_html_e( '認領這筆訂單', 'neverland-medusa' ); ?></button>
+			</p>
+		</form>
+	</details>
 </div>

@@ -16,8 +16,11 @@ import { createStep, StepResponse } from "@medusajs/framework/workflows-sdk"
  * 排除容易看錯／唸錯的字元：0/O、1/I/L。客服跟客人在電話或訊息裡核對
  * 編號時不會抄錯。
  */
-const CODE_ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ"
-const CODE_LENGTH = 6
+// exported so lookup-order-for-transfer.ts can validate a user-submitted
+// code against the exact same alphabet/length without maintaining a second
+// copy that could drift out of sync with the generator.
+export const CODE_ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ"
+export const CODE_LENGTH = 6
 
 function generateOrderCode(createdAt: Date): string {
   const datePart = new Intl.DateTimeFormat("en-CA", {

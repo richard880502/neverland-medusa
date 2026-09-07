@@ -37,6 +37,16 @@ class Neverland_Order_History_Shortcode {
 				'</p>';
 		}
 
+		// Used by the "claim an old guest order" form further down in the
+		// template — sends the visitor back to this same page after
+		// submitting, same "scheme + host + request URI" pattern as
+		// Neverland_Medusa_Member_Controller::current_url() (private there,
+		// so duplicated here).
+		$scheme      = is_ssl() ? 'https://' : 'http://';
+		$host        = isset( $_SERVER['HTTP_HOST'] ) ? sanitize_text_field( wp_unslash( $_SERVER['HTTP_HOST'] ) ) : wp_parse_url( home_url(), PHP_URL_HOST );
+		$uri         = isset( $_SERVER['REQUEST_URI'] ) ? wp_unslash( $_SERVER['REQUEST_URI'] ) : '/';
+		$redirect_to = esc_url_raw( $scheme . $host . $uri );
+
 		ob_start();
 		include NEVERLAND_MEDUSA_PATH . 'templates/order-history.php';
 		return (string) ob_get_clean();

@@ -37,6 +37,7 @@ import { render } from "@react-email/components"
 import { adminResetPasswordEmail } from "./emails/admin-reset-password"
 import { awaitPaymentEmail } from "./emails/await-payment"
 import { orderPlacedEmail } from "./emails/order-placed"
+import { orderTransferRequestEmail } from "./emails/order-transfer-request"
 import { resetPasswordEmail } from "./emails/reset-password"
 import { stockAlertEmail } from "./emails/stock-alert"
 import { verifyEmail } from "./emails/verify-email"
@@ -76,6 +77,9 @@ enum Templates {
   // Medusa 後台 /app/reset-password，不是 WordPress 前台，見
   // workflows/send-admin-password-reset-email.ts。
   ADMIN_RESET_PASSWORD = "admin-reset-password",
+  // 會員要求把一筆舊訪客訂單認領到自己名下時，寄給該訂單「當初結帳用的
+  // email」的確認信——見 subscribers/order-transfer-requested.ts。
+  ORDER_TRANSFER_REQUEST = "order-transfer-request",
 }
 
 const templates: Record<string, (props: unknown) => React.ReactNode> = {
@@ -85,6 +89,7 @@ const templates: Record<string, (props: unknown) => React.ReactNode> = {
   [Templates.RESET_PASSWORD]: resetPasswordEmail as (props: unknown) => React.ReactNode,
   [Templates.VERIFY_EMAIL]: verifyEmail as (props: unknown) => React.ReactNode,
   [Templates.ADMIN_RESET_PASSWORD]: adminResetPasswordEmail as (props: unknown) => React.ReactNode,
+  [Templates.ORDER_TRANSFER_REQUEST]: orderTransferRequestEmail as (props: unknown) => React.ReactNode,
 }
 
 interface ResolvedConfig {
@@ -262,6 +267,10 @@ class NeverlandNotificationProviderService extends AbstractNotificationProviderS
         return "驗證您的 Email - Neverland"
       case Templates.ADMIN_RESET_PASSWORD:
         return "重設您的後台管理密碼 - Neverland"
+      case Templates.ORDER_TRANSFER_REQUEST: {
+        const transferData = data as { orderCode?: string }
+        return `訂單 #${transferData.orderCode ?? ""} 的認領請求 - Neverland`
+      }
       default:
         return "Neverland 通知"
     }

@@ -19,6 +19,7 @@ class Neverland_Medusa_Member_Controller {
 	const UPDATE_PROFILE_ACTION     = 'nvmd_member_update_profile';
 	const SAVE_ADDRESS_ACTION       = 'nvmd_member_save_address';
 	const DELETE_ADDRESS_ACTION     = 'nvmd_member_delete_address';
+	const CLAIM_ORDER_ACTION        = 'nvmd_member_claim_order';
 	const NONCE_FIELD        = 'nvmd_member_nonce';
 	const RATE_LIMIT_MAX     = 8;
 	const RATE_LIMIT_WINDOW  = 10 * MINUTE_IN_SECONDS;
@@ -61,6 +62,8 @@ class Neverland_Medusa_Member_Controller {
 		add_action( 'admin_post_nopriv_' . self::SAVE_ADDRESS_ACTION, array( $this, 'handle_save_address' ) );
 		add_action( 'admin_post_' . self::DELETE_ADDRESS_ACTION, array( $this, 'handle_delete_address' ) );
 		add_action( 'admin_post_nopriv_' . self::DELETE_ADDRESS_ACTION, array( $this, 'handle_delete_address' ) );
+		add_action( 'admin_post_' . self::CLAIM_ORDER_ACTION, array( $this, 'handle_claim_order' ) );
+		add_action( 'admin_post_nopriv_' . self::CLAIM_ORDER_ACTION, array( $this, 'handle_claim_order' ) );
 	}
 
 	public function render_account(): string {
@@ -353,6 +356,49 @@ class Neverland_Medusa_Member_Controller {
 		}
 
 		$this->redirect_with_notice( $redirect_to, 'address_deleted' );
+	}
+
+	/**
+	 * Lets a logged-in member request that a past guest order (identified by
+	 * its order_code + the email used at checkout, not Medusa's internal
+	 * order_id, which the member never sees) be transferred to their account.
+	 *
+	 * Deliberately always redirects with the same 'order_claim_submitted'
+	 * notice regardless of whether a matching, still-unclaimed order was
+	 * actually found — lookup_order_by_code()'s own non-enumeration
+	 * guarantee would be undone if this method displayed a different message
+	 * for "not found" vs. "request sent".
+	 */
+	public function handle_claim_order() {
+		$this->verify_request( self::CLAIM_ORDER_ACTION );
+
+		$redirect_to = $this->redirect_target();
+		$token       = $this->session->get_token();
+
+		if ( '' === $token ) {
+			$this->redirect_with_error( $redirect_to, __( '請先登入。', 'neverland-medusa' ) );
+		}
+
+		$customer_result = $this->client->get_current_customer( $token );
+		$member_email    = $customer_result['customer']['email'] ?? '';
+
+		if ( '' === $member_email || ! $this->consume_rate_limit( 'claim_order_' . $member_email ) ) {
+			$this->redirect_with_notice( $redirect_to, 'order_claim_submitted' );
+		}
+
+		$order_code  = isset( $_POST['order_code'] ) ? sanitize_text_field( wp_unslash( $_POST['order_code'] ) ) : '';
+		$order_email = isset( $_POST['order_email'] ) ? sanitize_email( wp_unslash( $_POST['order_email'] ) ) : '';
+
+		if ( '' !== $order_code && is_email( $order_email ) ) {
+			$lookup   = $this->client->lookup_order_by_code( $order_code, $order_email );
+			$order_id = $lookup['order_id'] ?? null;
+
+			if ( ! empty( $order_id ) ) {
+				$this->client->request_order_transfer( $token, $order_id );
+			}
+		}
+
+		$this->redirect_with_notice( $redirect_to, 'order_claim_submitted' );
 	}
 
 	/**

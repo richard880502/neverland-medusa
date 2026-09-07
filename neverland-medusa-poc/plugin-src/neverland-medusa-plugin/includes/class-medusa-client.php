@@ -1035,6 +1035,49 @@ class Neverland_Medusa_Client {
 	}
 
 	/**
+	 * Resolves a member-submitted "order code + checkout email" pair to a
+	 * Medusa order_id, via a small custom endpoint on the backend (Medusa's
+	 * own filters don't support querying orders by `metadata`, see that
+	 * endpoint's own docblock). Always returns `{order_id: string|null}` with
+	 * a 200 — never a distinct error for "not found" vs "already claimed",
+	 * so the caller must not construct a different user-facing message per
+	 * outcome (same non-enumeration principle as request_password_reset()).
+	 */
+	public function lookup_order_by_code( string $order_code, string $email ) {
+		return $this->api_request(
+			'POST',
+			'/store/order-transfer/lookup',
+			array(
+				'order_code' => $order_code,
+				'email'      => $email,
+			)
+		);
+	}
+
+	/**
+	 * Step 1 of claiming a guest order: asks Medusa's built-in order-transfer
+	 * workflow to request moving `$order_id` to the currently logged-in
+	 * member (`$token`). Medusa itself emails a confirmation link to the
+	 * order's *original* checkout email — not this member's email — and the
+	 * transfer only completes once that link is used (accept_order_transfer()
+	 * below), so this call succeeding does not by itself move the order.
+	 */
+	public function request_order_transfer( string $token, string $order_id ) {
+		return $this->api_request( 'POST', "/store/orders/{$order_id}/transfer/request", array(), array(), $token );
+	}
+
+	/**
+	 * Step 2: confirms a pending order transfer using the token from the
+	 * confirmation email. No member login required — possession of the
+	 * emailed token is the credential (the original guest who placed the
+	 * order never had an account to log into), matching Medusa's own design
+	 * for this endpoint.
+	 */
+	public function accept_order_transfer( string $order_id, string $transfer_token ) {
+		return $this->api_request( 'POST', "/store/orders/{$order_id}/transfer/accept", array( 'token' => $transfer_token ) );
+	}
+
+	/**
 	 * JSON API request supporting both anonymous/auth endpoints and customer
 	 * Store API calls. Customer tokens never leave the WordPress backend.
 	 */
