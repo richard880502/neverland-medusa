@@ -86,13 +86,23 @@ body .nvmd-product-card:hover .owp-quick-view {
 }
 
 .nvmd-product-card__title {
+	/* 對照正式站（neverland-shop.com）商品格子的 li.title：固定高度 +
+	 * overflow:hidden，不管標題多長，這個容器高度永遠一樣，底下的價格／
+	 * 按鈕才不會因為隔壁卡片標題斷成兩三行而跟著高低不齊。3 行 ×
+	 * 21px（14px 字級、1.5 倍行高，跟下面 a/span 的設定一致）＝ 63px，
+	 * 數字是直接讀正式站即時算出來的 line-height 換算的，不是隨便抓的。 */
 	display: block;
+	min-height: 63px;
 	margin: 0 0 12px;
+	overflow: hidden;
 }
 
 .nvmd-product-card__title a,
 .nvmd-product-card__title span {
-	display: inline-block;
+	display: -webkit-box;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 3;
+	overflow: hidden;
 	font-size: 14px;
 	line-height: 1.5;
 	color: #333;
