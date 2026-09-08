@@ -202,6 +202,59 @@ if ( ! function_exists( 'neverland_medusa_format_price' ) ) {
 	}
 }
 
+if ( ! function_exists( 'neverland_medusa_is_variant_sold_out' ) ) {
+	/**
+	 * 已售完判斷政策（跟使用者確認過）：**庫存數字抓不到，或確定是 0，
+	 * 通通當作已售完**。
+	 *
+	 * Medusa Store API 對「沒有開庫存追蹤」（`manage_inventory=false`）
+	 * 的規格，`inventory_quantity` 這個鍵整個不會出現在回應裡——不是
+	 * 0，是完全沒有這個欄位（已用真實 staging 環境驗證過，見
+	 * class-medusa-client.php::get_products() 的說明）。這正好對應到
+	 * 「找不到庫存資料」的情況，用 `array_key_exists()` 而不是
+	 * `empty()`／`isset()`，才能跟「有追蹤、但數字剛好是 0」的正常情況
+	 * 用同一個 `null` 判斷式分開處理——雖然這裡兩種情況最後都當已售完，
+	 * 但用 `array_key_exists` 是為了語意清楚，不是巧合。
+	 *
+	 * @param array $variant
+	 * @return bool
+	 */
+	function neverland_medusa_is_variant_sold_out( array $variant ): bool {
+		if ( ! array_key_exists( 'inventory_quantity', $variant ) ) {
+			return true; // 沒開庫存追蹤——找不到庫存資料，當作已售完。
+		}
+
+		$quantity = $variant['inventory_quantity'];
+
+		return null === $quantity || (float) $quantity <= 0;
+	}
+}
+
+if ( ! function_exists( 'neverland_medusa_is_product_sold_out' ) ) {
+	/**
+	 * 一個商品要所有規格都已售完，整張商品卡片才算已售完——只要還有一個
+	 * 規格買得到，就該讓客人點進商品頁自己選規格，而不是整張卡片被鎖住。
+	 *
+	 * @param array $product
+	 * @return bool
+	 */
+	function neverland_medusa_is_product_sold_out( array $product ): bool {
+		$variants = $product['variants'] ?? array();
+
+		if ( ! $variants ) {
+			return true; // 沒有任何規格，沒有東西可以賣。
+		}
+
+		foreach ( $variants as $variant ) {
+			if ( ! neverland_medusa_is_variant_sold_out( $variant ) ) {
+				return false;
+			}
+		}
+
+		return true;
+	}
+}
+
 if ( ! function_exists( 'neverland_medusa_build_variant_map' ) ) {
 	/**
 	 * Build the stable option-value lookup shared by the composite product
@@ -224,8 +277,9 @@ if ( ! function_exists( 'neverland_medusa_build_variant_map' ) ) {
 			sort( $value_ids );
 
 			$map[ implode( '|', $value_ids ) ] = array(
-				'id'    => $variant['id'],
-				'price' => neverland_medusa_format_price( $variant ),
+				'id'       => $variant['id'],
+				'price'    => neverland_medusa_format_price( $variant ),
+				'sold_out' => neverland_medusa_is_variant_sold_out( $variant ),
 			);
 		}
 

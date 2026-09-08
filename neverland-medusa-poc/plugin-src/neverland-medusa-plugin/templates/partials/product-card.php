@@ -35,6 +35,13 @@ $first_variant = ! empty( $product['variants'][0] ) ? $product['variants'][0] : 
 $price         = $first_variant ? neverland_medusa_format_price( $first_variant ) : null;
 $variant_count = is_array( $product['variants'] ?? null ) ? count( $product['variants'] ) : 0;
 
+// 已售完政策（跟使用者確認過）：庫存數字抓不到（沒開追蹤）或確定是 0，
+// 都當已售完——見 includes/functions.php 的
+// neverland_medusa_is_product_sold_out() 說明。商品格子沒有規格選擇器，
+// 要所有規格都賣完才把整張卡片鎖住；只要還有一個規格買得到，就照樣讓
+// 客人點進商品頁自己選（跟單一規格商品的加入購物車按鈕是否可用無關）。
+$sold_out = neverland_medusa_is_product_sold_out( $product );
+
 $detail_url = $handle ? home_url( '/product/' . rawurlencode( $handle ) . '/' ) : '';
 ?>
 <li class="nvmd-product-card">
@@ -73,7 +80,11 @@ $detail_url = $handle ? home_url( '/product/' . rawurlencode( $handle ) . '/' ) 
 		</div>
 
 		<div class="nvmd-product-card__btn-wrap">
-			<?php if ( $variant_count > 1 && $detail_url ) : ?>
+			<?php if ( $sold_out ) : ?>
+				<span class="nvmd-product-card__button nvmd-product-card__button--sold-out">
+					<?php esc_html_e( '已售完', 'neverland-medusa' ); ?>
+				</span>
+			<?php elseif ( $variant_count > 1 && $detail_url ) : ?>
 				<?php
 				// A variable product's real "add to cart" in WooCommerce's
 				// own loop template is a link to the product page (variant

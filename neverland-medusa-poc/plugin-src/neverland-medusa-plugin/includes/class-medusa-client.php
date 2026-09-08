@@ -67,7 +67,14 @@ class Neverland_Medusa_Client {
 			// admin appears at the front of every grid immediately (subject
 			// to the plugin's transient cache TTL), instead of being sorted
 			// to the end and potentially cut off by the widget's limit.
-			'order' => '-created_at',
+			'order'  => '-created_at',
+			// Store API 預設不會回傳 inventory_quantity（已用真實 staging
+			// 環境驗證過：省略這個 `fields` 覆蓋時，variant 物件裡完全沒有
+			// 這個鍵，不是 0，是整個欄位不存在）。商品格子跟搜尋結果都要
+			// 靠這個欄位判斷已售完，所以放進預設值，個別呼叫端若自己蓋掉
+			// `fields`（例如 get_product_by_handle()/相關商品/分類計數）
+			// 要自己決定要不要保留這個欄位。
+			'fields' => '+variants.inventory_quantity',
 		);
 		$args = wp_parse_args( $args, $defaults );
 
@@ -111,7 +118,7 @@ class Neverland_Medusa_Client {
 				// call never asked for the gallery). `*images` mirrors the
 				// already-working `*categories` expansion below, additive
 				// alongside the default product/variant fields.
-				'fields' => '+metadata,*categories,*images',
+				'fields' => '+metadata,*categories,*images,+variants.inventory_quantity',
 			)
 		);
 

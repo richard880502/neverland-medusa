@@ -43,56 +43,12 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-if ( ! function_exists( 'neverland_medusa_build_variant_map' ) ) {
-	/**
-	 * Build a {sorted option-value ids joined by "|"} => {variant id, price}
-	 * lookup used by assets/js/single-product.js to find the right variant
-	 * when the visitor changes an option <select>.
-	 *
-	 * Each Medusa variant's `options` array holds one entry per product
-	 * option, and each entry's `id` is the option *value* id (e.g. the id
-	 * for "M" under the "Size" option) — the same ids used as the <option
-	 * value="..."> in the <select> elements this template renders. Sorting
-	 * and joining those ids gives a key that is stable regardless of the
-	 * order Medusa returns options/variants in.
-	 *
-	 * @param array $product
-	 * @return array
-	 */
-	function neverland_medusa_build_variant_map( array $product ) {
-		$map = array();
-
-		if ( empty( $product['variants'] ) || ! is_array( $product['variants'] ) ) {
-			return $map;
-		}
-
-		foreach ( $product['variants'] as $variant ) {
-			if ( empty( $variant['id'] ) ) {
-				continue;
-			}
-
-			$value_ids = array();
-			if ( ! empty( $variant['options'] ) && is_array( $variant['options'] ) ) {
-				foreach ( $variant['options'] as $option_value ) {
-					if ( ! empty( $option_value['id'] ) ) {
-						$value_ids[] = $option_value['id'];
-					}
-				}
-			}
-			sort( $value_ids );
-
-			$key = implode( '|', $value_ids );
-
-			$map[ $key ] = array(
-				'id'    => $variant['id'],
-				'price' => neverland_medusa_format_price( $variant ),
-			);
-		}
-
-		return $map;
-	}
-}
-
+// neverland_medusa_build_variant_map() lives in includes/functions.php,
+// loaded on every request well before any widget template — the
+// function_exists()-guarded duplicate that used to live here (pre-2026-09-08)
+// never actually ran and had drifted out of sync (missing the `sold_out` key
+// the shared version now includes), so it was removed rather than kept as
+// dead code.
 ?>
 <div class="neverland-medusa-single-product">
 	<?php
@@ -142,8 +98,35 @@ if ( ! function_exists( 'neverland_medusa_build_variant_map' ) ) {
 			$default_price   = $default_variant ? neverland_medusa_format_price( $default_variant ) : null;
 			$categories      = ! empty( $product['categories'] ) && is_array( $product['categories'] ) ? $product['categories'] : array();
 
+			// 已售完政策（跟使用者確認過）：庫存數字抓不到（沒開追蹤）或
+			// 確定是 0，都當已售完——見 includes/functions.php 的
+			// neverland_medusa_is_variant_sold_out() 說明。整個商品要所有
+			// 規格都賣完才整個鎖住；只要還有一個規格買得到，表單照常顯示，
+			// 剩下的交給下面的 <option disabled> 跟 single-product.js 的
+			// updateForSelection() 逐一擋。
+			$product_sold_out = neverland_medusa_is_product_sold_out( $product );
+
 		$variant_map      = neverland_medusa_build_variant_map( $product );
 		$field_uid        = ! empty( $product['id'] ) ? sanitize_html_class( $product['id'] ) : uniqid( 'nvmd_', false );
+
+		// 一個規格值（例如「M」）只要還有任何一個包含它的組合買得到，就不
+		// 該把這個 <option> 整個鎖住——鎖住哪個「組合」是 JS
+		// updateForSelection() 靠 $variant_map 裡每個組合各自的 sold_out
+		// 決定的，這裡只負責「這個尺寸/顏色本身是不是所有組合都賣完了」
+		// 這個比較粗略但安全的提示（多維度規格——例如同時有顏色又有尺寸
+		// ——無法只看單一維度就精準判斷某個組合，真正擋下購買的還是
+		// updateForSelection()）。
+		$available_option_value_ids = array();
+		foreach ( $product['variants'] ?? array() as $variant ) {
+			if ( neverland_medusa_is_variant_sold_out( $variant ) ) {
+				continue;
+			}
+			foreach ( $variant['options'] ?? array() as $option_value ) {
+				if ( ! empty( $option_value['id'] ) ) {
+					$available_option_value_ids[ $option_value['id'] ] = true;
+				}
+			}
+		}
 		?>
 			<div class="nvmd-product-single" data-nvmd-variant-map="<?php echo esc_attr( wp_json_encode( $variant_map ) ); ?>">
 				<?php if ( empty( $nvmd_quick_view_mode ) && ( ! empty( $product_neighbors['previous'] ) || ! empty( $product_neighbors['next'] ) ) ) : ?>
@@ -177,7 +160,9 @@ if ( ! function_exists( 'neverland_medusa_build_variant_map' ) ) {
 
 					<?php if ( $description ) : ?><p class="nvmd-product-single__notice">{官網滿2000免運加贈品牌吊飾}</p><?php endif; ?>
 
-				<?php if ( $default_variant && ! empty( $default_variant['id'] ) ) : ?>
+				<?php if ( $product_sold_out ) : ?>
+					<p class="nvmd-product-single__sold-out"><?php esc_html_e( '已售完', 'neverland-medusa' ); ?></p>
+				<?php elseif ( $default_variant && ! empty( $default_variant['id'] ) ) : ?>
 					<form class="nvmd-product-single__form" method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
 						<input type="hidden" name="action" value="<?php echo esc_attr( Neverland_Cart_Controller::ADD_TO_CART_ACTION ); ?>" />
 						<input
@@ -221,16 +206,22 @@ if ( ! function_exists( 'neverland_medusa_build_variant_map' ) ) {
 													</option>
 													<?php foreach ( $option_values as $option_value ) : ?>
 														<?php
-														$value_id   = $option_value['id'] ?? '';
-														$value_text = $option_value['value'] ?? '';
+													$value_id   = $option_value['id'] ?? '';
+													$value_text = $option_value['value'] ?? '';
 
-														if ( '' === $value_id ) {
-															continue;
-														}
-														?>
-														<option value="<?php echo esc_attr( $value_id ); ?>">
-															<?php echo esc_html( $value_text ); ?>
-														</option>
+													if ( '' === $value_id ) {
+														continue;
+													}
+
+													$value_available = isset( $available_option_value_ids[ $value_id ] );
+													?>
+													<option value="<?php echo esc_attr( $value_id ); ?>" <?php disabled( ! $value_available ); ?>>
+														<?php echo esc_html( $value_available ? $value_text : sprintf(
+															/* translators: %s: option value, e.g. a size like "M" */
+															__( '%s（已售完）', 'neverland-medusa' ),
+															$value_text
+														) ); ?>
+													</option>
 													<?php endforeach; ?>
 												</select>
 											</td>

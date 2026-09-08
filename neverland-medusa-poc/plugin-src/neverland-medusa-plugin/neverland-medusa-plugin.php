@@ -48,13 +48,22 @@
  * blocked every cart operation — including removing a line item — because
  * only HTTP 401 was treated as "session invalid, degrade to guest". See
  * class-cart-controller.php::maybe_attach_member() for the full story.
+ *
+ * 2026-09-08: added an out-of-stock policy the storefront never had before —
+ * a variant whose Store API `inventory_quantity` is missing (inventory
+ * tracking was never turned on for it) or is <= 0 is now treated as sold
+ * out everywhere (grid cards, single-product page, quick view), disabling
+ * add-to-cart instead of silently letting a visitor add something Medusa's
+ * own cart API would only reject for variants that DO have tracking turned
+ * on. See includes/functions.php's neverland_medusa_is_variant_sold_out()/
+ * neverland_medusa_is_product_sold_out() for the policy itself.
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit; // Exit if accessed directly.
 }
 
-define( 'NEVERLAND_MEDUSA_VERSION', '1.0.25' );
+define( 'NEVERLAND_MEDUSA_VERSION', '1.0.26' );
 define( 'NEVERLAND_MEDUSA_PATH', plugin_dir_path( __FILE__ ) );
 define( 'NEVERLAND_MEDUSA_URL', plugin_dir_url( __FILE__ ) );
 

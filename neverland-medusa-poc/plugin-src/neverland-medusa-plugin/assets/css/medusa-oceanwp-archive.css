@@ -140,6 +140,17 @@ body .nvmd-product-card:hover .owp-quick-view {
 	border-color: #13aff0;
 }
 
+.nvmd-product-card__button--sold-out {
+	cursor: not-allowed;
+	color: #b5b5b5;
+	border-color: #ececec;
+}
+
+.nvmd-product-card__button--sold-out:hover {
+	color: #b5b5b5;
+	border-color: #ececec;
+}
+
 .nvmd-product-card__add-to-cart {
 	display: flex;
 	align-items: center;

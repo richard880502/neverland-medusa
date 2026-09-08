@@ -118,6 +118,16 @@ body.nvmd-lightbox-open { overflow: hidden; }
 	margin: 20px 0 0;
 }
 
+.nvmd-product-single__sold-out {
+	display: inline-block;
+	margin-top: 20px;
+	padding: 8px 18px;
+	font-size: 14px;
+	font-weight: 600;
+	color: #848494;
+	border: 3px double #e4e4e4;
+}
+
 .nvmd-product-single__short-description {
 	margin-top: 20px;
 }

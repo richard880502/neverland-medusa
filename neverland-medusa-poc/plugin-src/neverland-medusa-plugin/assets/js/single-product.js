@@ -65,7 +65,11 @@
 
 			if ( variant ) {
 				if ( variantInput ) {
-					variantInput.value = variant.id;
+					// 已售完的組合不把 variant id 寫進隱藏欄位——「立即結帳」
+					// 這個按鈕本來就不會被停用（見下面 else 分支的說明），
+					// 靠清空這個值讓後端 handle_add_to_cart() 的「缺
+					// variant_id」檢查擋下來，不是靠前端 disabled 屬性。
+					variantInput.value = variant.sold_out ? '' : variant.id;
 				}
 				if ( priceEl && variant.price ) {
 					priceEl.textContent = variant.price;
@@ -77,7 +81,8 @@
 					}
 				}
 				if ( addToCartButton ) {
-					addToCartButton.disabled = false;
+					addToCartButton.disabled = !! variant.sold_out;
+					addToCartButton.textContent = variant.sold_out ? '已售完' : '加入購物車';
 				}
 			} else {
 				// No match either means nothing is selected yet (the
