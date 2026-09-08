@@ -112,10 +112,13 @@ WP Rocket 預設會把「訪客沒有 cookie 時看到的頁面」快取成靜�
 
 ## 六、Elementor 頭部樣板——資料庫內容，不是外掛檔案，遷移/還原不會自動帶過去（2026-08-26 新增）
 
-頭部（Logo、主選單、購物車側滑面板、會員登入彈窗）現在是**一篇 `elementor_library` 文章**，
+頭部（Logo、主選單、搜尋圖示、購物車側滑面板、會員登入彈窗）現在是**一篇 `elementor_library` 文章**，
 不是寫死在佈景或外掛的 PHP 裡。這篇文章要靠三個 postmeta 才會生效：
 
-- `_elementor_data`：實際版面 JSON（Logo、Nav Menu、`neverland_cart_drawer`、
+- `_elementor_data`：實際版面 JSON（Logo、Nav Menu、`oew-search-icon`（OceanWP 內建的
+  搜尋圖示 widget，2026-09-08 補上——原本的頭部完全沒有搜尋入口，`class-search-shortcode.php`
+  攔截 `template_redirect` 查 Medusa 商品的後端邏輯其實一直都在運作，只是沒有前台按鈕能觸發，
+  直接測 `/?s=關鍵字` 就能看到結果）、`neverland_cart_drawer`、
   `neverland_member_popup` 幾個 widget 的排版）。
 - `_elementor_template_type` = `header`。
 - `_elementor_conditions` = `['include/general']`（全站套用）——這個欄位比較特殊，光改
