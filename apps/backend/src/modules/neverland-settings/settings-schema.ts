@@ -308,6 +308,17 @@ export const SETTINGS_SCHEMA: SettingGroup[] = [
         required: true,
       },
       {
+        key: "from_name",
+        label: "寄件人名稱",
+        type: "text",
+        env: "NOTIFICATION_FROM_NAME",
+        placeholder: "Neverland",
+        description:
+          "客人收信軟體的寄件人欄位顯示的名稱（例如「Neverland」）。留空時只會顯示" +
+          "下面的寄件地址本身——大部分信箱會直接秀出帳號名稱（例如「no-reply」），" +
+          "收件人不容易第一眼認出是誰寄的。",
+      },
+      {
         key: "from_email",
         label: "寄件地址",
         type: "text",

@@ -189,6 +189,7 @@ module.exports = defineConfig({
             options: {
               channels: ["email"],
               provider: process.env.NOTIFICATION_PROVIDER,
+              from_name: process.env.NOTIFICATION_FROM_NAME,
               from_email: process.env.NOTIFICATION_FROM_EMAIL,
               reply_to: process.env.NOTIFICATION_REPLY_TO,
               resend_api_key: process.env.RESEND_API_KEY,

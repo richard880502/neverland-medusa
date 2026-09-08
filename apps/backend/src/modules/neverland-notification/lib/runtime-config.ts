@@ -28,6 +28,7 @@
 
 export interface NotificationRuntimeConfig {
   provider?: string
+  from_name?: string
   from_email?: string
   reply_to?: string
   resend_api_key?: string

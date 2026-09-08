@@ -45,6 +45,7 @@ import { getNotificationRuntimeConfig } from "./lib/runtime-config"
 
 export interface NeverlandNotificationOptions {
   provider?: "resend" | "smtp"
+  from_name?: string
   from_email?: string
   reply_to?: string
   resend_api_key?: string
@@ -95,6 +96,13 @@ const templates: Record<string, (props: unknown) => React.ReactNode> = {
 interface ResolvedConfig {
   provider: "resend" | "smtp"
   fromEmail: string
+  /**
+   * 完整的 RFC 5322 From 表頭，例如 `"Neverland" <no-reply@neverland-shop.com>`
+   * ——沒有設定寄件人名稱時就是純 email。Resend／nodemailer 都吃這個格式，
+   * 收件端的信箱軟體（Gmail、Apple Mail…）會拿這裡的名稱當「寄件人」顯示，
+   * 而不是把帳號那半段（例如「no-reply」）當成看起來像名字的東西直接秀出來。
+   */
+  fromHeader: string
   replyTo?: string
   resendApiKey?: string
   smtpHost?: string
@@ -138,6 +146,8 @@ class NeverlandNotificationProviderService extends AbstractNotificationProviderS
       | "resend"
       | "smtp"
     const fromEmail = stored.from_email || this.options.from_email || ""
+    const fromName = stored.from_name || this.options.from_name || ""
+    const fromHeader = fromName ? `"${fromName}" <${fromEmail}>` : fromEmail
     const replyTo = stored.reply_to || this.options.reply_to || undefined
 
     const smtpPortRaw = stored.smtp_port || this.options.smtp_port
@@ -146,6 +156,7 @@ class NeverlandNotificationProviderService extends AbstractNotificationProviderS
     return {
       provider,
       fromEmail,
+      fromHeader,
       replyTo,
       resendApiKey: stored.resend_api_key || this.options.resend_api_key,
       smtpHost: stored.smtp_host || this.options.smtp_host,
@@ -292,7 +303,7 @@ class NeverlandNotificationProviderService extends AbstractNotificationProviderS
     const client = this.getResendClient(config.resendApiKey)
 
     const { data, error } = await client.emails.send({
-      from: config.fromEmail,
+      from: config.fromHeader,
       to: [to],
       subject,
       html,
@@ -325,7 +336,7 @@ class NeverlandNotificationProviderService extends AbstractNotificationProviderS
     const transporter = this.getSmtpTransporter(config)
 
     const info = await transporter.sendMail({
-      from: config.fromEmail,
+      from: config.fromHeader,
       to,
       subject,
       html,
