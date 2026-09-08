@@ -68,3 +68,28 @@
 	}
 
 }
+
+/* Desktop measurements from the live OceanWP shop: two 48px rows. */
+@media only screen and (min-width: 1025px) {
+ #site-header .elementor-element-hdrrow01,
+ #site-header .elementor-element-hdrrow02 { padding: 0; margin: 0; }
+ #site-header .elementor-element-hdrrow01 > .elementor-container,
+ #site-header .elementor-element-hdrrow02 > .elementor-container { max-width: 1200px; min-height: 48px; align-items: center; }
+ #site-header .elementor-element-hdrrow01 .elementor-widget-wrap,
+ #site-header .elementor-element-hdrrow02 .elementor-widget-wrap { padding: 0; align-content: center; }
+ #site-header .elementor-element-hdrwlogo img { width: 122px; }
+ #site-header .elementor-element-hdrcol02 { width: calc(100% - 313px); padding-left: 106px; }
+ #site-header .elementor-element-hdrcol03 { width: 313px; }
+ #site-header .elementor-element-hdrwnav1 .elementor-nav-menu--main > ul { width: 100%; justify-content: space-between; flex-wrap: nowrap; }
+ #site-header .elementor-element-hdrwnav1 .elementor-nav-menu--main > ul > li > a { padding: 0 34px; min-height: 48px; line-height: 48px; white-space: nowrap; }
+ #site-header .elementor-element-hdrsecin1 { margin: 0; }
+ #site-header .elementor-element-hdrsecin1 > .elementor-container { min-height: 48px; align-items: center; }
+ #site-header .elementor-element-hdrcolin1 { order: 3; width: 81px; }
+ #site-header .elementor-element-hdrcolin2 { order: 1; width: 123px; }
+ #site-header .elementor-element-hdrcolin3 { order: 2; width: 109px; }
+ #site-header .elementor-element-hdrsecin1 .elementor-widget-container { text-align: center; }
+}
+@media only screen and (min-width: 1025px) and (max-width: 1250px) {
+ #site-header .elementor-element-hdrcol02 { padding-left: 0; }
+ #site-header .elementor-element-hdrwnav1 .elementor-nav-menu--main > ul > li > a { padding-right: 16px; padding-left: 16px; }
+}

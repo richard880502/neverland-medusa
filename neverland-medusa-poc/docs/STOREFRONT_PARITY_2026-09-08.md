@@ -50,3 +50,11 @@
 
 - 分頁連結不要加上商品區塊 `#fragment`：現有佈景平滑捲動把相同 path、不同 query 的分頁誤判為同頁錨點，實測會只捲動而不換頁。
 - 手機頭部 CSS 對應既有 Elementor `hdrrow01`／`hdrrow02` 等 element IDs。重建頭部需保留這些 ID 或同步更新相容 CSS；Elementor 的清浮動 `::before` 要排除於 CSS Grid，且下拉選單需絕對定位，不能擠在 44px 的切換按鈕欄內。
+
+## Follow-up: badge, image proportions and header spacing
+
+- Sold-out badge now uses a black 80% background, white Chinese label, and a 20px top/left inset, matching the production badge placement.
+- Catalogue images use a square crop, with 12.5px desktop gutters and the OceanWP archive container inset.
+- Desktop Elementor header uses two 48px rows, a 122px logo, production menu spacing and account/cart/search order. Mobile keeps its existing compact header.
+- Live browser verification at desktop: image 271.98px square (production 271.94px); header 96px; toolbar 63px. Production admin bar accounts for its additional 32px vertical offset. Mobile images remain square at 188px with two columns.
+- Deployed only two CSS files to staging, with baseline hashes and backups verified. Final backup: `/tmp/neverland-parity-20260908-124755/`. No checkout, order, Medusa API or WooCommerce activation changes.

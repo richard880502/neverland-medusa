@@ -19,7 +19,7 @@
 	 * (2026-08-19) — falls back to 3 for any caller that doesn't set it
 	 * (search results, related products). */
 	grid-template-columns: repeat(var(--nvmd-grid-columns, 3), minmax(0, 1fr));
-	gap: 0 20px;
+	gap: 0 12.5px;
 	list-style: none;
 	margin: 0;
 	padding: 0;
@@ -52,6 +52,8 @@
 .nvmd-product-card__image img {
 	width: 100%;
 	height: auto;
+	aspect-ratio: 1 / 1;
+	object-fit: cover;
 	display: block;
 }
 
@@ -200,18 +202,25 @@ body .nvmd-product-card:hover .owp-quick-view {
 .nvmd-grid-browse-all a { display: inline-block; padding: 10px 24px; border: 1px solid #ddd; }
 .nvmd-product-card__stock-badge {
 	position: absolute;
-	left: 0;
-	right: 0;
-	top: 50%;
-	transform: translateY(-50%);
-	padding: 12px 8px;
-	background: rgba(255, 255, 255, .9);
-	color: #333;
-	font-size: 13px;
-	letter-spacing: 1px;
+	left: 20px;
+	top: 20px;
+	z-index: 2;
+	padding: 8px 12px;
+	background: rgba(0, 0, 0, .8);
+	color: #fff;
+	font-size: 12px;
+	line-height: 12px;
+	text-transform: uppercase;
 	pointer-events: none;
 }
 body .nvmd-product-card:focus-within .owp-quick-view { opacity: 1; visibility: visible; }
 .nvmd-pagination a:focus-visible,
 .nvmd-grid-browse-all a:focus-visible { outline: 2px solid #8a8032; outline-offset: 3px; }
 .neverland-medusa-grid { scroll-margin-top: 24px; }
+
+/* Match the OceanWP catalogue's image edges and toolbar inset. */
+body #primary .elementor-element.elementor-element-b1e0201 > .elementor-widget-wrap { padding: 0; }
+body .neverland-medusa-grid__controls { padding: 10px 0; min-height: 63px; }
+@media only screen and (min-width: 769px) {
+ body .elementor-widget-neverland_medusa_grid .nvmd-product-grid { margin-left: -3.75px; margin-right: -3.75px; }
+}
