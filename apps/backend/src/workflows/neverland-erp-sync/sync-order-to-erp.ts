@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto"
 
-import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
+import type { MedusaContainer } from "@medusajs/framework/types"
+import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils"
 import {
   createStep,
   createWorkflow,
@@ -94,6 +95,13 @@ const syncOrderToErpStep = createStep(
       })
     }
 
+    // 只有「這張訂單第一次嘗試同步」才推後台通知——`retry-failed-erp-sync.ts`
+    // 每 15 分鐘會重打所有還在 failed/卡住 pending 的列，同一張訂單可能被
+    // 重試幾十次，每次都推通知會洗版，管理員反而更容易忽略真正新的問題。
+    // 第一次失敗就已經足夠讓人知道「這張訂單需要人工處理」，之後排程能不能
+    // 自己修好是另一回事，不需要重複提醒。
+    const isFirstAttempt = !existing
+
     // 先寫一筆 pending，再去做真正的外部呼叫——這樣即使伺服器在呼叫 ERP
     // 途中被中斷，排程重試（retry-failed-erp-sync.ts）也能靠這筆卡住的
     // pending 紀錄找到這張訂單，不會因為「根本沒留下紀錄」而永遠漏掉。
@@ -123,6 +131,9 @@ const syncOrderToErpStep = createStep(
     if (!order) {
       const reason = `找不到訂單 ${input.order_id}`
       await recordResult(service, syncRecord.id, "failed", reason)
+      if (isFirstAttempt) {
+        await notifyAdminOfSyncFailure(container, input.order_id, reason)
+      }
       return new StepResponse({
         status: "failed",
         order_id: input.order_id,
@@ -135,6 +146,9 @@ const syncOrderToErpStep = createStep(
     if (missingSku) {
       const reason = `訂單 ${input.order_id} 有品項沒有 SKU，無法同步到 ERP`
       await recordResult(service, syncRecord.id, "failed", reason)
+      if (isFirstAttempt) {
+        await notifyAdminOfSyncFailure(container, input.order_id, reason)
+      }
       return new StepResponse({
         status: "failed",
         order_id: input.order_id,
@@ -160,6 +174,9 @@ const syncOrderToErpStep = createStep(
         result.reason,
         inputHash
       )
+      if (isFirstAttempt) {
+        await notifyAdminOfSyncFailure(container, input.order_id, result.reason)
+      }
       return new StepResponse({
         status: "failed",
         order_id: input.order_id,
@@ -172,6 +189,51 @@ const syncOrderToErpStep = createStep(
     return new StepResponse({ status: "completed", order_id: input.order_id })
   }
 )
+
+/**
+ * 推一則後台通知鈴鐺（feed channel），讓登入中的管理員直接在 Medusa 後台
+ * 看到「這張訂單同步 ERP 失敗，需要人工處理」，不用特地去查
+ * `erp_order_sync` 這張表才知道。
+ *
+ * `to: ""` 是 Medusa 官方 export-orders/export-products 也在用的廣播寫法
+ * （見 @medusajs/core-flows 的 export-orders workflow）——不指定特定
+ * 管理員 id，任何登入後台的人都看得到，不用維護「這則通知該推給哪個人」
+ * 的名單。
+ *
+ * 刻意跟 email 分開處理，不透過 sendNotificationStep／
+ * neverland-notification 那條路徑——這裡要的是「後台看得到」，不是
+ * 「寄信打擾」，兩者是不同 channel、不同 provider（見 medusa-config.ts
+ * 的 `@medusajs/medusa/notification-local`），沒有共用邏輯的必要。
+ *
+ * 失敗只記 log、不往外拋：通知推不出去不該讓「ERP 同步失敗」這件事本身
+ * 的記錄跟著失敗——本末倒置。
+ */
+async function notifyAdminOfSyncFailure(
+  container: MedusaContainer,
+  orderId: string,
+  reason: string
+): Promise<void> {
+  try {
+    const notificationModuleService = container.resolve(Modules.NOTIFICATION)
+    await notificationModuleService.createNotifications([
+      {
+        to: "",
+        channel: "feed",
+        template: "admin-ui",
+        data: {
+          title: "訂單 ERP 同步失敗",
+          description: `訂單 ${orderId} 同步 ERP 失敗：${reason}`,
+        },
+      },
+    ])
+  } catch (error) {
+    const logger = container.resolve(ContainerRegistrationKeys.LOGGER)
+    logger.warn(
+      `[sync-order-to-erp] 推送後台通知失敗（order ${orderId}）：` +
+        `${error instanceof Error ? error.message : String(error)}`
+    )
+  }
+}
 
 async function recordResult(
   service: NeverlandErpSyncModuleService,

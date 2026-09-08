@@ -235,9 +235,18 @@ class Neverland_Cart_Controller {
 
 	/**
 	 * Registered customers own their cart; guests continue without a token.
-	 * An expired token is cleared and degrades to guest mode, while other
-	 * transfer failures are surfaced so a logged-in order cannot silently
-	 * become a guest order.
+	 * An expired token (401) is cleared and degrades to guest mode. A 404
+	 * means the token itself is still a validly-signed JWT but the customer
+	 * record it points at is gone — e.g. the account was deleted from the
+	 * admin (實測抓到:2026-09-07 清空 staging 測試顧客之後,還留著舊
+	 * session 的瀏覽器再操作購物車,每一次 transfer_cart_to_customer() 都
+	 * 收到 `Customer with id: ... was not found` 這個 404,原本只認
+	 * 401 的話,這個 404 會被當成「其他失敗」整包當成購物車回傳，導致
+	 * get_or_create_cart() 判斷成購物車本身出錯，擋下後續所有購物車操作
+	 * ——包含移除品項——不是移除功能本身壞掉）。跟 401 一樣沒有帳號可保護
+	 * 了，同樣該清掉這個失效 session、降級成訪客，而不是卡住整個購物車。
+	 * 其餘錯誤（例如網路問題）維持原本「往上丟」的行為，避免真的登入中的
+	 * 會員訂單被靜默判定成訪客訂單。
 	 */
 	private function maybe_attach_member( array $cart ): array {
 		$session = new Neverland_Medusa_Member_Session();
@@ -249,7 +258,8 @@ class Neverland_Cart_Controller {
 
 		$result = $this->client->transfer_cart_to_customer( $cart['id'], $token );
 		if ( ! empty( $result['error'] ) ) {
-			if ( ! empty( $result['code'] ) && 401 === (int) $result['code'] ) {
+			$code = ! empty( $result['code'] ) ? (int) $result['code'] : 0;
+			if ( 401 === $code || 404 === $code ) {
 				$session->destroy();
 				return $cart;
 			}
@@ -698,7 +708,11 @@ class Neverland_Cart_Controller {
 		if ( '' !== $member_token ) {
 			$member_result = $this->client->get_current_customer( $member_token );
 			if ( ! empty( $member_result['error'] ) || empty( $member_result['customer']['email'] ) ) {
-				if ( ! empty( $member_result['code'] ) && 401 === (int) $member_result['code'] ) {
+				// 401（token 過期）跟 404（token 有效但顧客帳號已被刪除，見
+				// maybe_attach_member() 的說明）都代表這個 session 回不去了，
+				// 一併清掉，下次結帳才不會又卡在同一個死掉的 token 上。
+				$member_result_code = ! empty( $member_result['code'] ) ? (int) $member_result['code'] : 0;
+				if ( in_array( $member_result_code, array( 401, 404 ), true ) ) {
 					$member_session->destroy();
 				}
 				$this->redirect_with_error( $redirect_to, __( '會員登入已失效，請重新登入後再結帳。', 'neverland-medusa' ) );

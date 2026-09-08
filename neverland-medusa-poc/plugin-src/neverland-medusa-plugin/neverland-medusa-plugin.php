@@ -41,13 +41,20 @@
  * confirmation landing page ([medusa_accept_order_transfer], requires a
  * manually-created /accept-order-transfer/ page — not created by this
  * plugin, same as /reset-password/ and /verify-email/).
+ *
+ * 2026-09-07: fixed a bug where a member session whose Medusa customer
+ * record had been deleted (a validly-signed token, but
+ * GET /store/customers/me / POST /store/carts/:id/customer returning 404)
+ * blocked every cart operation — including removing a line item — because
+ * only HTTP 401 was treated as "session invalid, degrade to guest". See
+ * class-cart-controller.php::maybe_attach_member() for the full story.
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit; // Exit if accessed directly.
 }
 
-define( 'NEVERLAND_MEDUSA_VERSION', '1.0.24' );
+define( 'NEVERLAND_MEDUSA_VERSION', '1.0.25' );
 define( 'NEVERLAND_MEDUSA_PATH', plugin_dir_path( __FILE__ ) );
 define( 'NEVERLAND_MEDUSA_URL', plugin_dir_url( __FILE__ ) );
 

@@ -199,6 +199,20 @@ module.exports = defineConfig({
               smtp_password: process.env.SMTP_PASSWORD,
             },
           },
+          {
+            // Medusa 官方內建的 provider，專門負責「feed」channel——後台
+            // 右上角那顆通知鈴鐺讀的就是這個 channel（見
+            // @medusajs/dashboard 的 notifications.tsx）。跟上面 email 用的
+            // 自訂 provider 完全獨立，兩個 channel 各自一個 provider，互不
+            //衝突。用來讓 ERP 同步失敗這種「不寄信打擾、但登入後台要看得
+            // 到」的狀況有地方可以推（見
+            // workflows/neverland-erp-sync/sync-order-to-erp.ts）。
+            resolve: "@medusajs/medusa/notification-local",
+            id: "local",
+            options: {
+              channels: ["feed"],
+            },
+          },
         ],
       },
     },

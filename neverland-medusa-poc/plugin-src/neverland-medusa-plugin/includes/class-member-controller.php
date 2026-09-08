@@ -82,7 +82,12 @@ class Neverland_Medusa_Member_Controller {
 				if ( ! empty( $address_result['addresses'] ) && is_array( $address_result['addresses'] ) ) {
 					$addresses = $address_result['addresses'];
 				}
-			} elseif ( ! empty( $result['code'] ) && 401 === (int) $result['code'] ) {
+			} elseif ( ! empty( $result['code'] ) && in_array( (int) $result['code'], array( 401, 404 ), true ) ) {
+				// 401：token 過期。404：token 簽章仍有效，但指向的顧客帳號
+				// 已經被刪除（見 class-cart-controller.php::maybe_attach_member()
+				// 同一份說明）——兩種情況都是「這個帳號回不去了」，一樣要清掉
+				// session 讓畫面顯示成未登入，而不是卡著一個永遠讀不到資料的
+				// 舊 token。
 				$this->session->destroy();
 				$token = '';
 			}
