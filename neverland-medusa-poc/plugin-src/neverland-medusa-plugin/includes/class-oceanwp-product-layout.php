@@ -16,6 +16,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 class Neverland_Medusa_OceanWP_Product_Layout {
 
 	public function __construct() {
+		add_action( 'template_redirect', array( $this, 'redirect_legacy_category_links' ), 5 );
 		add_action( 'widgets_init', array( $this, 'register_shop_sidebar' ), 20 );
 		add_filter( 'ocean_post_layout_meta_value', array( $this, 'force_left_sidebar' ), 20 );
 		add_filter( 'ocean_post_layout_class', array( $this, 'force_left_sidebar' ), 20 );
@@ -63,7 +64,7 @@ class Neverland_Medusa_OceanWP_Product_Layout {
 		if ( $this->is_product_route() ) {
 			$classes[] = 'nvmd-medusa-product';
 			$classes[] = 'nvmd-oceanwp-product-layout';
-		} elseif ( $this->is_category_route() ) {
+		} elseif ( $this->is_category_route() || $this->is_shop_route() ) {
 			$classes[] = 'nvmd-medusa-category';
 			$classes[] = 'nvmd-oceanwp-category-layout';
 		}
@@ -166,6 +167,26 @@ class Neverland_Medusa_OceanWP_Product_Layout {
 		return $ordered;
 	}
 
+	/** Keep restored menu links on the canonical Medusa catalogue routes. */
+	public function redirect_legacy_category_links() {
+		if ( is_admin() ) {
+			return;
+		}
+		$handle = rawurldecode( (string) get_query_var( Neverland_Rewrite_Routes::CATEGORY_QUERY_VAR ) );
+		$targets = array( 'all' => '/shop/', 'select-選品品牌' => '/category/select/' );
+		if ( ! isset( $targets[ $handle ] ) ) {
+			return;
+		}
+		$args = array();
+		foreach ( array( 'nvmd_page', 'nvmd_sort', 'nvmd_view' ) as $key ) {
+			if ( isset( $_GET[ $key ] ) && is_scalar( $_GET[ $key ] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only catalogue controls.
+				$args[ $key ] = sanitize_text_field( wp_unslash( $_GET[ $key ] ) );
+			}
+		}
+		wp_safe_redirect( add_query_arg( $args, home_url( $targets[ $handle ] ) ), 302 );
+		exit;
+	}
+
 	private function is_product_route() {
 		if ( is_admin() ) {
 			return false;
@@ -182,7 +203,11 @@ class Neverland_Medusa_OceanWP_Product_Layout {
 		return '' !== (string) get_query_var( Neverland_Rewrite_Routes::CATEGORY_QUERY_VAR );
 	}
 
+	private function is_shop_route() {
+		return ! is_admin() && is_page( 'shop' );
+	}
+
 	private function is_catalog_route() {
-		return $this->is_product_route() || $this->is_category_route();
+		return $this->is_product_route() || $this->is_category_route() || $this->is_shop_route();
 	}
 }

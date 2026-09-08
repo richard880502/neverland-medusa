@@ -18,7 +18,7 @@
 	 * the "Medusa Product Grid" widget's "Columns (desktop)" control
 	 * (2026-08-19) — falls back to 3 for any caller that doesn't set it
 	 * (search results, related products). */
-	grid-template-columns: repeat(var(--nvmd-grid-columns, 3), 1fr);
+	grid-template-columns: repeat(var(--nvmd-grid-columns, 3), minmax(0, 1fr));
 	gap: 0 20px;
 	list-style: none;
 	margin: 0;
@@ -171,3 +171,47 @@ body .nvmd-product-card:hover .owp-quick-view {
 .nvmd-product-card__qty-input {
 	width: 56px;
 }
+
+/* Keep catalogue navigation visible without WooCommerce's stylesheet. */
+.nvmd-pagination ul.page-numbers {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: center;
+	gap: 8px;
+	list-style: none;
+	margin: 24px 0 40px;
+	padding: 0;
+}
+.nvmd-pagination ul.page-numbers li { list-style: none; margin: 0; }
+.nvmd-pagination .page-numbers a,
+.nvmd-pagination .page-numbers span {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	min-width: 40px;
+	min-height: 40px;
+	padding: 6px 10px;
+	border: 1px solid #e9e9e9;
+	font-size: 13px;
+}
+.nvmd-pagination .page-numbers .current,
+.nvmd-pagination a:hover { background: #8a8032; border-color: #8a8032; color: #fff; }
+.nvmd-grid-browse-all { margin: 24px 0; text-align: center; }
+.nvmd-grid-browse-all a { display: inline-block; padding: 10px 24px; border: 1px solid #ddd; }
+.nvmd-product-card__stock-badge {
+	position: absolute;
+	left: 0;
+	right: 0;
+	top: 50%;
+	transform: translateY(-50%);
+	padding: 12px 8px;
+	background: rgba(255, 255, 255, .9);
+	color: #333;
+	font-size: 13px;
+	letter-spacing: 1px;
+	pointer-events: none;
+}
+body .nvmd-product-card:focus-within .owp-quick-view { opacity: 1; visibility: visible; }
+.nvmd-pagination a:focus-visible,
+.nvmd-grid-browse-all a:focus-visible { outline: 2px solid #8a8032; outline-offset: 3px; }
+.neverland-medusa-grid { scroll-margin-top: 24px; }

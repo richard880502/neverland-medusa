@@ -1,5 +1,7 @@
 # Phase 1 POC：Medusa 商品 → Elementor 顯示
 
+> 最新前台比對與部署紀錄：[2026-09-08 測試站細節修正](STOREFRONT_PARITY_2026-09-08.md)。以下保留初始 POC 計劃作為歷史背景。
+
 ## Context
 
 Neverland 目前後台是 WordPress + WooCommerce + Elementor（43 個外掛),使用者在評估是否導入 Medusa.js 當商務後端、但保留 Elementor 排版,中間用一個自建橋接外掛 `neverland-medusa-plugin` 串接。在投入完整的購物車/結帳/金流工程之前,先做一個最小驗證:**證明 Medusa 裡的商品可以顯示在 Elementor 編輯的頁面上**(純顯示,不含購物車/結帳)。

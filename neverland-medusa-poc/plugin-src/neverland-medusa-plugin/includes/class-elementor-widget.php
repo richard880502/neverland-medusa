@@ -76,7 +76,7 @@ class Neverland_Medusa_Product_Grid_Widget extends \Elementor\Widget_Base {
 				'max'         => 6,
 				'step'        => 1,
 				'default'     => 3,
-				'description' => __( 'Products per row on desktop widths. Tablet (2) and mobile (1) stay fixed regardless of this setting.', 'neverland-medusa' ),
+				'description' => __( 'Products per row on desktop widths. Tablet (2) and mobile (2) stay fixed regardless of this setting.', 'neverland-medusa' ),
 			)
 		);
 
@@ -237,7 +237,7 @@ class Neverland_Medusa_Product_Grid_Widget extends \Elementor\Widget_Base {
 			}
 
 			if ( 'all' === $view ) {
-				$limit = 200; // Effectively "all" at this store's current scale.
+				$limit = 100; // Fetch every API page below for the ALL view.
 			} elseif ( '' !== $view ) {
 				$limit = absint( $view );
 			} else {
@@ -287,13 +287,14 @@ class Neverland_Medusa_Product_Grid_Widget extends \Elementor\Widget_Base {
 		$client = new Neverland_Medusa_Client();
 
 		$is_price_sort = null === self::SORT_OPTIONS[ $sort ]['api_order'];
-
+		$show_all = ! $is_curated && 'all' === $view;
+		// Use a private query parameter so WordPress does not interpret the
+		// catalogue page number as pagination of the underlying template page.
+		$page_number = $is_curated || $show_all ? 1 : max( 1, absint( $_GET['nvmd_page'] ?? 1 ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		$query_args = array(
-			// Price-sorting happens in PHP after fetching (see above), so
-			// over-fetch a generous batch to sort correctly across the
-			// whole category before slicing down to $limit.
-			'limit' => $is_price_sort ? max( $limit, 100 ) : $limit,
-			'order' => $is_price_sort ? '-created_at' : self::SORT_OPTIONS[ $sort ]['api_order'],
+			'limit'  => $is_price_sort || $show_all ? 100 : $limit,
+			'offset' => $is_price_sort || $show_all ? 0 : ( $page_number - 1 ) * $limit,
+			'order'  => $is_price_sort ? '-created_at' : self::SORT_OPTIONS[ $sort ]['api_order'],
 		);
 
 		$category_label = '';
@@ -319,10 +320,39 @@ class Neverland_Medusa_Product_Grid_Widget extends \Elementor\Widget_Base {
 
 		$result = $client->get_products( $query_args );
 
-		if ( $is_price_sort && empty( $result['error'] ) && ! empty( $result['products'] ) ) {
-			$result['products'] = $this->sort_by_price( $result['products'], 'price_asc' === $sort );
-			$result['products'] = array_slice( $result['products'], 0, $limit );
+		// Price order must be calculated over the complete category, not just
+		// its first 100 products. ALL also follows the API's real count.
+		if ( ( $is_price_sort || $show_all ) && empty( $result['error'] ) ) {
+			while ( count( $result['products'] ?? array() ) < (int) ( $result['count'] ?? 0 ) ) {
+				$query_args['offset'] = count( $result['products'] );
+				$next = $client->get_products( $query_args );
+				if ( ! empty( $next['error'] ) || empty( $next['products'] ) ) {
+					$result = array( 'error' => true, 'message' => __( '商品載入不完整，請稍後再試。', 'neverland-medusa' ) );
+					break;
+				}
+				$result['products'] = array_merge( $result['products'], $next['products'] );
+			}
 		}
+
+		$total_pages = $show_all ? 1 : max( 1, (int) ceil( (int) ( $result['count'] ?? 0 ) / $limit ) );
+		if ( empty( $result['error'] ) && $page_number > $total_pages ) {
+			$page_number = $total_pages;
+			if ( ! $is_price_sort ) {
+				$query_args['offset'] = ( $page_number - 1 ) * $limit;
+				$result = $client->get_products( $query_args );
+			}
+		}
+		if ( $is_price_sort && empty( $result['error'] ) ) {
+			$result['products'] = $this->sort_by_price( $result['products'] ?? array(), 'price_asc' === $sort );
+			if ( ! $show_all ) {
+				$result['products'] = array_slice( $result['products'], ( $page_number - 1 ) * $limit, $limit );
+			}
+		}
+		$pagination_enabled = ! $is_curated && ! $show_all;
+		$grid_id = 'nvmd-grid-' . $this->get_id();
+		$catalog_url = '' !== $category_id && ! empty( $route_category_handle )
+			? home_url( '/category/' . rawurlencode( $route_category_handle ) . '/' )
+			: home_url( '/shop/' );
 
 		// 精選/固定排序時刻意不設定這四個變數——product-grid.php 用
 		// isset() 判斷要不要顯示排序下拉/數量切換 UI，首頁強調區塊不需要

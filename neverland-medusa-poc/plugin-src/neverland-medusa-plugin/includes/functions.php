@@ -91,7 +91,7 @@ if ( ! function_exists( 'neverland_medusa_enqueue_oceanwp_styles' ) ) {
 			'neverland-medusa-oceanwp-archive',
 			NEVERLAND_MEDUSA_URL . 'assets/css/medusa-oceanwp-archive.css',
 			array(),
-			NEVERLAND_MEDUSA_VERSION
+			(string) filemtime( NEVERLAND_MEDUSA_PATH . 'assets/css/medusa-oceanwp-archive.css' )
 		);
 		wp_enqueue_style(
 			'neverland-medusa-oceanwp-single',
@@ -103,7 +103,7 @@ if ( ! function_exists( 'neverland_medusa_enqueue_oceanwp_styles' ) ) {
 			'neverland-medusa-oceanwp-responsive',
 			NEVERLAND_MEDUSA_URL . 'assets/css/medusa-oceanwp-responsive.css',
 			array( 'neverland-medusa-oceanwp-archive', 'neverland-medusa-oceanwp-single' ),
-			NEVERLAND_MEDUSA_VERSION
+			(string) filemtime( NEVERLAND_MEDUSA_PATH . 'assets/css/medusa-oceanwp-responsive.css' )
 		);
 
 		// Quick View's modal shell (backdrop, centering, close button, fade-in
@@ -172,7 +172,7 @@ if ( ! function_exists( 'neverland_medusa_enqueue_oceanwp_header_compat' ) ) {
 			'neverland-medusa-oceanwp-header-compat',
 			NEVERLAND_MEDUSA_URL . 'assets/css/oceanwp-header-compat.css',
 			array(),
-			NEVERLAND_MEDUSA_VERSION
+			(string) filemtime( NEVERLAND_MEDUSA_PATH . 'assets/css/oceanwp-header-compat.css' )
 		);
 	}
 	add_action( 'wp_enqueue_scripts', 'neverland_medusa_enqueue_oceanwp_header_compat', 30 );

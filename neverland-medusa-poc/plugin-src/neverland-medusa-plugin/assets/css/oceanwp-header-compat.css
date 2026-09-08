@@ -21,3 +21,50 @@
 		text-align: center;
 	}
 }
+
+/* The existing Elementor header replaces OceanWP's native menu. */
+#site-header .elementor-widget-nav-menu .elementor-nav-menu--main .elementor-item {
+	font-family: "Open Sans", sans-serif;
+	font-size: 13px;
+	font-weight: 400;
+	color: #303030;
+}
+
+@media only screen and (max-width: 1024px) {
+	/* These IDs belong to the documented header template. Keep the logo,
+	 * search, account, cart and menu in one row instead of three tall rows. */
+	#site-header .elementor-location-header:has(.elementor-element-hdrrow01) {
+		display: grid;
+		grid-template-columns: minmax(100px, 1fr) minmax(176px, 1fr);
+		align-items: center;
+		padding: 12px 16px;
+	}
+	#site-header .elementor-location-header:has(.elementor-element-hdrrow01)::before,
+	#site-header .elementor-location-header:has(.elementor-element-hdrrow01)::after { display: none; }
+	#site-header .elementor-element-hdrrow01,
+	#site-header .elementor-element-hdrrow02 { min-width: 0; padding: 0; margin: 0; }
+	#site-header .elementor-element-hdrrow01 .elementor-widget-wrap,
+	#site-header .elementor-element-hdrrow02 .elementor-widget-wrap { padding: 0; }
+	#site-header .elementor-element-hdrwlogo img { width: 140px; max-width: 100%; }
+	#site-header .elementor-element-hdrrow02 > .elementor-container { flex-wrap: nowrap; align-items: center; }
+	#site-header .elementor-element-hdrcol02 { width: 44px; flex: 0 0 44px; order: 2; }
+	#site-header .elementor-element-hdrcol03 { width: auto; flex: 1; min-width: 0; }
+	#site-header .elementor-element-hdrsecin1 > .elementor-container { flex-wrap: nowrap; }
+	#site-header .elementor-element-hdrsecin1 .elementor-inner-column { width: 33.333%; }
+	#site-header .elementor-element-hdrwnav1 .elementor-menu-toggle { padding: 10px; background: transparent; }
+	#site-header .elementor-element-hdrsecin1 .elementor-widget-container { text-align: center; }
+	#site-header .elementor-element-hdrwnav1 .elementor-nav-menu--dropdown {
+		position: absolute;
+		top: 100%;
+		right: 0;
+		left: auto;
+		width: calc(100vw - 32px);
+		max-width: 720px;
+		max-height: calc(100dvh - 130px);
+		overflow-y: auto;
+		z-index: 1000;
+		background: #fff;
+		box-shadow: 0 8px 20px rgba(0, 0, 0, .08);
+	}
+
+}

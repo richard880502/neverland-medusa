@@ -53,6 +53,9 @@ $detail_url = $handle ? home_url( '/product/' . rawurlencode( $handle ) . '/' ) 
 					<img src="<?php echo esc_url( $thumbnail ); ?>" alt="<?php echo esc_attr( $title ); ?>" loading="lazy" />
 				<?php endif; ?>
 			</a>
+			<?php if ( $sold_out ) : ?>
+				<span class="nvmd-product-card__stock-badge"><?php esc_html_e( '已售完', 'neverland-medusa' ); ?></span>
+			<?php endif; ?>
 			<?php if ( $handle ) : ?>
 				<?php
 				$quick_view_label = sprintf(

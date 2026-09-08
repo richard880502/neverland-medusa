@@ -4,7 +4,7 @@
  * Breakpoints and behavior copied from OceanWP's real responsive rules
  * in wp-content/themes/oceanwp/assets/css/woo/woocommerce.css:
  * - Archive grid: tablet 481-768px, mobile <=480px column-count overrides
- *   (`.tablet-N-col`/`.mobile-N-col`). We use a fixed 3/2/1 column scheme
+ *   (`.tablet-N-col`/`.mobile-N-col`). We use a 3/2/2 column scheme
  *   (3 matches OceanWP's own default `ocean_woocommerce_shop_columns`
  *   theme_mod) rather than replicating the full N-column selector system,
  *   since nothing in this plugin exposes a per-page column-count setting.
@@ -20,7 +20,8 @@
 
 @media only screen and (max-width: 480px) {
 	.nvmd-product-grid {
-		grid-template-columns: 1fr;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		column-gap: 14px;
 	}
 }
 

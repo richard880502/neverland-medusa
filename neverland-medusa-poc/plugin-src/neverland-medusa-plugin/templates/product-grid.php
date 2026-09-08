@@ -30,7 +30,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 ?>
-<div class="neverland-medusa-grid">
+<div class="neverland-medusa-grid" id="<?php echo esc_attr( $grid_id ?? wp_unique_id( 'nvmd-grid-' ) ); ?>">
 	<?php
 	// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only display of a notice set by handle_add_to_cart()'s redirect, not a state change.
 	$nvmd_notice     = isset( $_GET['nvmd_notice'] ) ? sanitize_text_field( wp_unslash( $_GET['nvmd_notice'] ) ) : '';
@@ -89,10 +89,10 @@ if ( ! defined( 'ABSPATH' ) ) {
 					<?php if ( '' !== $current_view ) : ?>
 						<input type="hidden" name="nvmd_view" value="<?php echo esc_attr( $current_view ); ?>" />
 					<?php endif; ?>
-					<label class="screen-reader-text" for="nvmd_sort">
+					<label class="screen-reader-text" for="<?php echo esc_attr( $grid_id . '-sort' ); ?>">
 						<?php esc_html_e( '排序方式', 'neverland-medusa' ); ?>
 					</label>
-					<select name="nvmd_sort" id="nvmd_sort" onchange="this.form.submit()">
+					<select name="nvmd_sort" id="<?php echo esc_attr( $grid_id . '-sort' ); ?>" onchange="this.form.submit()">
 						<?php foreach ( $sort_options as $sort_key => $sort_option ) : ?>
 							<option value="<?php echo esc_attr( $sort_key ); ?>" <?php selected( $current_sort, $sort_key ); ?>>
 								<?php echo esc_html( $sort_option['label'] ); ?>
@@ -108,12 +108,14 @@ if ( ! defined( 'ABSPATH' ) ) {
 						$view_url = add_query_arg(
 							array(
 								'nvmd_view' => $view_key,
+								'nvmd_page' => false,
 								'nvmd_sort' => $current_sort,
 							)
 						);
 						?>
 						<a
 							href="<?php echo esc_url( $view_url ); ?>"
+							<?php echo $current_view === $view_key ? 'aria-current="true"' : ''; ?>
 							class="neverland-medusa-grid__view-link<?php echo $current_view === $view_key ? ' is-active' : ''; ?>"
 						>
 							<?php echo esc_html( 'all' === $view_key ? __( 'ALL', 'neverland-medusa' ) : $view_key ); ?>
@@ -129,5 +131,22 @@ if ( ! defined( 'ABSPATH' ) ) {
 			<?php endforeach; ?>
 		</ul>
 
+		<?php if ( ! empty( $pagination_enabled ) && $total_pages > 1 ) : ?>
+			<nav class="nvmd-pagination" aria-label="<?php esc_attr_e( '商品分頁', 'neverland-medusa' ); ?>">
+				<?php
+				echo wp_kses_post( paginate_links( array(
+					'base' => add_query_arg( array( 'nvmd_page' => '%#%', 'nvmd_sort' => $current_sort, 'nvmd_view' => $current_view ), remove_query_arg( array( 'nvmd_notice', 'nvmd_msg' ) ) ),
+					'format' => '',
+					'current' => $page_number,
+					'total' => $total_pages,
+					'type' => 'list',
+					'prev_text' => __( '上一頁', 'neverland-medusa' ),
+					'next_text' => __( '下一頁', 'neverland-medusa' ),
+				) ) );
+				?>
+			</nav>
+		<?php elseif ( ! empty( $is_curated ) && (int) ( $result['count'] ?? 0 ) > count( $result['products'] ) ) : ?>
+			<p class="nvmd-grid-browse-all"><a href="<?php echo esc_url( $catalog_url ); ?>"><?php esc_html_e( '查看全部商品', 'neverland-medusa' ); ?></a></p>
+		<?php endif; ?>
 	<?php endif; ?>
 </div>
