@@ -205,3 +205,19 @@ body > .nvmd-panel { font-size: 14px; color: #242424; text-align: left; }
  .neverland-medusa-member #customer_login > div { padding: 20px; }
 }
 @media (prefers-reduced-motion: reduce) { .nvmd-panel__content-wrap, .nvmd-panel__overlay { transition: none; } }
+
+/* Override OceanWP's account-side-style percentage widths inside our grid. */
+body .neverland-medusa-member #customer_login { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px; align-items: start; }
+body .neverland-medusa-member #customer_login > .col-1,
+body .neverland-medusa-member #customer_login > .col-2 { width: 100%; max-width: none; min-width: 0; margin: 0; float: none; padding: 32px; box-sizing: border-box; }
+body .neverland-medusa-member #customer_login h2 { font-size: 20px; padding-bottom: 16px; margin-bottom: 24px; }
+body .neverland-medusa-member #customer_login form { margin: 0; padding: 0; border: 0; }
+body .neverland-medusa-member #customer_login .form-row { margin-bottom: 18px; }
+body .neverland-medusa-member #customer_login input:not([type=hidden]) { width: 100%; font-size: 16px; }
+body .neverland-medusa-member #customer_login button[type=submit] { width: 100%; min-height: 48px; border-radius: 8px; background: #262622; color: #fff; }
+body .neverland-medusa-member #customer_login .lost_password { margin: 18px 0 0; text-align: center; }
+@media (max-width: 767px) {
+ body .neverland-medusa-member #customer_login { grid-template-columns: minmax(0, 1fr); gap: 24px; }
+ body .neverland-medusa-member #customer_login > .col-1,
+ body .neverland-medusa-member #customer_login > .col-2 { padding: 24px; }
+}
