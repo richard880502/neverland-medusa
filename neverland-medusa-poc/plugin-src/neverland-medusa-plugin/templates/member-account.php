@@ -39,7 +39,7 @@ $messages = array(
 ?>
 <div class="woocommerce woocommerce-account neverland-medusa-member">
 	<?php if ( 'error' === $notice && $notice_msg ) : ?>
-		<div class="woocommerce-error" role="alert"><?php echo esc_html( $notice_msg ); ?></div>
+		<div class="woocommerce-error" role="alert"><?php echo esc_html( neverland_medusa_member_notice_message( $notice_msg ) ); ?></div>
 	<?php elseif ( isset( $messages[ $notice ] ) ) : ?>
 		<div class="woocommerce-message" role="alert"><?php echo esc_html( $messages[ $notice ] ); ?></div>
 	<?php endif; ?>

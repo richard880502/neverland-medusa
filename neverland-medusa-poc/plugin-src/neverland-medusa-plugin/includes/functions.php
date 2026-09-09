@@ -308,3 +308,29 @@ if ( ! function_exists( 'neverland_medusa_log' ) ) {
 		error_log( '[neverland-medusa] ' . $message ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log -- 刻意的偵錯記錄，已由 WP_DEBUG 把關。
 	}
 }
+
+/** Translate upstream member failures before exposing them to shoppers. */
+function neverland_medusa_member_notice_message( $message ) {
+ $message = (string) $message;
+ if ( preg_match( '/identity with email already exists|email.*already.*(?:exists|registered)/i', $message ) ) {
+  return '此 Email 已註冊，請直接登入或重設密碼。';
+ }
+ if ( preg_match( '/HTTP|server returned|exception|SQLSTATE|stack trace|fetch failed|unauthorized|invalid.*token/i', $message ) || ! preg_match( '/[\x{4e00}-\x{9fff}]/u', $message ) ) {
+  return '目前無法完成操作，請稍後再試。若已有帳號，請直接登入或重設密碼。';
+ }
+ return $message;
+}
+
+// Keep raw upstream errors out of the redirect URL as well as the page.
+add_filter( 'wp_redirect', function ( $location ) {
+ $query = wp_parse_url( $location, PHP_URL_QUERY );
+ if ( ! $query ) return $location;
+ parse_str( $query, $args );
+ if ( isset( $args['nvmd_member_notice'] ) && 'logged_in' === $args['nvmd_member_notice'] ) {
+  return home_url( '/' );
+ }
+ if ( isset( $args['nvmd_member_notice'], $args['nvmd_member_msg'] ) && 'error' === $args['nvmd_member_notice'] && is_string( $args['nvmd_member_msg'] ) ) {
+  $location = add_query_arg( 'nvmd_member_msg', neverland_medusa_member_notice_message( $args['nvmd_member_msg'] ), $location );
+ }
+ return $location;
+} );

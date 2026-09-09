@@ -227,3 +227,5 @@ body .neverland-medusa-member #customer_login.nvmd-auth-single > div { padding: 
 .nvmd-auth-switch { margin: 24px 0 0; padding-top: 20px; border-top: 1px solid #eee; text-align: center; font-size: 13px; color: #777; }
 .nvmd-auth-switch a { color: #242424; text-decoration: underline; text-underline-offset: 4px; }
 @media (max-width: 600px) { body .neverland-medusa-member #customer_login.nvmd-auth-single > div { padding: 24px; } }
+
+.neverland-medusa-member > .woocommerce-error { max-width: 460px; margin: 16px auto; border-radius: 10px; padding: 16px 20px; line-height: 1.7; }
