@@ -69,7 +69,8 @@ $messages = array(
 						<?php wp_nonce_field( Neverland_Medusa_Member_Controller::RESEND_VERIFICATION_ACTION, Neverland_Medusa_Member_Controller::NONCE_FIELD ); ?>
 						<button type="submit" class="woocommerce-button button"><?php esc_html_e( '重新寄送驗證信', 'neverland-medusa' ); ?></button>
 					</form>
-				</div>
+					<p class="nvmd-auth-switch">已經有帳號？ <a href="<?php echo esc_url( home_url( '/my-account/' ) ); ?>">返回登入</a></p>
+			</div>
 			<?php endif; ?>
 
 			<?php echo do_shortcode( '[medusa_order_history]' ); ?>
@@ -220,7 +221,9 @@ $messages = array(
 			</form>
 		</div>
 	<?php else : ?>
-		<div id="customer_login">
+		<?php $register_view = isset( $_GET['nvmd_auth'] ) && 'register' === sanitize_key( wp_unslash( $_GET['nvmd_auth'] ) ); ?>
+		<div id="customer_login" class="nvmd-auth-single">
+			<?php if ( ! $register_view ) : ?>
 			<div class="col-1">
 				<h2><?php esc_html_e( '會員登入', 'neverland-medusa' ); ?></h2>
 				<form class="woocommerce-form woocommerce-form-login login" method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
@@ -242,8 +245,10 @@ $messages = array(
 						<a href="<?php echo esc_url( home_url( '/forgot-password/' ) ); ?>"><?php esc_html_e( '忘記密碼？', 'neverland-medusa' ); ?></a>
 					</p>
 				</form>
+				<p class="nvmd-auth-switch">還沒有帳號？ <a href="<?php echo esc_url( add_query_arg( 'nvmd_auth', 'register', home_url( '/my-account/' ) ) ); ?>">建立會員</a></p>
 			</div>
 
+			<?php else : ?>
 			<div class="col-2">
 				<h2><?php esc_html_e( '註冊會員', 'neverland-medusa' ); ?></h2>
 				<form class="woocommerce-form woocommerce-form-register register" method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
@@ -275,7 +280,9 @@ $messages = array(
 						<button type="submit" class="woocommerce-Button woocommerce-button button woocommerce-form-register__submit"><?php esc_html_e( '建立會員', 'neverland-medusa' ); ?></button>
 					</p>
 				</form>
+				<p class="nvmd-auth-switch">已經有帳號？ <a href="<?php echo esc_url( home_url( '/my-account/' ) ); ?>">返回登入</a></p>
 			</div>
+			<?php endif; ?>
 		</div>
 	<?php endif; ?>
 </div>

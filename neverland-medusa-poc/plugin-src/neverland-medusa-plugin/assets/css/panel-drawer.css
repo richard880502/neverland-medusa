@@ -221,3 +221,9 @@ body .neverland-medusa-member #customer_login .lost_password { margin: 18px 0 0;
  body .neverland-medusa-member #customer_login > .col-1,
  body .neverland-medusa-member #customer_login > .col-2 { padding: 24px; }
 }
+
+body .neverland-medusa-member #customer_login.nvmd-auth-single { display: block; max-width: 460px; margin: 16px auto 64px; }
+body .neverland-medusa-member #customer_login.nvmd-auth-single > div { padding: 36px; }
+.nvmd-auth-switch { margin: 24px 0 0; padding-top: 20px; border-top: 1px solid #eee; text-align: center; font-size: 13px; color: #777; }
+.nvmd-auth-switch a { color: #242424; text-decoration: underline; text-underline-offset: 4px; }
+@media (max-width: 600px) { body .neverland-medusa-member #customer_login.nvmd-auth-single > div { padding: 24px; } }
