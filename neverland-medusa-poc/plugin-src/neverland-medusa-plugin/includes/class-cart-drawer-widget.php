@@ -51,14 +51,14 @@ class Neverland_Cart_Drawer_Widget extends \Elementor\Widget_Base {
 			'neverland-medusa-panel-drawer',
 			NEVERLAND_MEDUSA_URL . 'assets/css/panel-drawer.css',
 			array(),
-			NEVERLAND_MEDUSA_VERSION
+			(string) filemtime( NEVERLAND_MEDUSA_PATH . 'assets/css/panel-drawer.css' )
 		);
 
 		wp_enqueue_script(
 			'neverland-medusa-panel-toggle',
 			NEVERLAND_MEDUSA_URL . 'assets/js/panel-toggle.js',
 			array(),
-			NEVERLAND_MEDUSA_VERSION,
+			(string) filemtime( NEVERLAND_MEDUSA_PATH . 'assets/js/panel-toggle.js' ),
 			true
 		);
 

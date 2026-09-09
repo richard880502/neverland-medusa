@@ -74,7 +74,7 @@ $messages = array(
 
 			<?php echo do_shortcode( '[medusa_order_history]' ); ?>
 
-			<h2><?php esc_html_e( '會員資料', 'neverland-medusa' ); ?></h2>
+			<h2 id="nvmd-profile"><?php esc_html_e( '會員資料', 'neverland-medusa' ); ?></h2>
 			<form class="woocommerce-EditAccountForm edit-account" method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
 				<input type="hidden" name="action" value="<?php echo esc_attr( Neverland_Medusa_Member_Controller::UPDATE_PROFILE_ACTION ); ?>" />
 				<input type="hidden" name="redirect_to" value="<?php echo esc_url( $redirect_to ); ?>" />

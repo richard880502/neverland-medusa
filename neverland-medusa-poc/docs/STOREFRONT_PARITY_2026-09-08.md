@@ -58,3 +58,10 @@
 - Desktop Elementor header uses two 48px rows, a 122px logo, production menu spacing and account/cart/search order. Mobile keeps its existing compact header.
 - Live browser verification at desktop: image 271.98px square (production 271.94px); header 96px; toolbar 63px. Production admin bar accounts for its additional 32px vertical offset. Mobile images remain square at 188px with two columns.
 - Deployed only two CSS files to staging, with baseline hashes and backups verified. Final backup: `/tmp/neverland-parity-20260908-124755/`. No checkout, order, Medusa API or WooCommerce activation changes.
+
+## 2026-09-09 Member and cart presentation
+
+- Referenced Zipper public account popup: rounded floating card, segmented login/register, concise fields and account shortcuts. Kept existing Medusa email/password actions and nonce fields.
+- Moved opened dialogs to body to escape the OceanWP header stacking context; banner no longer covers cart header/close control. Added focus containment, Escape dismissal and focus restoration.
+- Styled drawer item thumbnails, summary and actions independently of header CSS. Account page uses responsive cards. CSS/JS filemtime cache versions added to both widget enqueues.
+- Staging deployment verified six baseline hashes and PHP lint; backup `/tmp/neverland-parity-20260908-013104`. Browser checked desktop popup, existing cart rendering and close-button hit target, mobile registration switch and account layout. JS syntax and diff checks passed. No login submission or order placement was performed.

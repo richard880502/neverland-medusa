@@ -12,6 +12,7 @@
 	"use strict";
 
 	var TRANSITION_MS = 300;
+	var previousFocus;
 
 	function getPanel( id ) {
 		return document.getElementById( id );
@@ -30,12 +31,19 @@
 			}
 		} );
 
+		// Escape the header's stacking context so banners cannot cover the dialog.
+		previousFocus = document.activeElement;
+		document.body.appendChild( panel );
+		panel.setAttribute( 'role', 'dialog' );
+		panel.setAttribute( 'aria-modal', 'true' );
+		panel.setAttribute( 'aria-label', panel.querySelector( '.nvmd-panel__title' ).textContent );
 		document.body.classList.add( 'nvmd-panel-open' );
 		panel.style.display = 'block';
 		panel.setAttribute( 'aria-hidden', 'false' );
 
 		window.requestAnimationFrame( function () {
 			panel.classList.add( 'is-open' );
+			panel.querySelector( '.nvmd-panel__close' ).focus();
 		} );
 	}
 
@@ -46,11 +54,12 @@
 		}
 
 		panel.classList.remove( 'is-open' );
+		if ( panel.contains( document.activeElement ) && previousFocus ) previousFocus.focus();
 		panel.setAttribute( 'aria-hidden', 'true' );
 		document.body.classList.remove( 'nvmd-panel-open' );
 
 		window.setTimeout( function () {
-			panel.style.display = 'none';
+			if ( ! panel.classList.contains( 'is-open' ) ) panel.style.display = 'none';
 		}, TRANSITION_MS );
 	}
 
@@ -98,6 +107,15 @@
 	} );
 
 	document.addEventListener( 'keydown', function ( event ) {
+		if ( 'Tab' === event.key ) {
+			var activePanel = document.querySelector( '.nvmd-panel.is-open' );
+			if ( activePanel ) {
+				var focusable = Array.from( activePanel.querySelectorAll( 'a[href], button, input, select, textarea' ) ).filter( function ( el ) { return ! el.disabled && el.getClientRects().length; } );
+				var first = focusable[0], last = focusable[focusable.length - 1];
+				if ( event.shiftKey && document.activeElement === first ) { event.preventDefault(); last.focus(); }
+				if ( ! event.shiftKey && document.activeElement === last ) { event.preventDefault(); first.focus(); }
+			}
+		}
 		if ( 'Escape' === event.key ) {
 			closeAllPanels();
 		}

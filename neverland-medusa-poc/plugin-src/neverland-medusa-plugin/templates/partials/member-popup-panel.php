@@ -33,11 +33,16 @@ if ( ! defined( 'ABSPATH' ) ) {
 		<div class="nvmd-panel__overlay"></div>
 		<div class="nvmd-panel__content-wrap">
 			<div class="nvmd-panel__header">
-				<h2 class="nvmd-panel__title"><?php esc_html_e( '會員中心', 'neverland-medusa' ); ?></h2>
+				<h2 class="nvmd-panel__title"><?php esc_html_e( '登入或建立會員', 'neverland-medusa' ); ?></h2>
 				<button type="button" class="nvmd-panel__close" aria-label="<?php esc_attr_e( '關閉', 'neverland-medusa' ); ?>">&times;</button>
 			</div>
 			<div class="nvmd-panel__body">
+				<p class="nvmd-member-intro">歡迎回到 Neverland，收藏你的日常風格。</p>
 				<?php include NEVERLAND_MEDUSA_PATH . 'templates/partials/login-popup.php'; ?>
+				<nav class="nvmd-member-links" aria-label="會員快捷連結">
+					<a href="<?php echo esc_url( $account_url ); ?>">我的訂單 <span aria-hidden="true">↗</span></a>
+					<a href="<?php echo esc_url( $account_url . '#nvmd-profile' ); ?>">個人資料 <span aria-hidden="true">↗</span></a>
+				</nav>
 			</div>
 		</div>
 	</div>

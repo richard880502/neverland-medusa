@@ -158,3 +158,50 @@ body.nvmd-panel-open {
 		width: 100vw;
 	}
 }
+
+/* Independent dialog styles survive moving the panel out of Elementor. */
+body > .nvmd-panel { font-size: 14px; color: #242424; text-align: left; }
+.nvmd-panel__content-wrap { width: min(440px, 100vw); max-height: 100dvh; }
+.nvmd-panel__body { min-height: 0; overscroll-behavior: contain; padding: 24px; }
+.nvmd-panel__header { padding: 24px; }
+.nvmd-panel__close { width: 36px; height: 36px; border-radius: 50%; background: #f5f5f3; color: #242424; }
+.nvmd-member-popup .nvmd-panel__content-wrap { top: 84px; right: 24px; bottom: auto; width: min(400px, calc(100vw - 32px)); max-height: calc(100dvh - 108px); border-radius: 24px; overflow: hidden; transform: translateY(-12px); }
+.nvmd-member-popup .nvmd-panel__overlay { background: rgba(0,0,0,.18); }
+.nvmd-member-popup .nvmd-panel__header { border: 0; padding-bottom: 0; }
+.nvmd-member-intro { font-size: 13px; color: #757575; margin: 0 0 20px; }
+.nvmd-member-popup .nvmd-panel__tabs { background: #f5f5f3; border: 0; padding: 4px; border-radius: 12px; }
+.nvmd-member-popup .nvmd-panel__tab { flex: 1; border: 0; border-radius: 9px; padding: 10px; }
+.nvmd-member-popup .nvmd-panel__tab.is-active { background: white; color: #252525; box-shadow: 0 1px 5px #0000000d; }
+.nvmd-member-popup .woocommerce form { border: 0; padding: 0; margin: 0; }
+.nvmd-member-popup .form-row { float: none; width: 100%; margin: 0 0 14px; padding: 0; }
+.nvmd-member-popup label { display: block; font-size: 12px; margin-bottom: 6px; }
+.nvmd-member-popup input:not([type=hidden]) { width: 100%; min-height: 48px; border: 1px solid #dededb; border-radius: 10px; background: #fff; padding: 10px 14px; font-size: 16px; }
+.nvmd-member-popup .woocommerce button[type=submit] { width: 100%; min-height: 48px; border-radius: 10px; background: #262622; color: #fff; letter-spacing: 1px; }
+.nvmd-member-popup .lost_password { text-align: center; font-size: 12px; margin: 16px 0; }
+.nvmd-member-links { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; border-top: 1px solid #eee; padding-top: 18px; margin-top: 18px; }
+.nvmd-member-links a { border: 1px solid #e1e1de; border-radius: 10px; padding: 12px; display: flex; justify-content: space-between; }
+.nvmd-panel :focus-visible { outline: 2px solid #8c7e17; outline-offset: 3px; }
+#nvmd-cart-drawer .cart_list { list-style: none; padding: 0; margin: 0; }
+#nvmd-cart-drawer .mini_cart_item { list-style: none; padding: 0 0 24px; margin: 0 0 24px; border-bottom: 1px solid #eee; }
+#nvmd-cart-drawer .owp-grid-wrap { display: grid; grid-template-columns: 88px minmax(0,1fr); gap: 18px; }
+#nvmd-cart-drawer .owp-grid { width: auto; float: none; position: relative; }
+#nvmd-cart-drawer .thumbnail img { width: 88px; height: 110px; object-fit: cover; }
+#nvmd-cart-drawer .content { padding-right: 26px; }
+#nvmd-cart-drawer h3 { font-size: 14px; line-height: 1.6; margin: 0 0 10px; }
+#nvmd-cart-drawer .remove { position: absolute; top: 0; right: 0; width: 24px; height: 24px; padding: 0; background: transparent; color: #777; border: 0; }
+#nvmd-cart-drawer .total { display: flex; justify-content: space-between; padding: 16px 0; font-size: 16px; }
+#nvmd-cart-drawer .buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+#nvmd-cart-drawer .buttons a { padding: 15px 8px; text-align: center; border-radius: 8px; background: #f1f1ed; color: #242424; }
+#nvmd-cart-drawer .buttons .checkout { background: #262622; color: white; }
+.neverland-medusa-member { max-width: 1000px; margin: 0 auto; }
+.neverland-medusa-member #customer_login { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; }
+.neverland-medusa-member #customer_login > div { width: 100%; float: none; padding: 28px; border: 1px solid #e9e9e5; border-radius: 18px; }
+.neverland-medusa-member input:not([type=hidden]):not([type=checkbox]) { min-height: 48px; border-radius: 8px; }
+.neverland-medusa-member .woocommerce-MyAccount-content { width: 100%; float: none; }
+@media (max-width: 600px) {
+ .nvmd-member-popup .nvmd-panel__content-wrap { top: 16px; right: 16px; max-height: calc(100dvh - 32px); }
+ .nvmd-panel__header, .nvmd-panel__body { padding: 20px; }
+ .neverland-medusa-member #customer_login { grid-template-columns: 1fr; gap: 20px; }
+ .neverland-medusa-member #customer_login > div { padding: 20px; }
+}
+@media (prefers-reduced-motion: reduce) { .nvmd-panel__content-wrap, .nvmd-panel__overlay { transition: none; } }
