@@ -13,6 +13,7 @@
 
 import {
   createWorkflow,
+  transform,
   when,
   WorkflowResponse,
 } from "@medusajs/framework/workflows-sdk"
@@ -51,15 +52,36 @@ export const sendOrderConfirmationWorkflow = createWorkflow(
       },
     })
 
-    const notification = when({ orders }, (data) => !!data.orders[0].email).then(
+    // 訪客訂單查詢頁（[medusa_order_status]，2026-09-08 新增）的網址組合邏輯
+    // 集中在這裡，不要直接寫在下面 sendNotificationStep 呼叫裡——跟
+    // send-password-reset-email.ts 建 resetUrl 同一個慣例，字串組合要包在
+    // transform() 裡面。訂單編號用 metadata.order_code，跟前台/信件其他
+    // 地方一致，沒有的話（理論上不會發生，order.placed 觸發前
+    // assign-order-code 一定已經跑過）退回 display_id 避免連結完全空白。
+    const emailData = transform({ orders }, (data) => {
+      const order = data.orders[0]
+      const orderCode =
+        (order.metadata?.order_code as string | undefined) ??
+        String(order.display_id)
+
+      return {
+        order,
+        trackOrderUrl: order.email
+          ? `${process.env.WORDPRESS_SITE_URL ?? ""}/track-order/?nvmd_order_code=${encodeURIComponent(orderCode)}&nvmd_order_email=${encodeURIComponent(order.email)}`
+          : "",
+      }
+    })
+
+    const notification = when({ emailData }, (data) => !!data.emailData.order.email).then(
       () => {
         return sendNotificationStep([
           {
-            to: orders[0].email!,
+            to: emailData.order.email!,
             channel: "email",
             template: "order-placed",
             data: {
-              order: orders[0],
+              order: emailData.order,
+              trackOrderUrl: emailData.trackOrderUrl,
             },
           },
         ])

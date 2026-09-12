@@ -12,6 +12,7 @@
 
 import {
   Body,
+  Button,
   Container,
   Head,
   Heading,
@@ -61,6 +62,14 @@ interface OrderPlacedEmailOrder {
 
 export interface OrderPlacedEmailProps {
   order: OrderPlacedEmailOrder
+  /**
+   * [medusa_order_status] 訪客訂單查詢頁的網址（2026-09-08 新增）——在此之前
+   * 這封信完全沒有附上任何連結，訪客結完帳關掉確認頁之後就再也沒有任何
+   * 自助查詢管道，只能回信問客服。網址組合邏輯在
+   * workflows/send-order-confirmation.ts（用 transform() 包，不是這裡）。
+   * 空字串（理論上不會發生，只有訂單完全沒有 email 時才可能）就不渲染按鈕。
+   */
+  trackOrderUrl?: string
 }
 
 function formatAmount(amount: number | string | undefined, currencyCode: string): string {
@@ -95,7 +104,7 @@ function formatAddress(address?: OrderPlacedEmailAddress | null): string | null 
   return [name, line, address.phone].filter(Boolean).join(" ・ ")
 }
 
-export function orderPlacedEmail({ order }: OrderPlacedEmailProps) {
+export function orderPlacedEmail({ order, trackOrderUrl }: OrderPlacedEmailProps) {
   const items = order.items ?? []
   const customerName = [order.customer?.first_name, order.customer?.last_name]
     .filter(Boolean)
@@ -179,6 +188,12 @@ export function orderPlacedEmail({ order }: OrderPlacedEmailProps) {
 
           <Hr style={hr} />
 
+          {trackOrderUrl && (
+            <Button style={trackOrderButton} href={trackOrderUrl}>
+              查詢訂單狀態
+            </Button>
+          )}
+
           <Text style={footer}>
             這封信由系統自動寄出。若對訂單有任何問題，歡迎直接回覆這封信與我們聯繫。
           </Text>
@@ -251,6 +266,19 @@ const orderInfoText = {
 const hr = {
   borderColor: "#eaeaea",
   margin: "20px 0",
+}
+
+const trackOrderButton = {
+  backgroundColor: "#2c2c2c",
+  borderRadius: "6px",
+  color: "#ffffff",
+  fontSize: "14px",
+  fontWeight: 700,
+  textDecoration: "none",
+  textAlign: "center" as const,
+  display: "block",
+  padding: "12px 20px",
+  margin: "0 0 20px",
 }
 
 const itemRow = {

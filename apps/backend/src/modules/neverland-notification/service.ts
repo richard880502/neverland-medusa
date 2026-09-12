@@ -37,6 +37,7 @@ import { render } from "@react-email/components"
 import { adminResetPasswordEmail } from "./emails/admin-reset-password"
 import { awaitPaymentEmail } from "./emails/await-payment"
 import { orderPlacedEmail } from "./emails/order-placed"
+import { orderShippedEmail } from "./emails/order-shipped"
 import { orderTransferRequestEmail } from "./emails/order-transfer-request"
 import { resetPasswordEmail } from "./emails/reset-password"
 import { stockAlertEmail } from "./emails/stock-alert"
@@ -81,6 +82,11 @@ enum Templates {
   // 會員要求把一筆舊訪客訂單認領到自己名下時，寄給該訂單「當初結帳用的
   // email」的確認信——見 subscribers/order-transfer-requested.ts。
   ORDER_TRANSFER_REQUEST = "order-transfer-request",
+  // 管理員在後台對訂單按下「Create shipment」（標記出貨）時寄給客人——
+  // 見 subscribers/shipment-created.ts 監聽 Medusa 內建的
+  // `shipment.created` 事件，以及 workflows/send-order-shipped-email.ts
+  // 開頭「為什麼不能靠綠界物流狀態碼觸發」的說明。
+  ORDER_SHIPPED = "order-shipped",
 }
 
 const templates: Record<string, (props: unknown) => React.ReactNode> = {
@@ -91,6 +97,7 @@ const templates: Record<string, (props: unknown) => React.ReactNode> = {
   [Templates.VERIFY_EMAIL]: verifyEmail as (props: unknown) => React.ReactNode,
   [Templates.ADMIN_RESET_PASSWORD]: adminResetPasswordEmail as (props: unknown) => React.ReactNode,
   [Templates.ORDER_TRANSFER_REQUEST]: orderTransferRequestEmail as (props: unknown) => React.ReactNode,
+  [Templates.ORDER_SHIPPED]: orderShippedEmail as (props: unknown) => React.ReactNode,
 }
 
 interface ResolvedConfig {
@@ -281,6 +288,10 @@ class NeverlandNotificationProviderService extends AbstractNotificationProviderS
       case Templates.ORDER_TRANSFER_REQUEST: {
         const transferData = data as { orderCode?: string }
         return `訂單 #${transferData.orderCode ?? ""} 的認領請求 - Neverland`
+      }
+      case Templates.ORDER_SHIPPED: {
+        const shippedData = data as { orderCode?: string | number }
+        return `訂單 #${shippedData.orderCode ?? ""} 已出貨 - Neverland`
       }
       default:
         return "Neverland 通知"

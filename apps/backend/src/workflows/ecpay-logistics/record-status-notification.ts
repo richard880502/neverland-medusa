@@ -12,7 +12,12 @@ import {
   shouldAdvanceCurrentStatus,
 } from "../../modules/ecpay-logistics/lib/status"
 import type { StatusNotificationLike } from "../../modules/ecpay-logistics/lib/status"
+import {
+  isSemanticStageAdvance,
+  resolveLogisticsSemanticStage,
+} from "../../modules/ecpay-logistics/lib/status-semantics"
 import type EcpayLogisticsModuleService from "../../modules/ecpay-logistics/service"
+import { sendCvsArrivedEmailWorkflow } from "./send-cvs-arrived-email"
 
 export interface RecordStatusNotificationInput {
   merchantTradeNo: string
@@ -138,6 +143,48 @@ const recordStatusNotificationStep = createStep(
         cvsPaymentNo: input.cvsPaymentNo,
         cvsValidationNo: input.cvsValidationNo,
       })
+    }
+
+    // 語意狀態解讀——見 lib/status-semantics.ts 開頭記錄的已知風險
+    // （使用者已知情並明確要求建置）。獨立於上面的 `advanced`（那是
+    // 「原始代碼要不要覆寫成目前狀態」的時間序判斷），這裡是「語意上
+    // 算不算往前推進」，兩者判斷依據不同，刻意分開。
+    const semanticStage = resolveLogisticsSemanticStage(input.rtnCode)
+
+    if (semanticStage) {
+      const currentStage =
+        (order.semantic_stage as
+          | "arrived"
+          | "picked_up"
+          | "delivery_failed"
+          | null) ?? null
+
+      if (isSemanticStageAdvance(currentStage, semanticStage)) {
+        await service.updateSemanticStage(order.id as string, semanticStage)
+
+        const alreadyNotified = Boolean(order.shipped_email_sent_at)
+        const orderId = order.order_id as string | null
+
+        if (semanticStage === "arrived" && !alreadyNotified && orderId) {
+          try {
+            await sendCvsArrivedEmailWorkflow(container).run({
+              input: {
+                orderId,
+                cvsPaymentNo:
+                  input.cvsPaymentNo ?? (order.cvs_payment_no as string | null),
+              },
+            })
+            await service.markShippedEmailSent(order.id as string, new Date())
+          } catch (error) {
+            // 通知信寄失敗不該讓狀態通知本身回報失敗——物流狀態已經記錄
+            // 成功了，這裡只記 log，跟這個專案其他通知信失敗處理方式一致。
+            logger.error(
+              `[ecpay-logistics] 已到店出貨通知信寄送失敗（物流單 ${order.id}｜訂單 ${orderId}）：` +
+                `${error instanceof Error ? error.message : String(error)}`
+            )
+          }
+        }
+      }
     }
 
     logger.info(
