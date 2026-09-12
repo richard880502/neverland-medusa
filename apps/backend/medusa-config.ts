@@ -129,6 +129,12 @@ module.exports = defineConfig({
       resolve: "./src/modules/ecpay-logistics",
     },
     {
+      // 會員優惠券錢包：追蹤每個顧客領取（自己輸入代碼、或後台直接發送）
+      // 了哪些 Medusa Promotion，以及是否已在某筆訂單用掉。容器解析 key
+      // 是 "neverland_coupon_wallet"（見該模組的 index.ts）。
+      resolve: "./src/modules/neverland-coupon-wallet",
+    },
+    {
       // Remote MCP Server + OAuth 2.1（issue #1 Phase 1+2）的資料層：
       // client 註冊、待處理授權請求、連線、authorization code、access／
       // refresh token、批次商品 draft 的稽核紀錄。容器解析 key 是
@@ -201,10 +207,29 @@ module.exports = defineConfig({
             },
           },
           {
+            // 「新訂單管理員通知」——寄給管理員自己看的內部信，跟上面
+            // email 用的自訂 provider（客人收的訂單確認信）完全獨立註冊在
+            // 不同的 channel（"admin-order-alert"），固定走 SMTP、不會
+            // 共用也不會佔用 Resend 的額度（後台設定頁可覆蓋這裡的環境
+            // 變數，見 modules/neverland-admin-alert/service.ts 的說明）。
+            resolve: "./src/modules/neverland-admin-alert",
+            id: "neverland-admin-alert",
+            options: {
+              channels: ["admin-order-alert"],
+              from_name: process.env.ADMIN_ORDER_ALERT_FROM_NAME,
+              from_email: process.env.ADMIN_ORDER_ALERT_FROM_EMAIL,
+              smtp_host: process.env.ADMIN_ORDER_ALERT_SMTP_HOST,
+              smtp_port: process.env.ADMIN_ORDER_ALERT_SMTP_PORT,
+              smtp_secure: process.env.ADMIN_ORDER_ALERT_SMTP_SECURE,
+              smtp_user: process.env.ADMIN_ORDER_ALERT_SMTP_USER,
+              smtp_password: process.env.ADMIN_ORDER_ALERT_SMTP_PASSWORD,
+            },
+          },
+          {
             // Medusa 官方內建的 provider，專門負責「feed」channel——後台
             // 右上角那顆通知鈴鐺讀的就是這個 channel（見
             // @medusajs/dashboard 的 notifications.tsx）。跟上面 email 用的
-            // 自訂 provider 完全獨立，兩個 channel 各自一個 provider，互不
+            // 自訂 provider 完全獨立，每個 channel 各自一個 provider，互不
             //衝突。用來讓 ERP 同步失敗這種「不寄信打擾、但登入後台要看得
             // 到」的狀況有地方可以推（見
             // workflows/neverland-erp-sync/sync-order-to-erp.ts）。

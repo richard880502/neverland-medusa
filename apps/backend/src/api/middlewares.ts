@@ -40,6 +40,26 @@ const orderTransferLookupRateLimit = createRateLimitMiddleware({
   max: 20,
 })
 
+// 同一個 order_code 熵值考量（見上面 orderTransferLookupRateLimit 的說明），
+// 這個端點另外開一個 key prefix 是為了兩種查詢各自獨立計數，不會因為訪客
+// 訂單查詢頁被打得比較頻繁而連帶把認領流程的額度也用光。
+const orderStatusLookupRateLimit = createRateLimitMiddleware({
+  keyPrefix: "order_status_lookup_ratelimit",
+  windowMs: 60_000,
+  max: 20,
+})
+
+/**
+ * 領取優惠券要輸入代碼，同樣有暴力猜代碼的疑慮（雖然促銷碼沒有像
+ * order_code 那麼大的組合空間，但這裡的行為是「猜中就真的拿到折扣」，
+ * 風險比查訂單狀態更直接）——理由跟上面兩個一樣，各自獨立計數。
+ */
+const couponClaimRateLimit = createRateLimitMiddleware({
+  keyPrefix: "coupon_claim_ratelimit",
+  windowMs: 60_000,
+  max: 10,
+})
+
 /**
  * 把後台的綠界設定推進 provider 讀得到的行程內快取。
  *
@@ -131,6 +151,32 @@ export default defineMiddlewares({
     },
     {
       /**
+       * 2026-09-08 發現的真實事故：管理員在後台按「Cancel order」，
+       * refundPayment() 裡新加的「僅正式環境可呼叫 DoAction」檢查誤判成
+       * 測試環境，導致退款被擋下來——即使後台「Neverland 設定」頁面存的
+       * `ecpay.environment` 明明是 "production"。
+       *
+       * 根因：這兩個 admin 動作（Cancel order / 直接退款）走的是 Medusa
+       * 內建路由，從來沒有經過 hydrateEcpaySettings，所以 provider 的
+       * resolveOptions() 讀不到行程內快取，整個 fallback 回建構時的
+       * ECPAY_* 環境變數——而環境變數裡的 ECPAY_ENVIRONMENT 從一開始就是
+       * "stage"（金流正式化那次只更新了後台資料庫設定，環境變數本來就
+       * 只是 fallback，沒有人記得要一起改）。結帳流程之所以沒踩到這個坑，
+       * 是因為它打的 /store/payment-collections/*\/payment-sessions 本來就
+       * 已經掛了這個 middleware。
+       */
+      matcher: "/admin/orders/*/cancel",
+      method: ["POST"],
+      middlewares: [hydrateEcpaySettings],
+    },
+    {
+      // 後台付款明細頁直接按「Refund」，跟上面 Cancel order 是同一個根因。
+      matcher: "/admin/payments/*/refund",
+      method: ["POST"],
+      middlewares: [hydrateEcpaySettings],
+    },
+    {
+      /**
        * 綠界**物流**的三種 POST 都是表單編碼，同樣需要 urlencoded()：
        *   /ecpay/logistics/map         我們自己的前端送出的選店請求
        *   /ecpay/logistics/map-result  消費者瀏覽器帶回的選店結果
@@ -179,6 +225,16 @@ export default defineMiddlewares({
       matcher: "/store/order-transfer/lookup",
       method: ["POST"],
       middlewares: [orderTransferLookupRateLimit],
+    },
+    {
+      matcher: "/store/order-status/lookup",
+      method: ["POST"],
+      middlewares: [orderStatusLookupRateLimit],
+    },
+    {
+      matcher: "/store/coupon-wallet/claim",
+      method: ["POST"],
+      middlewares: [couponClaimRateLimit],
     },
   ],
 })
