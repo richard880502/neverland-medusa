@@ -2,6 +2,7 @@ import type { SubscriberArgs, SubscriberConfig } from "@medusajs/framework"
 import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils"
 
 import { assignOrderCodeWorkflow } from "../workflows/assign-order-code"
+import { notifyAdminOfNewOrderWorkflow } from "../workflows/notify-admin-of-new-order"
 import { sendAwaitPaymentEmailWorkflow } from "../workflows/send-await-payment-email"
 import { sendOrderConfirmationWorkflow } from "../workflows/send-order-confirmation"
 import { resolvePaymentSessionStatus } from "../modules/ecpay-payment/lib/payment-session-data"
@@ -67,6 +68,22 @@ export default async function orderPlacedHandler({
   const sessionData = sessions[0]?.data as Record<string, unknown> | undefined
   const isAwaitingPayment =
     resolvePaymentSessionStatus(sessionData) === "pending_authorization"
+
+  // 管理員內部通知——跟下面寄給客人的信完全獨立（見
+  // workflows/notify-admin-of-new-order.ts 的說明），失敗或沒設定都不該
+  // 讓客人那封訂單信跟著出問題，所以包一層 try/catch，只記 log。
+  try {
+    await notifyAdminOfNewOrderWorkflow(container).run({
+      input: { id: data.id, isAwaitingPayment },
+    })
+  } catch (error) {
+    const logger = container.resolve(ContainerRegistrationKeys.LOGGER)
+    logger.warn(
+      `[notify-admin-of-new-order] 新訂單管理員通知失敗（order ${data.id}）：${
+        error instanceof Error ? error.message : String(error)
+      }`
+    )
+  }
 
   if (isAwaitingPayment) {
     await sendAwaitPaymentEmailWorkflow(container).run({

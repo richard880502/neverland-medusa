@@ -392,6 +392,86 @@ export const SETTINGS_SCHEMA: SettingGroup[] = [
     ],
   },
   {
+    key: "admin_order_alert",
+    label: "新訂單管理員通知",
+    description:
+      "每次有新訂單成立（含尚未付款的 ATM／超商代碼取號）時，寄一封簡短通知信給" +
+      "管理員自己。這組設定跟上面「訂單通知信」（寄給客人）完全獨立、固定走 SMTP，" +
+      "不會共用也不會佔用 Resend 的每月免費額度——對內通知本來就不需要 Resend" +
+      "那種交易信送達率保證，用一般信箱（例如 Gmail）帳號寄就好。留空 SMTP 主機" +
+      "則不會寄出這封通知信，但不影響客人收到的訂單確認信。",
+    fields: [
+      {
+        key: "to_email",
+        label: "通知收件人",
+        type: "text",
+        env: "ADMIN_ORDER_ALERT_TO_EMAIL",
+        placeholder: "neverland1332@gmail.com",
+        description: "新訂單通知要寄給誰，可以跟下面的寄件帳號相同。",
+        required: true,
+      },
+      {
+        key: "from_name",
+        label: "寄件人名稱",
+        type: "text",
+        env: "ADMIN_ORDER_ALERT_FROM_NAME",
+        placeholder: "Neverland 訂單通知",
+      },
+      {
+        key: "from_email",
+        label: "寄件地址",
+        type: "text",
+        env: "ADMIN_ORDER_ALERT_FROM_EMAIL",
+        placeholder: "neverland1332@gmail.com",
+        description: "通常跟下面的 SMTP 帳號填同一個地址即可。",
+        required: true,
+      },
+      {
+        key: "smtp_host",
+        label: "SMTP 主機",
+        type: "text",
+        env: "ADMIN_ORDER_ALERT_SMTP_HOST",
+        placeholder: "smtp.gmail.com",
+        required: true,
+      },
+      {
+        key: "smtp_port",
+        label: "SMTP 連接埠",
+        type: "text",
+        env: "ADMIN_ORDER_ALERT_SMTP_PORT",
+        placeholder: "587",
+        description: "587（STARTTLS，下面「使用 SSL」關閉）或 465（SSL，下面開啟）。",
+        required: true,
+      },
+      {
+        key: "smtp_secure",
+        label: "使用 SSL",
+        type: "switch",
+        env: "ADMIN_ORDER_ALERT_SMTP_SECURE",
+        description: "連接埠 465 要開啟；587 要關閉。",
+      },
+      {
+        key: "smtp_user",
+        label: "SMTP 帳號",
+        type: "text",
+        env: "ADMIN_ORDER_ALERT_SMTP_USER",
+        placeholder: "neverland1332@gmail.com",
+        required: true,
+      },
+      {
+        key: "smtp_password",
+        label: "SMTP 密碼",
+        type: "password",
+        required: true,
+        env: "ADMIN_ORDER_ALERT_SMTP_PASSWORD",
+        secret: true,
+        description:
+          "跟上面「訂單通知信」的 SMTP 密碼是不同欄位，即使用同一個 Gmail 帳號也要" +
+          "在這裡重新填一次應用程式密碼——兩組設定完全獨立儲存。",
+      },
+    ],
+  },
+  {
     key: "inventory_alerts",
     label: "庫存警示",
     description:
