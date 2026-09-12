@@ -183,6 +183,26 @@ class EcpayLogisticsModuleService extends MedusaService({
     await this.updateEcpayLogisticsOrders({ selector: { id }, data })
   }
 
+  /**
+   * 寫入解讀後的語意狀態——要不要寫、寫什麼由
+   * lib/status-semantics.ts 的 resolveLogisticsSemanticStage()／
+   * isSemanticStageAdvance() 判斷，這裡只負責存。
+   */
+  async updateSemanticStage(id: string, stage: string): Promise<void> {
+    await this.updateEcpayLogisticsOrders({
+      selector: { id },
+      data: { semantic_stage: stage },
+    })
+  }
+
+  /** 「已出貨」通知信只寄一次的去重記號，見 models/logistics-order.ts 的說明 */
+  async markShippedEmailSent(id: string, at: Date): Promise<void> {
+    await this.updateEcpayLogisticsOrders({
+      selector: { id },
+      data: { shipped_email_sent_at: at },
+    })
+  }
+
   async listStatusLogs(
     merchantTradeNo: string
   ): Promise<Record<string, unknown>[]> {

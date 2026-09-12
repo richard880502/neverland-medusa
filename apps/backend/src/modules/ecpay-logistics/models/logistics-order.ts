@@ -45,6 +45,31 @@ const EcpayLogisticsOrder = model
     last_status_at: model.text().nullable(),
     /** 建單 API 的原始回應字串，出事時的第一手證據 */
     create_raw_response: model.text().nullable(),
+    /**
+     * 2026-09-11：把 `current_rtn_code` 解讀成語意狀態，供訂單狀態查詢頁
+     * （[medusa_order_status]）顯示，以及觸發「已出貨」通知信一次。
+     *
+     * 這是這個專案第一次對 ECPay 物流狀態碼做語意判斷——`lib/status.ts`
+     * 檔頭記錄過的風險依然存在：官方 AI Skill 自己的兩份文件對同一個
+     * 代碼（2067，7-ELEVEN）語意互相矛盾。這次直接向
+     * https://github.com/ECPay/ECPay-API-Skill 查證，確認矛盾真實存在
+     * （guides/06-logistics-domestic.md 說 2067 是「消費者已取貨」，
+     * guides/20-error-codes-reference.md 卻說是「逾期未取退回」，意思完全
+     * 相反）——使用者在看過這個矛盾之後，仍然明確要求建置（2026-09-11
+     * 對話紀錄），這裡採用的是 guides/20 那份看起來較完整、內部一致的
+     * 正式參考表，不是 guides/06 那份已知有錯的快速上手範例。對照邏輯見
+     * lib/status-semantics.ts。
+     *
+     * 值只會是 "arrived"｜"picked_up"｜"delivery_failed" 其中之一，或
+     * null（還沒有可辨識的語意狀態、或代碼不在對照表裡）。
+     */
+    semantic_stage: model.text().nullable(),
+    /**
+     * 「已出貨」通知信只寄一次的去重記號——第一次語意狀態推進到
+     * "arrived"（已到店，等同於「已出貨」，見 lib/status-semantics.ts
+     * 的說明）時寫入，之後即使又收到更多狀態通知也不會重複寄信。
+     */
+    shipped_email_sent_at: model.dateTime().nullable(),
   })
   .indexes([
     { on: ["merchant_trade_no"], unique: true },

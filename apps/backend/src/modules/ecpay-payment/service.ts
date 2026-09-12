@@ -26,12 +26,16 @@
  * 付款完成才會把訂單標記為已付款——分流邏輯見 lib/ecpay-aio.ts 的
  * parseCallback 與 api/ecpay/callback/route.ts，狀態判斷見 authorizePayment()。
  *
- * 退款、超商取貨物流還沒做，完整缺口清單見
- * neverland-medusa-poc/docs/PRODUCTION_READINESS.md。
+ * 只有信用卡走真正的退款 API（見 refundPayment()）——ATM／超商代碼／超商
+ * 條碼是消費者臨櫃/轉帳付現，綠界沒有線上退款 API，仍需人工在綠界後台退款，
+ * 之後在訂單詳情頁按「確認已於綠界手動退款」才能讓 Medusa 的「Cancel
+ * order」完成（見 workflows/steps/confirm-ecpay-manual-refund.ts）。完整
+ * 缺口清單見 neverland-medusa-poc/docs/PRODUCTION_READINESS.md。
  */
 
 import {
   AbstractPaymentProvider,
+  BigNumber,
   PaymentActions,
   PaymentSessionStatus,
   MedusaError,
@@ -72,6 +76,7 @@ import {
   type EcpayOptions,
   type EcpayPaymentMethod,
 } from "./lib/ecpay-aio"
+import { doAction } from "./lib/do-action"
 import { resolvePaymentSessionStatus } from "./lib/payment-session-data"
 import {
   getEcpayRuntimeConfig,
@@ -437,14 +442,172 @@ class EcpayPaymentProviderService extends AbstractPaymentProvider<EcpayProviderO
     return { data: input.data ?? {} }
   }
 
+  /**
+   * 呼叫綠界 DoAction（Action=R）執行真的退款。
+   *
+   * 只有信用卡走真正的退款 API：ATM／超商代碼／超商條碼是消費者臨櫃/轉帳
+   * 付現，綠界完全沒有線上退款 API（見 ecpay skill 的「退款/作廢/取消決策
+   * 樹」）。這幾種付款方式改成看 `data.ecpay_manual_refund_confirmed_at`
+   * 這個逃生窗——管理員自己在綠界後台把錢退了之後，在 Medusa 後台按過
+   * 「確認已手動退款」（見 workflows/steps/confirm-ecpay-manual-refund.ts）
+   * 才會放行，讓 Medusa 的「Cancel order」能真正完成，而不是永遠卡住或是
+   * 悄悄回報成功掩蓋「其實還沒真的退錢」的風險——退款動作本身仍然是人工
+   * 做的，只是「取消訂單」跟「已確認錢真的退了」這兩件事還是綁在一起。
+   *
+   * 這個方法只會在「已請款」的付款上被呼叫（Medusa 的 cancelOrderWorkflow
+   * 對未請款的付款走的是 cancelPaymentStep，不會到這裡）。但「Medusa 這邊
+   * 記成已請款」跟「綠界那邊真的已經關帳」是兩回事——這個 provider 的信用卡
+   * 在 Medusa 是「授權當下即已請款」（見 capturePayment 的說明，沒有另外
+   * 呼叫綠界的 Action=C），但綠界本身是**每日批次關帳**，同一天剛完成的
+   * 交易在綠界端通常還沒真的關帳，這時候呼叫 Action=R 會被拒絕。下面的
+   * 邏輯會先試 Action=R，失敗就自動改試 Action=N（放棄／取消未關帳的
+   * 授權）——細節見下方 Action=R 呼叫之後的說明。
+   */
   async refundPayment(input: RefundPaymentInput): Promise<RefundPaymentOutput> {
-    // 綠界退款要走「信用卡關帳/退刷」API，且已請款與未請款的處理方式不同，
-    // 還牽涉到部分退款與發票折讓。刻意不做半套 —— 現在明確報錯，
-    // 比悄悄回傳成功但實際上沒退到錢安全得多。
-    throw new MedusaError(
-      MedusaError.Types.NOT_ALLOWED,
-      "ECPay 退款尚未實作，請先至綠界後台手動退款。（見 PRODUCTION_READINESS.md §B2）"
+    const data = (input.data ?? {}) as Record<string, unknown>
+    const paymentType = String(data.ecpay_payment_type ?? "")
+
+    // Medusa 在這裡傳的是 refund.raw_amount（見 @medusajs/payment 的
+    // refundPaymentFromProvider_()），是 BigNumber 的原始表示法（例如
+    // `{value:"440", precision:20}` 這種物件），**不是**單純數字——跟
+    // initiatePayment() 收到的 InitiatePaymentInput.amount 不同（那個實測
+    // 過就是普通數字）。直接 `Number(input.amount)` 對這種物件會得到
+    // `NaN`（因為 Number({...}) 沒有客製 valueOf 就是 NaN），2026-09-08
+    // 在 staging 對信用卡訂單觸發真的退款時實測到「ECPay 退款金額無效」
+    // 就是踩到這裡——必須先用 Medusa 自己的 BigNumber 包一層轉成真正的
+    // 數字（它同時吃得下純數字/字串/原始物件三種形狀，見
+    // @medusajs/framework/utils 的 BigNumber 類別）。
+    const refundAmount = Math.round(new BigNumber(input.amount).numeric)
+
+    if (!paymentType.startsWith("Credit")) {
+      const manualRefundConfirmedAt = data.ecpay_manual_refund_confirmed_at
+
+      if (typeof manualRefundConfirmedAt === "string" && manualRefundConfirmedAt) {
+        this.logger_.info(
+          `[ecpay] 非信用卡付款的退款已由管理員於 ${manualRefundConfirmedAt} 確認為` +
+            `已在綠界後台手動處理，放行讓 Medusa 記錄這筆退款（不會呼叫任何 API，` +
+            "因為錢已經退了）。"
+        )
+
+        return {
+          data: {
+            ...data,
+            ecpay_refunded_amount: refundAmount,
+            ecpay_refunded_at: new Date().toISOString(),
+          },
+        }
+      }
+
+      throw new MedusaError(
+        MedusaError.Types.NOT_ALLOWED,
+        `ECPay「${paymentType || "非信用卡"}」付款不支援線上退款 API，僅信用卡可自動退款。` +
+          "請先至綠界商家後台手動退款，再到這筆訂單的詳情頁按「確認已於綠界手動退款」" +
+          "（訂單詳情頁的提醒區塊），才能透過 Medusa 的「Cancel order」完成取消。"
+      )
+    }
+
+    const ecpayTradeNo = data.ecpay_trade_no
+    const merchantTradeNo = data.ecpay_merchant_trade_no
+
+    if (typeof ecpayTradeNo !== "string" || !ecpayTradeNo || typeof merchantTradeNo !== "string" || !merchantTradeNo) {
+      throw new MedusaError(
+        MedusaError.Types.UNEXPECTED_STATE,
+        "ECPay 退款失敗：找不到這筆付款的綠界交易編號（TradeNo），無法呼叫退款 API，請至綠界商家後台手動處理。"
+      )
+    }
+
+    const options = this.resolveOptions()
+    this.assertConfigured(options)
+
+    if (options.environment !== "production") {
+      throw new MedusaError(
+        MedusaError.Types.NOT_ALLOWED,
+        "ECPay 退款 API（DoAction）僅正式環境支援，測試環境無法呼叫。"
+      )
+    }
+
+    if (!Number.isFinite(refundAmount) || refundAmount <= 0) {
+      throw new MedusaError(
+        MedusaError.Types.INVALID_DATA,
+        `ECPay 退款金額無效：${String(input.amount)}`
+      )
+    }
+
+    const doActionOptions = {
+      merchantId: options.merchantId,
+      hashKey: options.hashKey,
+      hashIv: options.hashIv,
+    }
+
+    const refundResult = await doAction(
+      { merchantTradeNo, ecpayTradeNo, action: "R", totalAmount: refundAmount },
+      doActionOptions
     )
+
+    // Action=R（退刷）只對「已關帳」的交易有效（見 ecpay skill guides/01
+    // 「🔍 DoAction 失敗？」第 2 點：「Action=R 要求交易已關帳（請款）」）。
+    // 這個 provider 的信用卡在 Medusa 這邊「授權當下即已請款」（見
+    // capturePayment 的說明），但那只是 Medusa 內部的記帳狀態，不代表綠界
+    // 那邊真的已經完成關帳——綠界是**每日批次關帳**，同一天剛完成的交易
+    // 通常還沒關帳。2026-09-08 用一筆剛付款幾分鐘的訂單實測退款，Action=R
+    // 直接被拒絕（RtnCode=10000002／`error_amount_R`），印證了這一點。
+    //
+    // 官方文件（信用卡請款與退款/簡介）也明確指出：「若訂單狀態為已授權
+    // 時，執行放棄交易(Action=N)」——所以 R 失敗時改試 N（放棄／取消這筆
+    // 還沒關帳的授權），對客人來說結果完全等價（都是「這筆錢不會從卡片
+    // 扣款」），只是走的是「還沒關帳」跟「已關帳」兩條不同分支。這裡永遠
+    // 只會退整筆訂單金額（這個專案沒有部分取消/部分退款的功能），N 不支援
+    // 部分金額也不影響這裡的用法。
+    const isRefundSuccess = refundResult.ok && refundResult.rtnCode === "1"
+
+    let finalResult = refundResult
+    let actionUsed: "R" | "N" = "R"
+
+    if (!isRefundSuccess) {
+      this.logger_.info(
+        `[ecpay] 退款（Action=R）失敗，可能是交易尚未關帳，改嘗試放棄交易（Action=N）：` +
+          `訂單 ${merchantTradeNo}｜R 的結果：${
+            refundResult.ok
+              ? `RtnCode=${refundResult.rtnCode}／${refundResult.rtnMsg}`
+              : refundResult.reason
+          }`
+      )
+
+      finalResult = await doAction(
+        { merchantTradeNo, ecpayTradeNo, action: "N", totalAmount: refundAmount },
+        doActionOptions
+      )
+      actionUsed = "N"
+    }
+
+    if (!finalResult.ok) {
+      throw new MedusaError(
+        MedusaError.Types.UNEXPECTED_STATE,
+        `ECPay 退款失敗（訂單 ${merchantTradeNo}）：Action=R 與 Action=N 都無法呼叫成功，` +
+          `最後錯誤：${finalResult.reason}`
+      )
+    }
+
+    if (finalResult.rtnCode !== "1") {
+      throw new MedusaError(
+        MedusaError.Types.UNEXPECTED_STATE,
+        `ECPay 退款失敗（訂單 ${merchantTradeNo}）：Action=${actionUsed} 回應 ` +
+          `${finalResult.rtnMsg || "未知錯誤"}（RtnCode=${finalResult.rtnCode}）`
+      )
+    }
+
+    this.logger_.info(
+      `[ecpay] 退款成功：訂單 ${merchantTradeNo}（綠界交易 ${ecpayTradeNo}）NT$${refundAmount}` +
+        `（使用 Action=${actionUsed}）`
+    )
+
+    return {
+      data: {
+        ...data,
+        ecpay_refunded_amount: refundAmount,
+        ecpay_refunded_at: new Date().toISOString(),
+      },
+    }
   }
 
   /**
