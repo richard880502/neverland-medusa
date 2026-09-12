@@ -47,6 +47,13 @@ class Neverland_Order_History_Shortcode {
 		$uri         = isset( $_SERVER['REQUEST_URI'] ) ? wp_unslash( $_SERVER['REQUEST_URI'] ) : '/';
 		$redirect_to = esc_url_raw( $scheme . $host . $uri );
 
+		// Both the claim-order and request-cancellation forms further down
+		// redirect back to this exact page (see $redirect_to above), so this
+		// is where their `nvmd_member_notice`/`nvmd_member_msg` query args
+		// land — same read pattern as templates/member-account.php.
+		$notice     = isset( $_GET['nvmd_member_notice'] ) ? sanitize_key( wp_unslash( $_GET['nvmd_member_notice'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$notice_msg = isset( $_GET['nvmd_member_msg'] ) ? sanitize_text_field( wp_unslash( $_GET['nvmd_member_msg'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+
 		ob_start();
 		include NEVERLAND_MEDUSA_PATH . 'templates/order-history.php';
 		return (string) ob_get_clean();

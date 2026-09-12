@@ -46,6 +46,16 @@ export function isValidOrderCodeFormat(orderCode: string): boolean {
 }
 
 /**
+ * 訂單編號在畫面上一律帶著開頭的 `#` 顯示（訂單記錄表格、訂單確認頁），
+ * 會員從畫面複製貼上時很自然會把 `#` 一起帶進來——這裡在驗證格式之前
+ * 先去掉這個純顯示用的字元，不然每個從畫面複製過來的編號都會被判定成
+ * 格式不合法，回報「找不到訂單」但其實編號本身是對的。
+ */
+export function normalizeOrderCode(rawOrderCode: string): string {
+  return rawOrderCode.trim().toUpperCase().replace(/^#/, "")
+}
+
+/**
  * 把 `NL<YYYY><MM><DD>-...` 的日期部分換算成台北時區那個日曆天在 UTC 下的
  * 起訖時間。台灣沒有日光節約時間，UTC+8 固定不變，用帶時區偏移量的 ISO
  * 字串直接建構 Date 即可，不需要額外的時區函式庫。
@@ -86,7 +96,7 @@ type OrderCandidate = {
 export const lookupOrderForTransferStep = createStep(
   "lookup-order-for-transfer",
   async (input: LookupOrderForTransferInput, { container }) => {
-    const normalizedCode = input.orderCode.trim().toUpperCase()
+    const normalizedCode = normalizeOrderCode(input.orderCode)
     const normalizedEmail = input.email.trim().toLowerCase()
 
     if (!isValidOrderCodeFormat(normalizedCode)) {

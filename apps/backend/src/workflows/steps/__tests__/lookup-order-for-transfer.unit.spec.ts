@@ -7,6 +7,7 @@
 import {
   getTaipeiDayWindow,
   isValidOrderCodeFormat,
+  normalizeOrderCode,
 } from "../lookup-order-for-transfer"
 
 describe("isValidOrderCodeFormat", () => {
@@ -36,6 +37,28 @@ describe("isValidOrderCodeFormat", () => {
     expect(isValidOrderCodeFormat("")).toBe(false)
     expect(isValidOrderCodeFormat("../../etc/passwd")).toBe(false)
     expect(isValidOrderCodeFormat("NL20260815-X7K2P9 OR 1=1")).toBe(false)
+  })
+})
+
+describe("normalizeOrderCode", () => {
+  it("去掉畫面顯示用的開頭 # 字號（訂單記錄表格、訂單確認頁都這樣顯示）", () => {
+    expect(normalizeOrderCode("#NL20260815-X7K2P9")).toBe("NL20260815-X7K2P9")
+  })
+
+  it("修剪前後空白、統一轉大寫，跟去 # 可以疊加", () => {
+    expect(normalizeOrderCode("  #nl20260815-x7k2p9  ")).toBe(
+      "NL20260815-X7K2P9"
+    )
+  })
+
+  it("沒有 # 前綴時原樣處理（只做 trim/大寫）", () => {
+    expect(normalizeOrderCode("nl20260815-x7k2p9")).toBe("NL20260815-X7K2P9")
+  })
+
+  it("只去開頭的 #，不影響字串中間或其他位置", () => {
+    expect(normalizeOrderCode("#NL20260815-X7K2P9#")).toBe(
+      "NL20260815-X7K2P9#"
+    )
   })
 })
 
