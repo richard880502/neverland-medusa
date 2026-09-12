@@ -691,6 +691,52 @@ class Neverland_Cart_Controller {
 			$this->redirect_with_error( $redirect_to, __( 'Your cart is empty, so there is nothing to check out.', 'neverland-medusa' ) );
 		}
 
+		/**
+		 * 2026-09-11：折價券套用/移除按鈕現在直接放在結帳表單裡面（跟
+		 * 「送出訂單」共用同一個 `<form>`），不是另外開一個獨立表單——
+		 * 使用者要求折價券輸入框要出現在「您的訂單」摘要區塊裡面
+		 * （跟 `#order_review` 兩欄浮動版面綁在一起，那個版面來自佈景
+		 * 真正的 WooCommerce CSS `.woocommerce-checkout #order_review
+		 * {float:right}`，只有真的在同一個 `<form class="woocommerce-
+		 * checkout">` 裡面才吃得到這條規則——另外開一個獨立 `<form>`
+		 * 因為瀏覽器不支援表單巢狀，沒辦法放進同一個容器，會被擠到版面
+		 * 最上面，不是使用者要的位置）。
+		 *
+		 * 用專屬的按鈕 name（`nvmd_apply_coupon`／`nvmd_remove_coupon`）
+		 * 判斷這次送出是「套用/移除折價券」還是真正的「送出訂單」，在
+		 * 送出訂單的真正邏輯開始之前就攔截處理完畢並導回——這裡不動
+		 * `action`／nonce 欄位（兩者共用同一個 CHECKOUT_ACTION 的 nonce，
+		 * 同一個表單本來就只有一個 nonce，套用折價券不需要另外驗證）。
+		 */
+		if ( isset( $_POST['nvmd_apply_coupon'] ) ) {
+			$code = isset( $_POST['coupon_code'] ) ? sanitize_text_field( wp_unslash( $_POST['coupon_code'] ) ) : '';
+			if ( '' === $code ) {
+				$this->redirect_with_error( $redirect_to, __( '請輸入折價券代碼。', 'neverland-medusa' ) );
+			}
+			$result = $this->client->add_promotion_code( $cart['id'], $code );
+			if ( ! empty( $result['error'] ) ) {
+				$this->redirect_with_error( $redirect_to, $result['message'] );
+			}
+			if ( ! empty( $result['cart'] ) ) {
+				neverland_medusa_report_cart_to_tracker( $result['cart'] );
+			}
+			wp_safe_redirect( add_query_arg( 'nvmd_notice', 'coupon_applied', $redirect_to ) );
+			exit;
+		}
+
+		if ( isset( $_POST['nvmd_remove_coupon'] ) ) {
+			$code = isset( $_POST['nvmd_remove_coupon'] ) ? sanitize_text_field( wp_unslash( $_POST['nvmd_remove_coupon'] ) ) : '';
+			$result = $this->client->remove_promotion_code( $cart['id'], $code );
+			if ( ! empty( $result['error'] ) ) {
+				$this->redirect_with_error( $redirect_to, $result['message'] );
+			}
+			if ( ! empty( $result['cart'] ) ) {
+				neverland_medusa_report_cart_to_tracker( $result['cart'] );
+			}
+			wp_safe_redirect( add_query_arg( 'nvmd_notice', 'coupon_removed', $redirect_to ) );
+			exit;
+		}
+
 		// 欄位定義集中在 Neverland_Checkout_Fields，這裡依定義收 POST，
 		// 不再硬寫欄位名 —— 加減欄位只要改定義檔，這段不用動。
 		$billing  = $this->collect_section_input( 'billing' );

@@ -194,6 +194,17 @@ class Neverland_Cart_Shortcodes {
 
 		$cart = $this->cart_controller->get_or_create_cart();
 
+		// 2026-09-11：已登入會員進到結帳頁時，自動把錢包裡「可使用」的
+		// 優惠券套用到購物車，不用他手動再輸入一次代碼——見
+		// auto_apply_wallet_coupons() 的完整說明。套用後重新抓一次購物車，
+		// 讓折扣即時反映在這次要渲染的畫面上。
+		if ( $member_customer && '' !== $member_token && empty( $cart['error'] ) && ! empty( $cart['items'] ) ) {
+			$applied_any = $this->auto_apply_wallet_coupons( $member_token, $cart );
+			if ( $applied_any ) {
+				$cart = $this->cart_controller->get_or_create_cart();
+			}
+		}
+
 		$notice     = isset( $_GET['nvmd_notice'] ) ? sanitize_text_field( wp_unslash( $_GET['nvmd_notice'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		$notice_msg = isset( $_GET['nvmd_msg'] ) ? sanitize_text_field( wp_unslash( $_GET['nvmd_msg'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 
@@ -245,6 +256,47 @@ class Neverland_Cart_Shortcodes {
 	 *
 	 * @return string
 	 */
+	/**
+	 * 已登入會員進到結帳頁時，自動套用他錢包裡「可使用」的優惠券——不用
+	 * 他再輸入一次代碼（那個表單還是保留給訪客/沒有錢包優惠券的情境用）。
+	 *
+	 * 直接沿用**既有**、已經在購物車頁/結帳頁驗證過的
+	 * `add_promotion_code()` 套用機制，不重做套用邏輯，只是自動幫會員按。
+	 * 個別券套用失敗（例如剛好在這次頁面載入之間失效）直接忽略回傳的
+	 * 錯誤，不中斷結帳頁渲染——那正是「已失效」分頁該呈現的情況，不該讓
+	 * 結帳頁跳錯誤。
+	 *
+	 * @return bool 是否真的套用了至少一張新的優惠券（呼叫端用來決定要不要
+	 *              重新抓一次購物車，讓折扣反映在畫面上）。
+	 */
+	protected function auto_apply_wallet_coupons( string $member_token, array $cart ): bool {
+		$wallet = $this->client->list_coupon_wallet( $member_token );
+
+		if ( empty( $wallet['wallet']['available'] ) ) {
+			return false;
+		}
+
+		$already_applied = array();
+		foreach ( $cart['promotions'] ?? array() as $promotion ) {
+			if ( ! empty( $promotion['code'] ) ) {
+				$already_applied[] = $promotion['code'];
+			}
+		}
+
+		$applied_any = false;
+		foreach ( $wallet['wallet']['available'] as $entry ) {
+			if ( empty( $entry['code'] ) || in_array( $entry['code'], $already_applied, true ) ) {
+				continue;
+			}
+			$result = $this->client->add_promotion_code( $cart['id'], $entry['code'] );
+			if ( empty( $result['error'] ) ) {
+				$applied_any = true;
+			}
+		}
+
+		return $applied_any;
+	}
+
 	protected function render_ecpay_order_result() {
 		$merchant_trade_no = sanitize_text_field( wp_unslash( $_POST['MerchantTradeNo'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- external ECPay callback, see docblock above.
 

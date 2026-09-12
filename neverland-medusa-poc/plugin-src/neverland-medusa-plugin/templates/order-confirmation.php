@@ -199,7 +199,10 @@ if ( ! defined( 'ABSPATH' ) ) {
 				<?php esc_html_e( '總計：', 'neverland-medusa' ); ?>
 				<strong>
 					<?php
-					$formatted_total = neverland_medusa_format_amount( $order['total'] ?? null, $order['currency_code'] ?? null );
+					// subtotal 不是 total——見 class-medusa-client.php
+					// get_order() 的說明，Medusa 的 order.total 在對應
+					// payment_collection 被取消時會變成 0。
+					$formatted_total = neverland_medusa_format_amount( $order['subtotal'] ?? $order['total'] ?? null, $order['currency_code'] ?? null );
 					echo esc_html( $formatted_total ? $formatted_total : __( 'N/A', 'neverland-medusa' ) );
 					?>
 				</strong>

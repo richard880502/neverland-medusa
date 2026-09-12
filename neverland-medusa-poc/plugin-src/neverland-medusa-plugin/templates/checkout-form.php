@@ -292,6 +292,17 @@ $currency = $cart['currency_code'] ?? null;
 							</td>
 						</tr>
 
+						<?php if ( ! empty( $cart['discount_total'] ) ) : ?>
+							<tr class="cart-discount-total">
+								<th><?php esc_html_e( '折扣', 'neverland-medusa' ); ?></th>
+								<td>
+									&minus;<span class="woocommerce-Price-amount amount">
+										<?php echo esc_html( neverland_medusa_format_amount( $cart['discount_total'], $currency ) ); ?>
+									</span>
+								</td>
+							</tr>
+						<?php endif; ?>
+
 						<tr class="order-total">
 							<th><?php esc_html_e( '總計', 'neverland-medusa' ); ?></th>
 							<td>
@@ -304,6 +315,73 @@ $currency = $cart['currency_code'] ?? null;
 						</tr>
 					</tfoot>
 				</table>
+
+				<?php
+				/**
+				 * 2026-09-11：折價券輸入放在「您的訂單」摘要區塊裡面、緊接在
+				 * 總計下方、付款方式上方（使用者原話：「折價卷或是折扣碼輸入
+				 * 想要在這一區不用在上面」，指的就是這個 `#order_review`
+				 * 摘要區塊）。
+				 *
+				 * 這裡刻意不是獨立的 `<form>`——瀏覽器不支援表單巢狀，如果
+				 * 折價券是獨立表單就只能放在 `<form name="checkout">`
+				 * **外面**，而 `#order_review` 的兩欄浮動版面是佈景真正的
+				 * WooCommerce CSS（`.woocommerce-checkout #order_review
+				 * {float:right}`）在管，那條規則只認在同一個
+				 * `<form class="woocommerce-checkout">` 裡面的元素，放在外面
+				 * 就會被擠到版面最上方，不是使用者要的位置。改成跟「送出
+				 * 訂單」共用同一個表單，用專屬的按鈕 name
+				 * （`nvmd_apply_coupon`／`nvmd_remove_coupon`，按鈕的值就是
+				 * 要移除的代碼，不用額外 hidden 欄位，跟
+				 * `class-cart-controller.php` 既有的
+				 * `nvmd_remove_line_item` 按鈕同一個手法）分辨這次送出是
+				 * 套用折價券還是真正送出訂單，兩者共用同一個 CHECKOUT_ACTION
+				 * 的 nonce（本來就只有一個表單，不需要另外驗證）——實際處理
+				 * 邏輯在 `class-cart-controller.php` 的 `handle_checkout()`
+				 * 最前面。
+				 *
+				 * 兩個按鈕都加了 `formnovalidate`——這是實測抓到的地雷：
+				 * 帳單詳細資料那些欄位（姓名/電話/email/郵遞區號等）都是
+				 * `required`，同一個表單裡任何 `type="submit"` 按鈕被按下都
+				 * 會觸發瀏覽器對*整個表單*的必填檢查，不是只檢查跟這次按鈕
+				 * 有關的欄位——沒有這個屬性，訪客/會員在還沒填完帳單資料時
+				 * 按「使用折價券」會被瀏覽器原生驗證擋下，什麼都不會送出，
+				 * 也不會有任何後端錯誤訊息（因為根本沒送到伺服器），只會看到
+				 * 瀏覽器把游標跳去第一個空白必填欄位——這樣訪客會誤以為
+				 * 「使用折價券」按鈕壞了。
+				 */
+				?>
+				<div class="nvmd-order-review-coupon">
+					<?php if ( ! empty( $cart['promotions'] ) ) : ?>
+						<ul class="neverland-medusa-cart__coupons">
+							<?php foreach ( $cart['promotions'] as $promotion ) : ?>
+								<?php $applied_code = $promotion['code'] ?? ''; ?>
+								<?php if ( '' === $applied_code ) { continue; } ?>
+								<li>
+									<?php
+									echo esc_html(
+										sprintf(
+											/* translators: %s: applied coupon code */
+											__( '已套用折價券：%s', 'neverland-medusa' ),
+											$applied_code
+										)
+									);
+									?>
+									<button type="submit" formnovalidate="formnovalidate" class="neverland-medusa-cart__remove-coupon" name="nvmd_remove_coupon" value="<?php echo esc_attr( $applied_code ); ?>"><?php esc_html_e( '移除', 'neverland-medusa' ); ?></button>
+								</li>
+							<?php endforeach; ?>
+						</ul>
+					<?php endif; ?>
+
+					<p class="form-row form-row-first">
+						<label for="checkout_coupon_code" class="screen-reader-text"><?php esc_html_e( '折價券:', 'neverland-medusa' ); ?></label>
+						<input type="text" name="coupon_code" class="input-text" id="checkout_coupon_code" placeholder="<?php esc_attr_e( '折價券', 'neverland-medusa' ); ?>" />
+					</p>
+					<p class="form-row form-row-last">
+						<button type="submit" formnovalidate="formnovalidate" class="button" name="nvmd_apply_coupon" value="1"><?php esc_html_e( '使用折價券', 'neverland-medusa' ); ?></button>
+					</p>
+					<div class="clear"></div>
+				</div>
 
 				<div id="payment" class="woocommerce-checkout-payment">
 					<?php $payment_methods = Neverland_Checkout_Fields::get_payment_methods(); ?>

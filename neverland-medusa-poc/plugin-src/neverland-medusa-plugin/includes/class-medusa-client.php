@@ -833,9 +833,12 @@ class Neverland_Medusa_Client {
 		// `+metadata` 是為了拿到 `metadata.order_code`（對外顯示用訂單編號，
 		// 見 Medusa 端 workflows/steps/assign-order-code.ts）——Store API
 		// 預設不會回傳 metadata，見 get_shipping_options() 同樣的說明。
+		// `+subtotal`：2026-09-11 查證過，order.total 在對應
+		// payment_collection 被取消時會變成 0，subtotal 不受影響，
+		// order-confirmation.php 顯示總計改用 subtotal（見該檔案）。
 		return $this->request(
 			"/store/orders/{$order_id}",
-			array( 'fields' => '+metadata' ),
+			array( 'fields' => '+metadata,+subtotal' ),
 			false
 		);
 	}
@@ -912,20 +915,36 @@ class Neverland_Medusa_Client {
 	}
 
 	public function login_customer( string $email, string $password ) {
-		return $this->api_request(
-			'POST',
-			'/auth/customer/emailpass',
-			array( 'email' => $email, 'password' => $password ),
-			array(),
-			'',
-			false
-		);
+		$result = $this->api_request( 'POST', '/auth/customer/emailpass', array( 'email' => $email, 'password' => $password ), array(), '', false );
+		if ( ! empty( $result['error'] ) || empty( $result['token'] ) || ! empty( $result['verification_required'] ) ) return $result;
+		$parts = explode( '.', $result['token'] );
+		$claims = json_decode( base64_decode( strtr( $parts[1] ?? '', '-_', '+/' ) ), true );
+		// A successful identity login may belong to an interrupted registration.
+		// Only Medusa's authenticated create-customer workflow can attach it.
+		if ( is_array( $claims ) && array_key_exists( 'actor_id', $claims ) && empty( $claims['actor_id'] ) ) {
+			$result = $this->api_request( 'POST', '/auth/token/refresh', array(), array(), $result['token'], false );
+		}
+		if ( ! empty( $result['token'] ) ) {
+			$customer = $this->get_current_customer( $result['token'] );
+			if ( empty( $customer['customer'] ) ) return array( 'error' => true, 'message' => '目前無法讀取會員資料，請稍後再試。' );
+		}
+		return $result;
 	}
 
 	public function get_current_customer( string $token ) {
 		return $this->api_request( 'GET', '/store/customers/me', array(), array(), $token );
 	}
 
+	/**
+	 * `subtotal` 額外要來、不只是 `total`：2026-09-11 查證過（真實訂單
+	 * 資料）——Medusa 的 order.total 在對應 payment_collection 狀態是
+	 * "canceled" 時會變成 0，即使商品/運費明細都還在；subtotal（=
+	 * item_total + shipping_total - discount_total）不受影響，一直是
+	 * 訂單原本的金額。「總計」欄該顯示給客人的是「這筆訂單本來多少錢」，
+	 * 不是 Medusa 內部「目前還欠多少」那個語意，所以 templates/
+	 * order-history.php 改用 subtotal，不是 total（同一個修法也用在
+	 * 後端 workflows/steps/lookup-order-status.ts）。
+	 */
 	public function get_customer_orders( string $token, int $limit = 100 ) {
 		return $this->api_request(
 			'GET',
@@ -934,7 +953,7 @@ class Neverland_Medusa_Client {
 			array(
 				'limit'  => $limit,
 				'order'  => '-created_at',
-				'fields' => 'id,display_id,metadata,email,total,currency_code,created_at,*items',
+				'fields' => 'id,display_id,status,metadata,email,total,subtotal,currency_code,created_at,*items',
 			),
 			$token
 		);
@@ -942,6 +961,18 @@ class Neverland_Medusa_Client {
 
 	public function transfer_cart_to_customer( string $cart_id, string $token ) {
 		return $this->api_request( 'POST', "/store/carts/{$cart_id}/customer", array(), array(), $token );
+	}
+
+	/**
+	 * 會員優惠券錢包——領取代碼、查自己的錢包（分成可使用／已使用／
+	 * 已失效三組）。見 [medusa_coupon_wallet] shortcode。
+	 */
+	public function claim_coupon( string $token, string $code ) {
+		return $this->api_request( 'POST', '/store/coupon-wallet/claim', array( 'code' => $code ), array(), $token );
+	}
+
+	public function list_coupon_wallet( string $token ) {
+		return $this->api_request( 'GET', '/store/coupon-wallet', array(), array(), $token );
 	}
 
 	/**
@@ -1004,14 +1035,39 @@ class Neverland_Medusa_Client {
 	 * needed — a visitor can click the link and confirm without being
 	 * logged in (Medusa's own route allows unauthenticated confirmation).
 	 */
+	/**
+	 * 2026-09-09：改打後端自己的 /store/customers/confirm-email-verification
+	 * （不再直接打 Medusa 內建的 /auth/verification/confirm）——那支內建
+	 * API 只確認驗證碼本身，不知道「顧客」這個概念，`email_verified_at`
+	 * 這個欄位要另外寫。舊寫法是這裡確認完，另外在 render_verify_email()
+	 * 裡「如果訪客當下剛好還有登入 session」才補寫這個欄位——訪客換一台
+	 * 裝置/瀏覽器點驗證信連結時這個補寫會靜靜被跳過，Email 就永遠卡在
+	 * 「本人信箱其實已驗證，但系統紀錄還是未驗證」。新的後端端點直接從
+	 * 驗證碼解回 email 去找顧客寫入，不依賴呼叫端有沒有 session，同時也
+	 * 會觸發訪客訂單自動歸戶（見後端 workflows/steps/reattach-guest-orders.ts）。
+	 *
+	 * 2026-09-10：修掉一個從那次改動就一直存在、從沒被抓到的真正的 bug——
+	 * 這裡改打 `/store/customers/...` 之後，最後一個參數（是否帶
+	 * `x-publishable-api-key`）忘了跟著從 `false` 改成 `true`。舊的
+	 * `/auth/verification/confirm` 不需要這個 header（Medusa 的 auth
+	 * 路由本來就不用），但換成 `/store/*` 路由之後就一定需要，缺了
+	 * 這個 header 每次都會直接被 Medusa 擋成
+	 * 「400 Publishable API key required」。這個 bug 讓「透過網站點驗證
+	 * 連結」這個路徑從那次改動之後就沒有真的成功過一次——用
+	 * `medusa exec` 或帶手動 header 的直接 API 呼叫測試完全測不出來，
+	 * 只有從真正的 WordPress 網站發出的請求才會踩到，這也是為什麼
+	 * 這麼久才被抓到（實際重現一次真實使用者回報「驗證碼無效」才挖出來，
+	 * 過程中一度誤判成信件連結被預先訪問消耗掉驗證碼——那個推論本身合理
+	 * 但不是這次的真正原因）。
+	 */
 	public function confirm_email_verification( string $code ) {
 		return $this->api_request(
 			'POST',
-			'/auth/verification/confirm',
+			'/store/customers/confirm-email-verification',
 			array( 'code' => $code, 'code_provider' => 'token' ),
 			array(),
 			'',
-			false
+			true
 		);
 	}
 
@@ -1023,6 +1079,28 @@ class Neverland_Medusa_Client {
 	 */
 	public function update_customer( string $token, array $payload ) {
 		return $this->api_request( 'POST', '/store/customers/me', $payload, array(), $token );
+	}
+
+	/**
+	 * 讓已登入會員直接更改密碼——這裡刻意不是呼叫 Medusa 內建的
+	 * /auth/customer/emailpass/update（那支只認忘記密碼流程專用的短效
+	 * token，一般登入拿到的 session token 打上去會被直接判定
+	 * `401 Invalid token`，實測過），而是打後端自己實作的
+	 * /store/customers/me/change-password（見 apps/backend 的
+	 * workflows/steps/change-customer-password.ts），由它在伺服器端驗證
+	 * 「目前密碼」是否正確、再真的更新密碼。
+	 */
+	public function change_password( string $token, string $current_password, string $new_password ) {
+		return $this->api_request(
+			'POST',
+			'/store/customers/me/change-password',
+			array(
+				'current_password' => $current_password,
+				'new_password'     => $new_password,
+			),
+			array(),
+			$token
+		);
 	}
 
 	public function list_addresses( string $token ) {
@@ -1062,6 +1140,27 @@ class Neverland_Medusa_Client {
 	}
 
 	/**
+	 * Resolves a guest-submitted "order code + checkout email" pair straight
+	 * to the order's current status — no login required, and unlike
+	 * lookup_order_by_code() above this works whether or not the order has
+	 * since been claimed to a member account (see the backend workflow's own
+	 * docblock for why the two are deliberately separate lookups). Always
+	 * returns `{order: {...}|null}` with a 200 — never a distinct error for
+	 * "wrong code" vs "wrong email" vs "no such order" (same non-enumeration
+	 * principle as request_password_reset()/lookup_order_by_code()).
+	 */
+	public function lookup_order_status( string $order_code, string $email ) {
+		return $this->api_request(
+			'POST',
+			'/store/order-status/lookup',
+			array(
+				'order_code' => $order_code,
+				'email'      => $email,
+			)
+		);
+	}
+
+	/**
 	 * Step 1 of claiming a guest order: asks Medusa's built-in order-transfer
 	 * workflow to request moving `$order_id` to the currently logged-in
 	 * member (`$token`). Medusa itself emails a confirmation link to the
@@ -1082,6 +1181,23 @@ class Neverland_Medusa_Client {
 	 */
 	public function accept_order_transfer( string $order_id, string $transfer_token ) {
 		return $this->api_request( 'POST', "/store/orders/{$order_id}/transfer/accept", array( 'token' => $transfer_token ) );
+	}
+
+	/**
+	 * Registers a "please cancel this order" request from a logged-in member
+	 * against one of their own orders. This does **not** cancel the order —
+	 * it only records the request and notifies admins via Medusa's admin
+	 * feed. The actual cancellation (and, for credit-card orders, the real
+	 * ECPay refund) only happens when an admin reviews the request in Medusa
+	 * and performs the native "Cancel order" action there (see the backend
+	 * route's own docblock, api/store/orders/[id]/request-cancellation).
+	 */
+	public function request_order_cancellation( string $token, string $order_id, string $reason = '' ) {
+		$body = array();
+		if ( '' !== $reason ) {
+			$body['reason'] = $reason;
+		}
+		return $this->api_request( 'POST', "/store/orders/{$order_id}/request-cancellation", $body, array(), $token );
 	}
 
 	/**

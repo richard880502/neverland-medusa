@@ -177,6 +177,29 @@ button.neverland-medusa-cart__remove[type="submit"]:hover {
 	cursor: pointer;
 	font-size: 0.85rem;
 	padding: 0;
+	/* 結帳頁（templates/checkout-form.php）這個按鈕直接是 li 的 flex
+	 * 子元素（沒有 class="...-form" 包一層），這裡讓它自己靠右對齊；
+	 * 購物車頁（templates/cart.php）該按鈕包在 form 裡，是 form 自己
+	 * 靠右（見上面 .neverland-medusa-cart__remove-coupon-form），這行
+	 * 對那個情境沒有作用，不衝突。 */
+	margin-left: auto;
+}
+
+/*
+ * 2026-09-11：結帳頁的折價券輸入（templates/checkout-form.php）——這裡
+ * 是跟「送出訂單」共用同一個 `<form>` 的普通 `<div>`（不是獨立表單，見
+ * checkout-form.php 該處的完整說明：獨立表單會因為瀏覽器不支援表單巢狀
+ * 而被擠到 `#order_review` 兩欄浮動版面外面），放在訂單明細表格跟付款
+ * 方式選擇中間，上下留一點間距跟其他區塊區隔開。
+ */
+.nvmd-order-review-coupon {
+	margin: 16px 0 24px;
+	padding-top: 16px;
+	border-top: 1px solid #e4e4e4;
+}
+
+.nvmd-order-review-coupon .neverland-medusa-cart__coupons {
+	margin-bottom: 12px;
 }
 
 .neverland-medusa-cart__shipping-form .woocommerce-shipping-methods {
@@ -291,6 +314,16 @@ button.neverland-medusa-cart__remove[type="submit"]:hover {
 	color: #294529;
 }
 
+.nvmd-verify-email {
+	max-width: 420px;
+	margin: 60px auto;
+	text-align: center;
+}
+
+.nvmd-verify-email form {
+	margin-top: 8px;
+}
+
 .neverland-medusa-member__forms {
 	display: grid;
 	grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -352,6 +385,236 @@ button.neverland-medusa-cart__remove[type="submit"]:hover {
 
 	.neverland-medusa-member__forms section {
 		padding: 20px;
+	}
+}
+
+/*
+ * 2026-09-09：「我的帳號」改成 WooCommerce 原生那種「左側選單＋右側內容」
+ * 兩欄版面（`.woocommerce-MyAccount-navigation` 的清單樣式、icon、
+ * is-active 底色都是佈景真的有的 CSS——見
+ * themes/oceanwp/assets/css/woo/woocommerce.css 的
+ * `.woocommerce-MyAccount-navigation ul li a:before` 那一段，這裡沿用
+ * class 名稱借用），但側邊欄跟內容區「並排」這個外層版面佈景沒有對應的
+ * 規則可借（那段邏輯其實在 WooCommerce 核心外掛自己的 css 裡，這個站
+ * WooCommerce 外掛整個停用，核心 css 沒被載入），所以外層排版是我們
+ * 自己補的 flex。
+ *
+ * 分頁切換不是真的 WooCommerce endpoint（那需要 rewrite rule，這個外掛
+ * 一路都刻意避開改 rewrite），而是同一個 /my-account/ 網址加
+ * `?nvmd_tab=orders` 這種 query string，跟這個頁面本來就有的
+ * `?nvmd_auth=register` 是同一種做法。
+ */
+.nvmd-account-layout {
+	display: flex;
+	align-items: flex-start;
+	gap: 32px;
+	max-width: 960px;
+	margin: 0 auto;
+}
+
+/*
+ * 2026-09-11：訂單記錄分頁桌機版加寬（使用者原話：「電腦版的訂單紀錄區域
+ * 我覺得可以再寬一些」）——只加在 orders 分頁（見 member-account.php
+ * `'orders' === $active_tab` 那個條件式 class），不影響總覽/會員資料/
+ * 更改密碼/收件地址其他分頁的寬度。手機版（767px 以下側邊欄跟內容改直向
+ * 堆疊）本來就受限於螢幕寬度，不用另外用 media query 排除。
+ */
+.nvmd-account-layout--wide-content {
+	max-width: 1100px;
+}
+
+.nvmd-account-layout--wide-content .nvmd-account-card {
+	max-width: none;
+}
+
+.nvmd-account-layout .woocommerce-MyAccount-navigation {
+	flex: 0 0 220px;
+	background: #fff;
+	border: 1px solid #ececec;
+	border-radius: 8px;
+	padding: 0 20px;
+}
+
+.nvmd-account-layout .woocommerce-MyAccount-navigation ul li a {
+	color: #333;
+	text-decoration: none;
+}
+
+.nvmd-account-layout .woocommerce-MyAccount-navigation ul li.is-active a {
+	font-weight: 600;
+}
+
+/* 登出用一個表單（跟站上其他狀態改變的動作一致，不是單純的連結），
+ * 用 button 重設樣式讓它跟旁邊的 <a> 視覺上是同一種清單項目。 */
+.nvmd-account-layout .woocommerce-MyAccount-navigation ul li form {
+	margin: 0;
+}
+
+.nvmd-account-layout .woocommerce-MyAccount-navigation ul li form button {
+	background: none;
+	border: none;
+	padding: 12px 0;
+	width: 100%;
+	text-align: left;
+	font-size: inherit;
+	font-family: inherit;
+	color: #333;
+	cursor: pointer;
+}
+
+.nvmd-account-layout .woocommerce-MyAccount-content {
+	flex: 1 1 auto;
+	min-width: 0;
+}
+
+@media (max-width: 767px) {
+	.nvmd-account-layout {
+		flex-direction: column;
+	}
+
+	.nvmd-account-layout .woocommerce-MyAccount-navigation {
+		flex-basis: auto;
+		width: 100%;
+	}
+}
+
+/*
+ * 2026-09-09：「我的帳號」已登入畫面重新排版——原本的版面是所有內容
+ * （姓名/Email/驗證通知/訂單記錄/會員資料表單/地址/登出)全部無區隔地
+ * 直向堆疊，沒有卡片容器、沒有分段，使用者反映「排版不太好看」。改成
+ * 跟頭部「會員中心」彈窗（panel-drawer.css 的 .nvmd-panel__content-wrap，
+ * 白底+陰影+圓角）同一套視覺語言的卡片容器，裡面用 border-bottom 分隔
+ * 出「頂部摘要」「訂單記錄」「會員資料」「更改密碼」「收件地址」幾個
+ * 段落，讓使用者一眼看出頁面的區塊結構，不用畫面出現前完全靠猜。
+ */
+.nvmd-account-card {
+	max-width: 720px;
+	margin: 0 auto;
+	background: #fff;
+	border: 1px solid #ececec;
+	border-radius: 8px;
+	box-shadow: 0 2px 12px rgba( 0, 0, 0, 0.06 );
+	overflow: hidden;
+}
+
+.nvmd-account-section {
+	padding: 28px 32px;
+	border-bottom: 1px solid #ececec;
+}
+
+.nvmd-account-section:last-child {
+	border-bottom: none;
+}
+
+.nvmd-account-section h2 {
+	margin: 0 0 16px;
+	font-size: 18px;
+}
+
+.nvmd-account-header {
+	display: flex;
+	align-items: flex-start;
+	justify-content: space-between;
+	gap: 16px;
+}
+
+.nvmd-account-header__identity p {
+	margin: 0 0 4px;
+}
+
+/*
+ * 2026-09-11：[medusa_coupon_wallet] 優惠券錢包頁——領取表單 + 三個分頁
+ * 清單（可使用／已使用／已失效)，套用跟其他帳號子頁面同一套
+ * `.nvmd-account-section` 卡片視覺，這裡只補清單本身跟已失效狀態的樣式。
+ */
+.nvmd-coupon-wallet__entries {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+}
+
+.nvmd-coupon-wallet__entries li {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	gap: 10px;
+	padding: 10px 0;
+	border-bottom: 1px solid #ececec;
+}
+
+.nvmd-coupon-wallet__entries li:last-child {
+	border-bottom: none;
+}
+
+.nvmd-coupon-wallet__desc {
+	color: #666;
+}
+
+.nvmd-coupon-wallet__date {
+	margin-left: auto;
+	font-size: 0.85rem;
+	color: #999;
+}
+
+.nvmd-account-header__name {
+	font-size: 17px;
+	font-weight: 600;
+}
+
+.nvmd-account-header__email {
+	color: #777;
+	font-size: 14px;
+}
+
+/* 登出移到頂部摘要區右上角，跟「更新資料」「儲存地址」這些主要動作
+ * 的視覺份量分開——這是次要動作，不需要跟表單的送出鈕搶視覺焦點。 */
+.nvmd-account-header__logout button {
+	background: none;
+	border: 1px solid #d4d4d4;
+	padding: 8px 16px;
+	font-size: 13px;
+	color: #555;
+	cursor: pointer;
+	white-space: nowrap;
+}
+
+.nvmd-account-header__logout button:hover {
+	border-color: #999;
+	color: #222;
+}
+
+/*
+ * 2026-09-09：Email 未驗證提醒——原本文字跟按鈕直接塞進同一行（表單只用
+ * `style="display:inline;"`），沒有間距，看起來像擠在一起。改成兩端對齊
+ * 的橫排（文字靠左、按鈕靠右），跟頭部姓名/登出按鈕同一種版面邏輯。
+ */
+/* 兩個 class 疊加提高優先度——OceanWP 的 .woocommerce-info 本身也帶
+ * `display: inline-block`，單一 class 選擇器的優先度打不贏它。 */
+.woocommerce-info.nvmd-account-notice {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 16px;
+	flex-wrap: wrap;
+}
+
+.nvmd-account-notice form {
+	flex-shrink: 0;
+}
+
+@media (max-width: 767px) {
+	.nvmd-account-card {
+		border-left: none;
+		border-right: none;
+		border-radius: 0;
+	}
+
+	.nvmd-account-section {
+		padding: 20px;
+	}
+
+	.nvmd-account-header {
+		flex-direction: column;
 	}
 }
 
@@ -439,4 +702,311 @@ button.neverland-medusa-cart__remove[type="submit"]:hover {
 	margin-top: 10px !important;
 	font-size: 0.85rem;
 	opacity: 0.85;
+}
+
+/*
+ * 2026-09-11：這個頁面的外層 `<div>` 本身沒有任何寬度限制，佈景的內容欄
+ * 又是滿版（跟 .neverland-medusa-order-history 同一個成因），導致桌機
+ * 寬螢幕下整塊內容貼齊左邊、右側留一大片空白，使用者反映「感覺必須得要
+ * 置中」。跟 .nvmd-account-card 借同一個「max-width + margin auto」置中
+ * 寫法。
+ */
+.neverland-medusa-order-status {
+	max-width: 720px;
+	margin: 0 auto;
+}
+
+/**
+ * [medusa_order_status] 訪客訂單查詢頁——表單本身借用 WooCommerce 的
+ * woocommerce-form/-Input/-button class（跟這個外掛其他表單同一套做法），
+ * 這裡只需要處理查詢結果那塊自訂結構。
+ */
+.nvmd-order-status__intro {
+	margin-bottom: 20px;
+}
+
+/* 2026-09-11：已登入會員從訂單記錄點進來時，用這個取代上面整組查詢表單
+ * （見 templates/order-status.php 的 $is_logged_in 分支）。 */
+.nvmd-order-status__back {
+	margin-bottom: 20px;
+}
+
+.nvmd-order-status__form {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0 20px;
+	align-items: flex-end;
+	margin-bottom: 24px;
+}
+
+.nvmd-order-status__result {
+	margin-top: 30px;
+	padding-top: 24px;
+	border-top: 1px solid #e4e4e4;
+}
+
+/*
+ * 2026-09-11：標題／訂單編號＋日期的版面，照使用者用 Claude in Chrome
+ * 連上他自己 Apple 帳號截圖給我看的真實訂單詳細頁排版——大標題靠左，
+ * 訂單編號＋下達日期是右側對齊的小字區塊。手機寬度改直向堆疊，編號/日期
+ * 改回靠左（跟標題對齊，右對齊在窄螢幕看起來像排版錯誤）。
+ */
+.nvmd-order-status__header {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: space-between;
+	align-items: flex-start;
+	gap: 8px 20px;
+	margin-bottom: 20px;
+}
+
+.nvmd-order-status__header h3 {
+	margin: 0;
+}
+
+.nvmd-order-status__meta {
+	text-align: right;
+	font-size: 0.85rem;
+	color: #767676;
+}
+
+.nvmd-order-status__meta p {
+	margin: 0 0 2px;
+}
+
+@media (max-width: 480px) {
+	.nvmd-order-status__meta {
+		text-align: left;
+	}
+}
+
+/*
+ * 2026-09-11：出貨進度條，參考 Apple 官網訂單查詢頁的四階段設計（使用者
+ * 提供截圖指定的樣式）——大標題+日期、一條填色進度線、四個階段名稱，
+ * 目前階段（含之前已達成的階段）用深色粗體，還沒到的階段用淺灰色。
+ * 階段名稱本身（超商取貨 vs 宅配用不同名稱）由後端決定，這裡只負責畫。
+ *
+ * 顏色刻意不照抄 Apple 原本的藍/綠色——直接從正式站量過
+ * `.woocommerce-button.button` 這個佈景既有按鈕的實際顏色
+ * （`rgb(38, 38, 34)` / `#262622`，偏橄欖色的深黑，不是純黑）拿來當
+ * 「目前/已達成階段」的顏色，讓這個進度條看起來像是這個網站原本就有的
+ * 元件，不是貼上去的外來樣式；字體不特別指定，跟著佈景的 Open Sans
+ * 走即可。
+ */
+.nvmd-order-progress {
+	margin: 20px 0 28px;
+}
+
+.nvmd-order-progress__headline {
+	font-size: 22px;
+	font-weight: 700;
+	color: #262622;
+	margin: 0 0 16px;
+}
+
+.nvmd-order-progress__bar {
+	position: relative;
+	width: 100%;
+	height: 4px;
+	background: #e2e0da;
+	border-radius: 2px;
+	overflow: hidden;
+}
+
+.nvmd-order-progress__fill {
+	position: absolute;
+	top: 0;
+	left: 0;
+	height: 100%;
+	background: #262622;
+	border-radius: 2px;
+	transition: width 0.3s ease;
+}
+
+.nvmd-order-progress__labels {
+	display: flex;
+	justify-content: space-between;
+	margin-top: 10px;
+	gap: 8px;
+}
+
+.nvmd-order-progress__label {
+	font-size: 13px;
+	color: #9a968c;
+	flex: 1 1 0;
+}
+
+.nvmd-order-progress__label:last-child {
+	text-align: right;
+	flex: 0 0 auto;
+}
+
+.nvmd-order-progress__label--active {
+	color: #262622;
+	font-weight: 600;
+}
+
+@media (max-width: 600px) {
+	.nvmd-order-progress__headline {
+		font-size: 18px;
+	}
+
+	.nvmd-order-progress__labels {
+		flex-wrap: wrap;
+	}
+
+	.nvmd-order-progress__label {
+		flex: 1 1 45%;
+	}
+
+	.nvmd-order-progress__label:last-child {
+		text-align: left;
+		flex: 1 1 45%;
+	}
+}
+
+.nvmd-order-status__summary {
+	width: 100%;
+	border-collapse: collapse;
+	margin: 16px 0 24px;
+}
+
+.nvmd-order-status__summary th,
+.nvmd-order-status__summary td {
+	padding: 8px 12px;
+	text-align: left;
+	border-bottom: 1px solid #eee;
+}
+
+.nvmd-order-status__summary th {
+	width: 30%;
+	color: #666;
+	font-weight: 600;
+}
+
+.nvmd-order-status__items {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+}
+
+.nvmd-order-status__item {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	padding: 10px 0;
+	border-bottom: 1px solid #eee;
+}
+
+.nvmd-order-status__item img {
+	width: 48px;
+	height: 48px;
+	object-fit: cover;
+	flex-shrink: 0;
+}
+
+.nvmd-order-status__item-title {
+	flex-grow: 1;
+}
+
+.nvmd-order-status__item-qty {
+	color: #666;
+	flex-shrink: 0;
+}
+
+/*
+ * 2026-09-11：[medusa_order_history] 是獨立頁面（跟 /my-account/ 那組
+ * 有側邊欄的 .nvmd-account-layout 是兩回事，見該處說明），外層
+ * `.neverland-medusa-order-history` 本身沒有寬度限制，桌機寬螢幕下表格
+ * 貼齊左邊、右側留白，跟查詢訂單狀態頁（.neverland-medusa-order-status）
+ * 同一個成因、同一個置中寫法。表格欄位比較多，寬度抓寬一點、跟
+ * .nvmd-account-layout 同一個 960px，斷點也維持跟下面響應式表格一致的
+ * 767px。
+ */
+.neverland-medusa-order-history {
+	max-width: 960px;
+	margin: 0 auto;
+}
+
+/*
+ * 2026-09-09：訂單記錄表格（templates/order-history.php）借用的是
+ * WooCommerce 真正的 class 名稱（`shop_table_responsive`、每個 `<td>`
+ * 也都照慣例帶了 `data-title` 屬性），但「小螢幕把表格轉成一欄一筆、
+ * 用 data-title 當標籤」這段響應式規則其實在 WooCommerce 核心外掛自己的
+ * css 裡——這個站 WooCommerce 外掛整個停用，核心 css 沒被載入，所以
+ * `data-title` 屬性雖然都乖乖輸出了，卻沒有任何 CSS 真的去讀它。跟
+ * 上面「我的帳號」兩欄版面同一個成因，這裡一樣自己補、抄的是 WooCommerce
+ * 官方那份大家最熟悉的響應式表格寫法。斷點跟上面 `.nvmd-account-layout`
+ * 用同一個 767px，理由相同（跟側邊欄一起收合）。
+ *
+ * 沒補這段之前的兩個實測問題：(1) 「商品」欄沒有寬度限制，遇到長商品
+ * 名稱會把「動作」欄擠到只剩幾十 px，裡面的「要求取消訂單」按鈕文字被迫
+ * 逐字換行、擠成一團；(2) 手機寬度下五欄硬擠在 375px 內，「商品」欄被
+ * 壓到 50px 上下，中文字變成一行一個字，「動作」欄的按鈕幾乎被擠出可視
+ * 範圍外。
+ *
+ * 2026-09-09 修正：上面第一版把 `white-space: nowrap` 直接下在整個
+ * `.woocommerce-orders-table__cell-order-actions`（`<td>`），這個屬性會
+ * 往下繼承——按下「要求取消訂單」展開 `<details>` 裡的表單（含
+ * textarea、送出按鈕）之後，整包表單內容全部被禁止換行，瀏覽器為了塞下
+ * 這些「不准換行」的內容，把整個表格撐寬、擠壓同一列其他欄位（訂單編號/
+ * 日期/商品全部被壓縮甚至換行），textarea 視覺上還會溢出到表格外——
+ * 實測重現過。nowrap 真正只需要下在收合狀態的短按鈕文字上，展開後的表單
+ * 本來就该正常換行、多行顯示，兩者不能共用同一個屬性來源。
+ */
+.woocommerce-orders-table__cell-order-number {
+	white-space: nowrap;
+}
+
+.woocommerce-orders-table__cell-order-items {
+	max-width: 220px;
+	word-break: break-word;
+}
+
+.woocommerce-orders-table__cell-order-actions summary {
+	white-space: nowrap;
+}
+
+.neverland-medusa-request-cancellation[open] {
+	white-space: normal;
+	max-width: 220px;
+}
+
+@media (max-width: 767px) {
+	.woocommerce-orders-table.shop_table_responsive thead {
+		display: none;
+	}
+
+	.woocommerce-orders-table.shop_table_responsive tr {
+		display: block;
+		margin-bottom: 12px;
+		border: 1px solid #ececec;
+		border-radius: 8px;
+		padding: 4px 12px;
+	}
+
+	.woocommerce-orders-table.shop_table_responsive td {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 12px;
+		max-width: none;
+		white-space: normal;
+		text-align: right;
+		padding: 10px 0;
+		border: none;
+		border-bottom: 1px dashed #eee;
+	}
+
+	.woocommerce-orders-table.shop_table_responsive td:last-child {
+		border-bottom: none;
+	}
+
+	.woocommerce-orders-table.shop_table_responsive td::before {
+		content: attr(data-title);
+		flex-shrink: 0;
+		text-align: left;
+		font-weight: 600;
+		color: #666;
+	}
 }

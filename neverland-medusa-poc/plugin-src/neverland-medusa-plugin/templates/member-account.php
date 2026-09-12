@@ -35,6 +35,8 @@ $messages = array(
 	'address_saved'        => __( '地址已儲存。', 'neverland-medusa' ),
 	'address_deleted'      => __( '地址已刪除。', 'neverland-medusa' ),
 	'order_claim_submitted' => __( '若該訂單與 Email 相符，認領連結已寄至該筆訂單的原始信箱。', 'neverland-medusa' ),
+	'password_changed'     => __( '密碼已更新。', 'neverland-medusa' ),
+	'coupon_claimed'       => __( '優惠券已加入您的錢包。', 'neverland-medusa' ),
 );
 ?>
 <div class="woocommerce woocommerce-account neverland-medusa-member">
@@ -45,58 +47,140 @@ $messages = array(
 	<?php endif; ?>
 
 	<?php if ( $customer ) : ?>
-		<div class="woocommerce-MyAccount-content">
-			<h2><?php esc_html_e( '會員中心', 'neverland-medusa' ); ?></h2>
-			<p>
-				<?php
-				echo esc_html(
-					sprintf(
-						/* translators: %s customer display name */
-						__( '%s，您好！', 'neverland-medusa' ),
-						trim( ( $customer['first_name'] ?? '' ) . ' ' . ( $customer['last_name'] ?? '' ) ) ?: ( $customer['email'] ?? '' )
-					)
-				);
-				?>
-			</p>
-			<p><?php echo esc_html( $customer['email'] ?? '' ); ?></p>
+		<?php
+		$valid_tabs = array( 'dashboard', 'orders', 'coupons', 'profile', 'password', 'addresses' );
+		$active_tab = isset( $_GET['nvmd_tab'] ) ? sanitize_key( wp_unslash( $_GET['nvmd_tab'] ) ) : 'dashboard'; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only tab selector, not a state change.
+		if ( ! in_array( $active_tab, $valid_tabs, true ) ) {
+			$active_tab = 'dashboard';
+		}
 
-			<?php if ( empty( $customer['metadata']['email_verified_at'] ) ) : ?>
-				<div class="woocommerce-info" role="alert">
-					<?php esc_html_e( '您的 Email 尚未驗證。', 'neverland-medusa' ); ?>
-					<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" style="display:inline;">
-						<input type="hidden" name="action" value="<?php echo esc_attr( Neverland_Medusa_Member_Controller::RESEND_VERIFICATION_ACTION ); ?>" />
-						<input type="hidden" name="redirect_to" value="<?php echo esc_url( $redirect_to ); ?>" />
-						<?php wp_nonce_field( Neverland_Medusa_Member_Controller::RESEND_VERIFICATION_ACTION, Neverland_Medusa_Member_Controller::NONCE_FIELD ); ?>
-						<button type="submit" class="woocommerce-button button"><?php esc_html_e( '重新寄送驗證信', 'neverland-medusa' ); ?></button>
-					</form>
-					<p class="nvmd-auth-switch">已經有帳號？ <a href="<?php echo esc_url( home_url( '/my-account/' ) ); ?>">返回登入</a></p>
-			</div>
-			<?php endif; ?>
+		$tab_url = function ( string $tab ) {
+			return add_query_arg( 'nvmd_tab', $tab, home_url( '/my-account/' ) );
+		};
 
-			<?php echo do_shortcode( '[medusa_order_history]' ); ?>
+		$tab_labels = array(
+			'dashboard' => __( '總覽', 'neverland-medusa' ),
+			'orders'    => __( '訂單記錄', 'neverland-medusa' ),
+			'coupons'   => __( '優惠券', 'neverland-medusa' ),
+			'profile'   => __( '會員資料', 'neverland-medusa' ),
+			'password'  => __( '更改密碼', 'neverland-medusa' ),
+			'addresses' => __( '收件地址', 'neverland-medusa' ),
+		);
+		?>
+		<div class="nvmd-account-layout<?php echo 'orders' === $active_tab ? ' nvmd-account-layout--wide-content' : ''; ?>">
+			<nav class="woocommerce-MyAccount-navigation">
+				<ul>
+					<?php foreach ( $tab_labels as $tab_key => $label ) : ?>
+						<li class="woocommerce-MyAccount-navigation-link woocommerce-MyAccount-navigation-link--<?php echo 'dashboard' === $tab_key ? 'dashboard' : ( 'orders' === $tab_key ? 'orders' : ( 'addresses' === $tab_key ? 'edit-address' : 'edit-account' ) ); ?><?php echo $active_tab === $tab_key ? ' is-active' : ''; ?>">
+							<a href="<?php echo esc_url( $tab_url( $tab_key ) ); ?>"><?php echo esc_html( $label ); ?></a>
+						</li>
+					<?php endforeach; ?>
+					<li class="woocommerce-MyAccount-navigation-link woocommerce-MyAccount-navigation-link--customer-logout">
+						<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+							<input type="hidden" name="action" value="<?php echo esc_attr( Neverland_Medusa_Member_Controller::LOGOUT_ACTION ); ?>" />
+							<input type="hidden" name="redirect_to" value="<?php echo esc_url( $redirect_to ); ?>" />
+							<?php wp_nonce_field( Neverland_Medusa_Member_Controller::LOGOUT_ACTION, Neverland_Medusa_Member_Controller::NONCE_FIELD ); ?>
+							<button type="submit"><?php esc_html_e( '登出', 'neverland-medusa' ); ?></button>
+						</form>
+					</li>
+				</ul>
+			</nav>
 
-			<h2 id="nvmd-profile"><?php esc_html_e( '會員資料', 'neverland-medusa' ); ?></h2>
-			<form class="woocommerce-EditAccountForm edit-account" method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
-				<input type="hidden" name="action" value="<?php echo esc_attr( Neverland_Medusa_Member_Controller::UPDATE_PROFILE_ACTION ); ?>" />
-				<input type="hidden" name="redirect_to" value="<?php echo esc_url( $redirect_to ); ?>" />
-				<?php wp_nonce_field( Neverland_Medusa_Member_Controller::UPDATE_PROFILE_ACTION, Neverland_Medusa_Member_Controller::NONCE_FIELD ); ?>
-				<p class="woocommerce-form-row woocommerce-form-row--first form-row form-row-first">
-					<label for="first_name"><?php esc_html_e( '名字', 'neverland-medusa' ); ?></label>
-					<input type="text" class="woocommerce-Input woocommerce-Input--text input-text" id="first_name" name="first_name" value="<?php echo esc_attr( $customer['first_name'] ?? '' ); ?>" autocomplete="given-name" required />
-				</p>
-				<p class="woocommerce-form-row woocommerce-form-row--last form-row form-row-last">
-					<label for="last_name"><?php esc_html_e( '姓氏', 'neverland-medusa' ); ?></label>
-					<input type="text" class="woocommerce-Input woocommerce-Input--text input-text" id="last_name" name="last_name" value="<?php echo esc_attr( $customer['last_name'] ?? '' ); ?>" autocomplete="family-name" />
-				</p>
-				<p class="woocommerce-form-row woocommerce-form-row--wide form-row form-row-wide">
-					<label for="phone"><?php esc_html_e( '電話', 'neverland-medusa' ); ?></label>
-					<input type="tel" class="woocommerce-Input woocommerce-Input--text input-text" id="phone" name="phone" value="<?php echo esc_attr( $customer['phone'] ?? '' ); ?>" autocomplete="tel" />
-				</p>
-				<p>
-					<button type="submit" class="woocommerce-Button button"><?php esc_html_e( '更新資料', 'neverland-medusa' ); ?></button>
-				</p>
-			</form>
+			<div class="woocommerce-MyAccount-content nvmd-account-card">
+				<?php if ( 'dashboard' === $active_tab ) : ?>
+					<div class="nvmd-account-section nvmd-account-header">
+						<div class="nvmd-account-header__identity">
+							<p class="nvmd-account-header__name">
+								<?php
+								echo esc_html(
+									sprintf(
+										/* translators: %s customer display name */
+										__( '%s，您好！', 'neverland-medusa' ),
+										trim( ( $customer['first_name'] ?? '' ) . ' ' . ( $customer['last_name'] ?? '' ) ) ?: ( $customer['email'] ?? '' )
+									)
+								);
+								?>
+							</p>
+							<p class="nvmd-account-header__email"><?php echo esc_html( $customer['email'] ?? '' ); ?></p>
+						</div>
+					</div>
 
+					<?php if ( empty( $customer['metadata']['email_verified_at'] ) ) : ?>
+						<div class="nvmd-account-section">
+							<div class="woocommerce-info nvmd-account-notice" role="alert">
+								<span><?php esc_html_e( '您的 Email 尚未驗證。', 'neverland-medusa' ); ?></span>
+								<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+									<input type="hidden" name="action" value="<?php echo esc_attr( Neverland_Medusa_Member_Controller::RESEND_VERIFICATION_ACTION ); ?>" />
+									<input type="hidden" name="redirect_to" value="<?php echo esc_url( $redirect_to ); ?>" />
+									<?php wp_nonce_field( Neverland_Medusa_Member_Controller::RESEND_VERIFICATION_ACTION, Neverland_Medusa_Member_Controller::NONCE_FIELD ); ?>
+									<button type="submit" class="woocommerce-button button"><?php esc_html_e( '重新寄送驗證信', 'neverland-medusa' ); ?></button>
+								</form>
+							</div>
+						</div>
+					<?php endif; ?>
+
+				<?php elseif ( 'orders' === $active_tab ) : ?>
+					<div class="nvmd-account-section">
+						<?php echo do_shortcode( '[medusa_order_history]' ); ?>
+					</div>
+
+				<?php elseif ( 'coupons' === $active_tab ) : ?>
+					<div class="nvmd-account-section">
+						<?php echo do_shortcode( '[medusa_coupon_wallet]' ); ?>
+					</div>
+
+				<?php elseif ( 'profile' === $active_tab ) : ?>
+					<div class="nvmd-account-section">
+						<h2 id="nvmd-profile"><?php esc_html_e( '會員資料', 'neverland-medusa' ); ?></h2>
+						<form class="woocommerce-EditAccountForm edit-account" method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+							<input type="hidden" name="action" value="<?php echo esc_attr( Neverland_Medusa_Member_Controller::UPDATE_PROFILE_ACTION ); ?>" />
+							<input type="hidden" name="redirect_to" value="<?php echo esc_url( $redirect_to ); ?>" />
+							<?php wp_nonce_field( Neverland_Medusa_Member_Controller::UPDATE_PROFILE_ACTION, Neverland_Medusa_Member_Controller::NONCE_FIELD ); ?>
+							<p class="woocommerce-form-row woocommerce-form-row--first form-row form-row-first">
+								<label for="first_name"><?php esc_html_e( '名字', 'neverland-medusa' ); ?></label>
+								<input type="text" class="woocommerce-Input woocommerce-Input--text input-text" id="first_name" name="first_name" value="<?php echo esc_attr( $customer['first_name'] ?? '' ); ?>" autocomplete="given-name" required />
+							</p>
+							<p class="woocommerce-form-row woocommerce-form-row--last form-row form-row-last">
+								<label for="last_name"><?php esc_html_e( '姓氏', 'neverland-medusa' ); ?></label>
+								<input type="text" class="woocommerce-Input woocommerce-Input--text input-text" id="last_name" name="last_name" value="<?php echo esc_attr( $customer['last_name'] ?? '' ); ?>" autocomplete="family-name" />
+							</p>
+							<p class="woocommerce-form-row woocommerce-form-row--wide form-row form-row-wide">
+								<label for="phone"><?php esc_html_e( '電話', 'neverland-medusa' ); ?></label>
+								<input type="tel" class="woocommerce-Input woocommerce-Input--text input-text" id="phone" name="phone" value="<?php echo esc_attr( $customer['phone'] ?? '' ); ?>" autocomplete="tel" />
+							</p>
+							<p>
+								<button type="submit" class="woocommerce-Button button"><?php esc_html_e( '更新資料', 'neverland-medusa' ); ?></button>
+							</p>
+						</form>
+					</div>
+
+				<?php elseif ( 'password' === $active_tab ) : ?>
+					<div class="nvmd-account-section">
+						<h2 id="nvmd-password"><?php esc_html_e( '更改密碼', 'neverland-medusa' ); ?></h2>
+						<form class="woocommerce-EditAccountForm" method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+							<input type="hidden" name="action" value="<?php echo esc_attr( Neverland_Medusa_Member_Controller::UPDATE_PASSWORD_ACTION ); ?>" />
+							<input type="hidden" name="redirect_to" value="<?php echo esc_url( $redirect_to ); ?>" />
+							<?php wp_nonce_field( Neverland_Medusa_Member_Controller::UPDATE_PASSWORD_ACTION, Neverland_Medusa_Member_Controller::NONCE_FIELD ); ?>
+							<p class="woocommerce-form-row woocommerce-form-row--wide form-row form-row-wide">
+								<label for="current_password"><?php esc_html_e( '目前密碼', 'neverland-medusa' ); ?></label>
+								<input type="password" class="woocommerce-Input woocommerce-Input--text input-text" id="current_password" name="current_password" autocomplete="current-password" required />
+							</p>
+							<p class="woocommerce-form-row woocommerce-form-row--first form-row form-row-first">
+								<label for="new_password"><?php esc_html_e( '新密碼（至少 8 個字元）', 'neverland-medusa' ); ?></label>
+								<input type="password" class="woocommerce-Input woocommerce-Input--text input-text" id="new_password" name="new_password" autocomplete="new-password" minlength="8" required />
+							</p>
+							<p class="woocommerce-form-row woocommerce-form-row--last form-row form-row-last">
+								<label for="new_password_confirm"><?php esc_html_e( '再次輸入新密碼', 'neverland-medusa' ); ?></label>
+								<input type="password" class="woocommerce-Input woocommerce-Input--text input-text" id="new_password_confirm" name="new_password_confirm" autocomplete="new-password" minlength="8" required />
+							</p>
+							<p>
+								<button type="submit" class="woocommerce-Button button"><?php esc_html_e( '更改密碼', 'neverland-medusa' ); ?></button>
+							</p>
+						</form>
+					</div>
+
+				<?php else : ?>
+					<div class="nvmd-account-section">
 			<h2><?php esc_html_e( '收件地址', 'neverland-medusa' ); ?></h2>
 			<?php if ( ! empty( $addresses ) ) : ?>
 				<div class="addresses">
@@ -212,14 +296,10 @@ $messages = array(
 					</p>
 				</form>
 			</details>
-
-			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
-				<input type="hidden" name="action" value="<?php echo esc_attr( Neverland_Medusa_Member_Controller::LOGOUT_ACTION ); ?>" />
-				<input type="hidden" name="redirect_to" value="<?php echo esc_url( $redirect_to ); ?>" />
-				<?php wp_nonce_field( Neverland_Medusa_Member_Controller::LOGOUT_ACTION, Neverland_Medusa_Member_Controller::NONCE_FIELD ); ?>
-				<button type="submit" class="woocommerce-Button button"><?php esc_html_e( '登出', 'neverland-medusa' ); ?></button>
-			</form>
+			</div>
+			<?php endif; ?>
 		</div>
+	</div>
 	<?php else : ?>
 		<?php $register_view = isset( $_GET['nvmd_auth'] ) && 'register' === sanitize_key( wp_unslash( $_GET['nvmd_auth'] ) ); ?>
 		<div id="customer_login" class="nvmd-auth-single">

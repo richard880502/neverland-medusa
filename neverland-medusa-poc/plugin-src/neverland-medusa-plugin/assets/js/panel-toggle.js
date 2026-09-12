@@ -24,6 +24,39 @@
 			return;
 		}
 
+		if ( id === 'nvmd-member-popup' && panel.dataset.memberEndpoint ) {
+			var body = panel.querySelector( '.nvmd-panel__body' );
+			body.innerHTML = '<p role="status">正在確認會員狀態…</p>';
+
+			// 登入/註冊失敗後，admin-post.php 會把 ?nvmd_member_notice=error&nvmd_member_msg=...
+			// 帶回目前頁面的網址列——但這個 AJAX 端點打的是完全不同的
+			// admin-ajax.php URL，PHP 那邊看不到目前頁面網址列的參數，
+			// 所以要自己從 location.search 讀出來，轉成 notice/msg 這兩個
+			// 較短的參數名附加到 fetch 網址上（對應 functions.php 的
+			// neverland_medusa_render_member_panel() 讀的 $_GET 鍵名）。
+			var endpoint = panel.dataset.memberEndpoint;
+			var pageParams = new URLSearchParams( window.location.search );
+			var pageNotice = pageParams.get( 'nvmd_member_notice' );
+			var pageMsg = pageParams.get( 'nvmd_member_msg' );
+			if ( pageNotice ) {
+				var extra = new URLSearchParams();
+				extra.set( 'notice', pageNotice );
+				if ( pageMsg ) {
+					extra.set( 'msg', pageMsg );
+				}
+				endpoint += ( endpoint.indexOf( '?' ) === -1 ? '?' : '&' ) + extra.toString();
+			}
+
+			fetch( endpoint, { credentials: 'same-origin', cache: 'no-store' } )
+				.then( function ( response ) { if ( ! response.ok ) throw new Error(); return response.json(); } )
+				.then( function ( result ) {
+					if ( ! result.success ) throw new Error();
+					body.innerHTML = result.data.html;
+					panel.querySelector( '.nvmd-panel__title' ).textContent = result.data.logged_in ? '會員中心' : '登入或建立會員';
+				} )
+				.catch( function () { body.innerHTML = '<p role="alert">暫時無法確認會員狀態，請關閉後再試。</p>'; } );
+		}
+
 		// 一次只開一個面板——先關掉其他還開著的。
 		document.querySelectorAll( '.nvmd-panel.is-open' ).forEach( function ( other ) {
 			if ( other !== panel ) {
@@ -139,10 +172,19 @@
 		} );
 	}
 
+	function openMemberPanelIfNoticed() {
+		var params = new URLSearchParams( window.location.search );
+		if ( params.get( 'nvmd_member_notice' ) && getPanel( 'nvmd-member-popup' ) ) {
+			openPanel( 'nvmd-member-popup' );
+		}
+	}
+
 	if ( document.readyState === 'loading' ) {
 		document.addEventListener( 'DOMContentLoaded', openPanelsWithNotices );
+		document.addEventListener( 'DOMContentLoaded', openMemberPanelIfNoticed );
 	} else {
 		openPanelsWithNotices();
+		openMemberPanelIfNoticed();
 	}
 
 	window.NeverlandPanelToggle = { open: openPanel, close: closePanel };

@@ -334,3 +334,37 @@ add_filter( 'wp_redirect', function ( $location ) {
  }
  return $location;
 } );
+
+/** Read-only, uncached session-aware member menu. No tokens leave the server. */
+function neverland_medusa_render_member_panel() {
+ nocache_headers();
+ $session = new Neverland_Medusa_Member_Session();
+ $token = $session->get_token();
+ $account_url = home_url( '/my-account/' );
+ ob_start();
+ if ( $token ) {
+  echo '<p class="nvmd-member-intro">歡迎回到 Neverland。您已登入，可查看訂單與管理會員資料。</p>';
+  echo '<nav class="nvmd-member-links" aria-label="會員快捷連結"><a href="' . esc_url( $account_url ) . '">我的訂單 ↗</a><a href="' . esc_url( $account_url . '#nvmd-profile' ) . '">個人資料 ↗</a></nav>';
+  echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" class="nvmd-member-logout">';
+  echo '<input type="hidden" name="action" value="' . esc_attr( Neverland_Medusa_Member_Controller::LOGOUT_ACTION ) . '">';
+  echo '<input type="hidden" name="redirect_to" value="' . esc_url( home_url( '/' ) ) . '">';
+  wp_nonce_field( Neverland_Medusa_Member_Controller::LOGOUT_ACTION, Neverland_Medusa_Member_Controller::NONCE_FIELD );
+  echo '<button type="submit">登出</button></form>';
+ } else {
+  $redirect_to = home_url( '/' );
+  // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only display of a notice already sanitized by the wp_redirect filter below; no state change here.
+  $notice = isset( $_GET['notice'] ) ? sanitize_key( wp_unslash( $_GET['notice'] ) ) : '';
+  // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+  $notice_msg = isset( $_GET['msg'] ) ? sanitize_text_field( wp_unslash( $_GET['msg'] ) ) : '';
+  include NEVERLAND_MEDUSA_PATH . 'templates/partials/login-popup.php';
+ }
+ wp_send_json_success( array( 'html' => ob_get_clean(), 'logged_in' => (bool) $token ) );
+}
+add_action( 'wp_ajax_nvmd_member_panel', 'neverland_medusa_render_member_panel' );
+add_action( 'wp_ajax_nopriv_nvmd_member_panel', 'neverland_medusa_render_member_panel' );
+add_action( 'template_redirect', function () {
+ if ( isset( $_COOKIE['nvmd_member_session'] ) || is_page( 'my-account' ) ) {
+  if ( ! defined( 'DONOTCACHEPAGE' ) ) define( 'DONOTCACHEPAGE', true );
+  nocache_headers();
+ }
+}, 0 );
