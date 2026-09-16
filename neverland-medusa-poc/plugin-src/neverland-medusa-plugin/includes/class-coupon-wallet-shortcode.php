@@ -17,6 +17,20 @@ class Neverland_Coupon_Wallet_Shortcode {
 	public function render(): string {
 		wp_enqueue_style( 'neverland-medusa-widget' );
 
+		// 可使用／已使用／已失效三個分頁改成點擊切換（不佔三倍版面高度)，
+		// 沿用 class-member-popup-widget.php 已經在用的 panel-toggle.js
+		// `data-nvmd-tab`/`data-nvmd-tab-panel` 這套腳本，不是另外寫一份。
+		// 站台頁首本來就有 Member Popup 這個 Elementor widget 會載入同一支
+		// 腳本，但這裡直接掛號、不假設頁首一定在——同一個 handle 只會真的
+		// 送出一次，wp_enqueue_script 本身會處理重複註冊。
+		wp_enqueue_script(
+			'neverland-medusa-panel-toggle',
+			NEVERLAND_MEDUSA_URL . 'assets/js/panel-toggle.js',
+			array(),
+			(string) filemtime( NEVERLAND_MEDUSA_PATH . 'assets/js/panel-toggle.js' ),
+			true
+		);
+
 		$session = new Neverland_Medusa_Member_Session();
 		$token   = $session->get_token();
 

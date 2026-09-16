@@ -526,7 +526,57 @@ button.neverland-medusa-cart__remove[type="submit"]:hover {
  * 2026-09-11：[medusa_coupon_wallet] 優惠券錢包頁——領取表單 + 三個分頁
  * 清單（可使用／已使用／已失效)，套用跟其他帳號子頁面同一套
  * `.nvmd-account-section` 卡片視覺，這裡只補清單本身跟已失效狀態的樣式。
+ *
+ * 2026-09-12：領取表單的輸入框+按鈕改用 flex 排在同一列並置中對齊
+ * （原本是兩個各自獨立的 `<p>`,按鈕沒有跟著輸入框對齊)；三個分頁清單
+ * 也從「上下堆疊、一次全部顯示」改成用 `.nvmd-tabs` 點擊切換——共用
+ * panel-toggle.js 原本就有的 `data-nvmd-tab`/`data-nvmd-tab-panel` 腳本
+ * （該腳本原本只服務登入/註冊彈窗的 `.nvmd-panel`,已把選取範圍放寬到
+ * 任何掛 `data-nvmd-tabs` 的一般頁面區塊),視覺仿照 panel-drawer.css 裡
+ * `.nvmd-panel__tab` 那組底線分頁的既有樣式，但獨立成通用類別，因為這裡
+ * 沒有載入 panel-drawer.css。
  */
+.nvmd-coupon-wallet__claim-row {
+	display: flex;
+	align-items: stretch;
+	gap: 12px;
+	max-width: 420px;
+}
+
+.nvmd-coupon-wallet__claim-row .input-text {
+	flex: 1;
+	margin: 0;
+}
+
+.nvmd-coupon-wallet__claim-row button {
+	flex-shrink: 0;
+	margin: 0;
+}
+
+.nvmd-tabs {
+	display: flex;
+	gap: 8px;
+	margin-bottom: 20px;
+	border-bottom: 1px solid #eee;
+}
+
+.nvmd-tabs__tab {
+	background: none;
+	border: none;
+	border-bottom: 2px solid transparent;
+	padding: 10px 4px;
+	cursor: pointer;
+	font-size: 15px;
+	font-family: "Open Sans", sans-serif;
+	color: #767676;
+}
+
+.nvmd-tabs__tab.is-active {
+	color: #8c7e17;
+	border-bottom-color: #8c7e17;
+	font-weight: 600;
+}
+
 .nvmd-coupon-wallet__entries {
 	list-style: none;
 	margin: 0;

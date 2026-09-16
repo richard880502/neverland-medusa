@@ -1,8 +1,11 @@
 /**
  * Generic open/close chrome shared by the cart drawer and member popup
  * panels — mutual exclusivity (opening one closes the other), overlay
- * click / close button / Esc to dismiss, and a small tab toggle for the
- * member popup's login/register switch.
+ * click / close button / Esc to dismiss — plus a small click-to-switch tab
+ * toggle (`data-nvmd-tab`/`data-nvmd-tab-panel`) reused both by the member
+ * popup's login/register switch (scoped to its `.nvmd-panel`) and by any
+ * ordinary page section that opts in via `data-nvmd-tabs` (e.g. the coupon
+ * wallet's 可使用／已使用／已失效 tabs — see class-coupon-wallet-shortcode.php).
  *
  * Mirrors the display + is-visible + requestAnimationFrame + setTimeout
  * pattern already used by quick-view.js's #owp-qv-wrap modal, so both
@@ -102,11 +105,11 @@
 		} );
 	}
 
-	function switchTab( panel, tabKey ) {
-		panel.querySelectorAll( '[data-nvmd-tab]' ).forEach( function ( btn ) {
+	function switchTab( scope, tabKey ) {
+		scope.querySelectorAll( '[data-nvmd-tab]' ).forEach( function ( btn ) {
 			btn.classList.toggle( 'is-active', btn.getAttribute( 'data-nvmd-tab' ) === tabKey );
 		} );
-		panel.querySelectorAll( '[data-nvmd-tab-panel]' ).forEach( function ( pane ) {
+		scope.querySelectorAll( '[data-nvmd-tab-panel]' ).forEach( function ( pane ) {
 			pane.hidden = pane.getAttribute( 'data-nvmd-tab-panel' ) !== tabKey;
 		} );
 	}
@@ -132,9 +135,11 @@
 		var tabBtn = event.target.closest( '[data-nvmd-tab]' );
 		if ( tabBtn ) {
 			event.preventDefault();
-			var tabPanel = tabBtn.closest( '.nvmd-panel' );
-			if ( tabPanel ) {
-				switchTab( tabPanel, tabBtn.getAttribute( 'data-nvmd-tab' ) );
+			// `.nvmd-panel`（登入/註冊彈窗)或任何掛了 `data-nvmd-tabs` 的
+			// 一般頁面區塊都可以當分頁容器，不限定只能在彈窗裡用。
+			var tabScope = tabBtn.closest( '[data-nvmd-tabs], .nvmd-panel' );
+			if ( tabScope ) {
+				switchTab( tabScope, tabBtn.getAttribute( 'data-nvmd-tab' ) );
 			}
 		}
 	} );
