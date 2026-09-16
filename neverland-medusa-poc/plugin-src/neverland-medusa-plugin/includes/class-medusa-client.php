@@ -22,6 +22,23 @@ class Neverland_Medusa_Client {
 	 */
 	const CACHE_PREFIX = 'nvmd_';
 
+	/**
+	 * 2026-09-16：新增。存放每一個目前有效的快取 key,讓 flush_cache()
+	 * 可以真的用 delete_transient() 一個一個刪——見 flush_cache() 的
+	 * docblock，這裡查到的真正原因是本站已經啟用 Redis Cache 這個物件
+	 * 快取外掛,一旦有物件快取，`get_transient()`/`set_transient()` 會
+	 * 整個改走 Redis，不會寫進 `wp_options`，原本 flush_cache() 直接下
+	 * SQL `DELETE FROM wp_options` 對 Redis 裡的資料完全無效（刪 0 筆,
+	 * 不會報錯,看起來像正常執行完畢),導致 webhook 觸發的清快取形同虛設,
+	 * 商品格線／單品頁兩邊各自快取、各自等 TTL 到期，才會出現同一個商品
+	 * 兩個頁面顯示不同庫存狀態的情況。用一個上限筆數的陣列（FIFO,超過
+	 * 上限就丟掉最舊的),不追求記錄每一個曾經出現過的 key，只求覆蓋率
+	 * 夠高——這裡的快取 key 主要來自固定的幾種頁面模板（商品格線、單品頁、
+	 * 分類頁)乘以少量商品/分類組合，不是使用者可任意產生的無界輸入。
+	 */
+	const CACHE_KEY_REGISTRY_OPTION = 'nvmd_cache_key_registry';
+	const CACHE_KEY_REGISTRY_LIMIT  = 500;
+
 	/** @var string */
 	protected $base_url;
 
@@ -275,17 +292,31 @@ class Neverland_Medusa_Client {
 	 * button and includes/class-cache-flush-endpoint.php's webhook receiver,
 	 * so there is exactly one place that knows the transient naming scheme.
 	 *
-	 * Deliberately a blunt "flush everything", not surgical per-product
-	 * invalidation: cache keys are md5(full request URL including query
-	 * args), so the same product/category data can live under many
-	 * different keys (different `fields`, `limit`, region, etc.) — tracking
-	 * which keys correspond to a given change would need its own registry.
-	 * This also incidentally clears unrelated `nvmd_`-prefixed transients
-	 * (e.g. class-member-controller.php's login/register rate-limit
-	 * counters) — accepted the same way the existing manual flush button
-	 * already does, not a new tradeoff introduced here.
+	 * 2026-09-16：改用 CACHE_KEY_REGISTRY_OPTION 追蹤到的 key 逐一呼叫
+	 * `delete_transient()`，不再只靠下面這段直接 SQL 刪 `wp_options`。
+	 * 原因：直接下 SQL 只在「沒有物件快取外掛」時有效——這個站台已經裝了
+	 * Redis Cache,一旦有物件快取,`get_transient()`/`set_transient()`
+	 * 完全改走 Redis，不會寫進 `wp_options`，原本這段 SQL 因此變成刪 0
+	 * 筆、悄悄地什麼都沒清到（不會報任何錯,難以察覺),造成商品格線／單品頁
+	 * 各自快取、各自等 TTL 到期，同一商品在不同頁面顯示不同庫存狀態。
+	 * `delete_transient()` 是官方 API，會正確地打到當下實際在用的儲存後端
+	 * （不管是 wp_options 還是 Redis),所以改用它才能真的清乾淨。
+	 *
+	 * 下面這段直接 SQL 掃描保留下來，當作「沒有啟用物件快取」環境的保險
+	 * （這種環境下 transient 真的存在 wp_options,直接刪也無妨,也能連帶清掉
+	 * 任何漏掉沒被追蹤到的舊 key)，兩者疊加,不是互斥的替代方案。
 	 */
 	public static function flush_cache() {
+		$tracked_keys = get_option( self::CACHE_KEY_REGISTRY_OPTION, array() );
+
+		if ( is_array( $tracked_keys ) ) {
+			foreach ( $tracked_keys as $cache_key ) {
+				delete_transient( $cache_key );
+			}
+		}
+
+		delete_option( self::CACHE_KEY_REGISTRY_OPTION );
+
 		global $wpdb;
 
 		$like_transient         = $wpdb->esc_like( '_transient_' . self::CACHE_PREFIX ) . '%';
@@ -298,6 +329,37 @@ class Neverland_Medusa_Client {
 				$like_transient_timeout
 			)
 		);
+	}
+
+	/**
+	 * Records a cache key into the registry flush_cache() reads, so a
+	 * webhook-triggered flush can reach transients that an object-cache
+	 * plugin (e.g. Redis Cache) has moved out of `wp_options` entirely.
+	 * Capped at CACHE_KEY_REGISTRY_LIMIT, dropping the oldest entries first
+	 * (FIFO) — this doesn't need to remember every key ever seen, just keep
+	 * coverage high; see the CACHE_KEY_REGISTRY_OPTION docblock above for
+	 * why an unbounded registry isn't a real risk here.
+	 *
+	 * @param string $cache_key
+	 */
+	private static function track_cache_key( string $cache_key ) {
+		$tracked = get_option( self::CACHE_KEY_REGISTRY_OPTION, array() );
+
+		if ( ! is_array( $tracked ) ) {
+			$tracked = array();
+		}
+
+		if ( in_array( $cache_key, $tracked, true ) ) {
+			return;
+		}
+
+		$tracked[] = $cache_key;
+
+		if ( count( $tracked ) > self::CACHE_KEY_REGISTRY_LIMIT ) {
+			$tracked = array_slice( $tracked, -self::CACHE_KEY_REGISTRY_LIMIT );
+		}
+
+		update_option( self::CACHE_KEY_REGISTRY_OPTION, $tracked, false );
 	}
 
 	/**
@@ -339,6 +401,7 @@ class Neverland_Medusa_Client {
 		// Cache even a null result briefly-ish by caching empty string, so we
 		// don't hammer the API if regions are temporarily unavailable.
 		set_transient( $cache_key, $region_id ? $region_id : '', HOUR_IN_SECONDS );
+		self::track_cache_key( $cache_key );
 
 		return $region_id;
 	}
@@ -399,6 +462,7 @@ class Neverland_Medusa_Client {
 
 		if ( $use_cache ) {
 			set_transient( $cache_key, $decoded, $this->cache_ttl );
+			self::track_cache_key( $cache_key );
 		}
 
 		return $decoded;

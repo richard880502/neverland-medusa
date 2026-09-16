@@ -366,13 +366,34 @@
  * Jetpack Boost's `jetpack_boost_clear_page_cache_all` action (a no-op
  * when that module isn't present), so guests stop seeing a stale
  * "in stock" page for hours after a product actually sells out.
+ *
+ * 2026-09-16 (same day, follow-up): the above turned out not to be the
+ * actual cause on this environment — Jetpack Boost's Page Cache module is
+ * present but its own config shows `"enabled":false`, and neither it nor
+ * WP Rocket was ever actually serving a stale full-page snapshot here.
+ * The real bug, found from a concrete repro (grid showed a product
+ * 已售完, its own single-product page did not): this site has **Redis
+ * Cache** active as a persistent object cache, and once that's active,
+ * `get_transient()`/`set_transient()` route entirely through Redis
+ * instead of `wp_options` — so `Neverland_Medusa_Client::flush_cache()`'s
+ * direct `DELETE FROM wp_options` (class-medusa-client.php) was silently
+ * deleting zero rows on every webhook-triggered flush, no error, nothing
+ * to notice. The grid and single-product page cache the same product
+ * under different transient keys (md5 of the full request URL, which
+ * differs by `fields`/`limit`/etc.), so each was drifting independently,
+ * only ever refreshing on its own 5-minute TTL. Fixed by adding a
+ * `CACHE_KEY_REGISTRY_OPTION` that records every cache key `request()`
+ * sets (capped/FIFO, see its docblock), so `flush_cache()` can call the
+ * proper `delete_transient()` API on each one — which correctly reaches
+ * whatever backend is actually active, Redis or not. The old direct SQL
+ * sweep is kept alongside it for environments with no object cache.
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit; // Exit if accessed directly.
 }
 
-define( 'NEVERLAND_MEDUSA_VERSION', '1.0.52' );
+define( 'NEVERLAND_MEDUSA_VERSION', '1.0.53' );
 define( 'NEVERLAND_MEDUSA_PATH', plugin_dir_path( __FILE__ ) );
 define( 'NEVERLAND_MEDUSA_URL', plugin_dir_url( __FILE__ ) );
 
