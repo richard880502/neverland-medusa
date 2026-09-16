@@ -22,6 +22,33 @@
  * not a data-modifying or auth-bypassing action. A shared static secret is
  * proportionate to that risk, matching this plugin's existing "settings >
  * env var" pattern elsewhere (e.g. MEDUSA_BASE_URL).
+ *
+ * 2026-09-16: also purges the site's whole-page HTML cache here (not just
+ * the transients above). Found while investigating why the "已售完"
+ * (sold out) badge on the product grid can lag real Medusa inventory by
+ * hours: the transient layer above already gets flushed near-instantly by
+ * this same webhook, but the full-page cache is a completely separate
+ * layer — it caches the fully-rendered HTML of the homepage/shop/product
+ * pages for guests, and nothing was purging it when inventory changed, so
+ * a guest could keep seeing a stale "in stock" page long after the
+ * transient (and therefore a fresh page load) would show 已售完.
+ *
+ * Checked this environment directly rather than assuming from docs: WP
+ * Rocket is NOT actually installed/active here (docs/FRAGILE_DEPENDENCIES.md
+ * describes it, but `active_plugins` and the absence of any
+ * wp-content/cache/wp-rocket directory say otherwise) — the plugin that's
+ * actually generating a full-page HTML cache on this site is **Jetpack
+ * Boost's Page Cache module** (`wp-content/boost-cache/`). Firing both
+ * `rocket_clean_domain()` (guarded by function_exists()) and Jetpack
+ * Boost's `jetpack_boost_clear_page_cache_all` action, since both are
+ * no-ops when their respective plugin/module isn't present — this stays
+ * correct if the active cache plugin ever changes, instead of hard-coding
+ * an assumption about which one is running.
+ *
+ * Purging the whole domain/cache rather than just the affected product's
+ * URL, since a sold-out product can appear on the homepage/shop
+ * archive/category pages too, not just its own product page, and
+ * inventory changes are infrequent enough that a full purge is cheap.
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -81,6 +108,19 @@ class Neverland_Medusa_Cache_Flush_Endpoint {
 	 */
 	public function handle_request() {
 		Neverland_Medusa_Client::flush_cache();
+
+		// function_exists() 保護：WP Rocket 沒安裝/沒啟用的環境（例如本機
+		// 開發)呼叫這支端點還是要正常運作，不能因為函式不存在就整個報錯。
+		if ( function_exists( 'rocket_clean_domain' ) ) {
+			rocket_clean_domain();
+		}
+
+		// 這個站台實際在用的整頁快取是 Jetpack Boost 的 Page Cache
+		// 模組，不是 WP Rocket（已直接查證：active_plugins 裡沒有
+		// wp-rocket，實際生成快取檔案的是 wp-content/boost-cache/)。
+		// `do_action()` 對沒有任何監聽者的 hook 本來就是安全的無動作，
+		// 不需要額外的 function_exists() 保護。
+		do_action( 'jetpack_boost_clear_page_cache_all' );
 
 		return new WP_REST_Response( array( 'flushed' => true ), 200 );
 	}

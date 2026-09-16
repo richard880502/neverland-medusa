@@ -343,13 +343,36 @@
  * the member yet. Deliberately scoped to just this one action, not a
  * blanket login/registration gate (that's an already-confirmed separate
  * decision — see handle_register()'s docblock).
+ *
+ * 2026-09-12: polished [medusa_coupon_wallet]'s layout per user feedback on
+ * a screenshot — the claim form's input + "領取" button now sit in one
+ * flex row instead of two independent `<p>` elements (the button wasn't
+ * aligned with the input before), and the 可使用／已使用／已失效 lists are
+ * now click-to-switch tabs instead of three always-visible stacked
+ * sections. Generalized panel-toggle.js's tab-switch helper (previously
+ * hardcoded to the login/register popup's `.nvmd-panel`) to also work on
+ * any section opting in via `data-nvmd-tabs`, rather than writing a second
+ * copy of the same toggle logic.
+ *
+ * 2026-09-16: class-cache-flush-endpoint.php's webhook handler now also
+ * purges the site's full-page HTML cache, not just the transient cache it
+ * already flushed. Found while investigating a user report that the
+ * "已售完" badge doesn't update in real time. Checked this environment
+ * directly instead of trusting docs/FRAGILE_DEPENDENCIES.md's WP Rocket
+ * description: WP Rocket isn't actually active here — Jetpack Boost's
+ * Page Cache module is what's really generating the stale full-page
+ * snapshots (`wp-content/boost-cache/`). Fires both `rocket_clean_domain()`
+ * (guarded, for environments where WP Rocket really is active) and
+ * Jetpack Boost's `jetpack_boost_clear_page_cache_all` action (a no-op
+ * when that module isn't present), so guests stop seeing a stale
+ * "in stock" page for hours after a product actually sells out.
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit; // Exit if accessed directly.
 }
 
-define( 'NEVERLAND_MEDUSA_VERSION', '1.0.50' );
+define( 'NEVERLAND_MEDUSA_VERSION', '1.0.52' );
 define( 'NEVERLAND_MEDUSA_PATH', plugin_dir_path( __FILE__ ) );
 define( 'NEVERLAND_MEDUSA_URL', plugin_dir_url( __FILE__ ) );
 
