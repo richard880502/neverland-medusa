@@ -387,13 +387,30 @@
  * proper `delete_transient()` API on each one — which correctly reaches
  * whatever backend is actually active, Redis or not. The old direct SQL
  * sweep is kept alongside it for environments with no object cache.
+ *
+ * 2026-09-20: fixed a real "can't place a CVS order" report — reproduced
+ * directly in a browser: pick a CVS (超商取貨) shipping option, pick a
+ * store via ECPay's map page, and the round trip back to checkout (a real
+ * page reload) silently re-checked 郵局宅配 (the first shipping option)
+ * instead of the CVS option the customer just finished picking a store
+ * for — even though the "取貨門市：..." line correctly kept showing under
+ * the CVS option the whole time. Root cause in templates/checkout-form.php:
+ * the shipping radio's `checked` state was hardcoded `checked(0, $index)`
+ * — always the first option, completely ignoring both the customer's
+ * actual choice and `$ecpay_cvs_selection` (the store choice, which
+ * *is* correctly persisted in the cart's metadata and survives the
+ * reload). A customer who didn't notice the radio had silently flipped
+ * back and submitted anyway would place the order under the wrong
+ * shipping method. Fixed by checking whichever option's
+ * `ecpay_logistics_sub_type` matches `$ecpay_cvs_selection`'s, falling
+ * back to the first option only when no CVS store has been chosen yet.
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit; // Exit if accessed directly.
 }
 
-define( 'NEVERLAND_MEDUSA_VERSION', '1.0.53' );
+define( 'NEVERLAND_MEDUSA_VERSION', '1.0.54' );
 define( 'NEVERLAND_MEDUSA_PATH', plugin_dir_path( __FILE__ ) );
 define( 'NEVERLAND_MEDUSA_URL', plugin_dir_url( __FILE__ ) );
 

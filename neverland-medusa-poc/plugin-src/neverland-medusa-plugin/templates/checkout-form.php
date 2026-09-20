@@ -246,6 +246,17 @@ $currency = $cart['currency_code'] ?? null;
 										$has_store       = $cvs_sub_type
 											&& ! empty( $ecpay_cvs_selection )
 											&& ( $ecpay_cvs_selection['logistics_sub_type'] ?? '' ) === $cvs_sub_type;
+										// 這張表單「已選運送方式」在送出訂單前完全不會寫回購物車
+										// （$cart['shipping_methods'] 這時候永遠是空陣列,實測確認過),
+										// 唯一在頁面重新整理後還留得住的真實狀態是購物車 metadata 裡的
+										// $ecpay_cvs_selection（門市選擇)。這裡原本寫死 checked(0,$index),
+										// 不管客人選了什麼、也不管有沒有選過門市,每次重新整理永遠勾第一個
+										// （郵局宅配)——客人選超商取貨、選完門市從綠界地圖頁導回來(一定會
+										// 整頁重新載入)之後,畫面會悄悄跳回郵局宅配,只剩「取貨門市」那行字
+										// 還留著,很容易沒發現就送出錯的運送方式。改成：如果這個選項就是
+										// 已經選好門市的那個超商選項,就勾這個；否則只有在完全沒選過任何
+										// 門市時,才照舊預設勾第一個。
+										$is_checked      = $has_store || ( empty( $ecpay_cvs_selection ) && 0 === $index );
 										?>
 										<li>
 											<input
@@ -255,7 +266,7 @@ $currency = $cart['currency_code'] ?? null;
 												id="<?php echo esc_attr( $input_id ); ?>"
 												value="<?php echo esc_attr( $option_id ); ?>"
 												class="shipping_method"
-												<?php checked( 0, $index ); ?>
+												<?php checked( true, $is_checked ); ?>
 												required="required"
 											/>
 											<label for="<?php echo esc_attr( $input_id ); ?>">
