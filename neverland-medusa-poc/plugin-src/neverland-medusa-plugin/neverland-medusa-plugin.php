@@ -427,13 +427,24 @@
  * list_coupon_wallet() the same as a 401 (destroy the dead session)
  * instead of only handling expired tokens, since a customer-deleted
  * account looks the same shape of "this session can't go back."
+ *
+ * 2026-09-21: [medusa_order_status] now shows the CVS pickup store name
+ * and logistics/dispatch number (user: "物流資訊其實也需要物流編號")
+ * — previously the query page only showed the semantic Apple-style
+ * progress (e.g. "已到店"), with no actual reference number a customer
+ * could use at the counter, even though the admin's own "綠界物流資訊"
+ * widget always had it. Backend (workflows/steps/lookup-order-status.ts)
+ * now also returns `logistics_number` (ECPay's CVSPaymentNo — the
+ * customer-facing dispatch number per ECPay's own docs, deliberately not
+ * `all_pay_logistics_id`, which is ECPay's internal transaction id) and
+ * `pickup_store_name` from the matching ecpay_logistics_order row.
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit; // Exit if accessed directly.
 }
 
-define( 'NEVERLAND_MEDUSA_VERSION', '1.0.55' );
+define( 'NEVERLAND_MEDUSA_VERSION', '1.0.56' );
 define( 'NEVERLAND_MEDUSA_PATH', plugin_dir_path( __FILE__ ) );
 define( 'NEVERLAND_MEDUSA_URL', plugin_dir_url( __FILE__ ) );
 

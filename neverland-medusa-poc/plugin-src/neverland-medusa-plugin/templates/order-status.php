@@ -225,6 +225,29 @@ function neverland_medusa_order_status_label( $group, $value ) {
 								<td><?php echo esc_html( $order['shipping_method'] ); ?></td>
 							</tr>
 						<?php endif; ?>
+						<?php if ( ! empty( $order['pickup_store_name'] ) ) : ?>
+							<tr>
+								<th><?php esc_html_e( '取貨門市', 'neverland-medusa' ); ?></th>
+								<td><?php echo esc_html( $order['pickup_store_name'] ); ?></td>
+							</tr>
+						<?php endif; ?>
+						<?php
+						/**
+						 * 2026-09-21：使用者反映「物流資訊其實也需要物流編號」——這裡的
+						 * 「物流編號」指 `logistics_number`（綠界回應的
+						 * `CVSPaymentNo`／寄貨編號),是客人在超商臨櫃能實際核對的
+						 * 憑證號碼,跟上面 Apple 風格進度條顯示的語意化狀態
+						 * （「已到店」等)是兩件事——進度條讓客人知道「大概到哪一步」,
+						 * 這個號碼是「真的要去超商核對/查詢時用的憑證」。綠界建單
+						 * 成功前這個欄位是 null,所以只在有值的時候才顯示這一列。
+						 */
+						if ( ! empty( $order['logistics_number'] ) ) :
+							?>
+							<tr>
+								<th><?php esc_html_e( '物流編號', 'neverland-medusa' ); ?></th>
+								<td><?php echo esc_html( $order['logistics_number'] ); ?></td>
+							</tr>
+						<?php endif; ?>
 						<tr>
 							<th><?php esc_html_e( '訂單總計', 'neverland-medusa' ); ?></th>
 							<td><?php echo esc_html( neverland_medusa_format_amount( $order['total'] ?? null, $order['currency_code'] ?? null ) ?? '' ); ?></td>

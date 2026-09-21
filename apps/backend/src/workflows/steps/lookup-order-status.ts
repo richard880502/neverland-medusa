@@ -86,6 +86,25 @@ export type OrderStatusResult = {
    */
   logistics_status: string | null
   /**
+   * 2026-09-21：使用者反映客人端的物流資訊「其實也需要物流編號」——
+   * 在這之前，訂單查詢頁只顯示語意化的進度（例如「已到店」），完全沒有
+   * 客人能拿去跟超商核對／查詢的實際憑證號碼，後台的「綠界物流資訊」
+   * widget 一直都看得到（`ecpay_logistics_order.cvs_payment_no`），只是
+   * 沒有透過這支查詢一併帶給客人。`cvs_payment_no` 是綠界官方文件
+   * （ECPay/ECPay-API-Skill guides/06-logistics-domestic.md）裡的
+   * 「寄貨編號」，是消費者在超商臨櫃能實際核對的號碼，不是
+   * `all_pay_logistics_id` 那個綠界內部的物流交易編號——兩者意義不同，
+   * 這裡刻意只給對客人有意義的那一個。沒有物流單、或綠界還沒建單成功
+   * （寄貨編號要等建單 API 回應才會有)就是 null。
+   */
+  logistics_number: string | null
+  /**
+   * 取貨門市名稱（結帳時選的門市,`ecpay_logistics_order.receiver_store_name`),
+   * 跟 logistics_number 同一批新增——客人查詢時常常會想確認「我是不是選對
+   * 門市了」，跟寄貨編號一起顯示在同一個資訊區塊。沒有物流單就是 null。
+   */
+  pickup_store_name: string | null
+  /**
    * 給前端畫進度條用的結構化資料（參考 Apple 官網訂單查詢頁的四階段
    * 進度條設計，2026-09-11 使用者指定）。超商取貨跟宅配的階段名稱不同
    * （超商取貨到「備妥待取」就結束候補，最後一步是「已取貨」；宅配是
@@ -113,6 +132,12 @@ export type OrderStatusProgress = {
 type LogisticsOrderCandidate = {
   semantic_stage: "arrived" | "picked_up" | "delivery_failed" | null
   last_status_at: string | null
+  // 選填：既有的 deriveProgress() 單元測試(見 __tests__/lookup-order-status-
+  // progress.unit.spec.ts)只建構了 semantic_stage／last_status_at 兩個
+  // 欄位的 fixture，這兩個新欄位跟進度條邏輯本身無關（deriveProgress()
+  // 不會讀這兩個值),選填才不會逼著改動一堆不相干的既有測試案例。
+  cvs_payment_no?: string | null
+  receiver_store_name?: string | null
 }
 
 const CVS_STAGE_LABELS = ["下達訂單", "正在處理", "備妥待取", "已取貨"]
@@ -399,6 +424,8 @@ export const lookupOrderStatusStep = createStep(
       total: order.subtotal,
       shipping_method: order.shipping_methods?.[0]?.name ?? null,
       logistics_status: logisticsStatus,
+      logistics_number: logisticsOrder?.cvs_payment_no ?? null,
+      pickup_store_name: logisticsOrder?.receiver_store_name ?? null,
       progress: deriveProgress(order, logisticsOrder),
       items: (order.items ?? []).map((item) => ({
         title: item.product_title ?? "",
