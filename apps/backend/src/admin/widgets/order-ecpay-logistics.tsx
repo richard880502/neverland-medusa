@@ -6,13 +6,19 @@
  * 介面把結果顯示出來——`all_pay_logistics_id` 只存在 `ecpay_logistics_order`
  * 這張表裡，後台看不到。這個 widget 補上「顯示」這一塊。
  *
- * 範圍刻意縮小：使用者參考正式站 WooCommerce 訂單頁截圖後，最後決定這次
- * 只要顯示物流交易編號（`AllPayLogisticsID`）本身，不需要重現原站那張完整
- * 的多欄位資料表（物流類型/門市編號/申報價值/代收貨款…)或「取得物流單號」
- * 手動觸發按鈕——而且觸發按鈕現在也還用不上：Medusa 的出貨選項裡目前沒有
- * 超商取貨,storefront 也沒有選店 UI,所以還沒有任何訂單真的走過選店流程,
- * 手動建單需要的 receiver_store_id 等欄位無從而來。等那條路徑接通之後，
- * 這裡若要加回完整表格或建單按鈕，直接擴充這個 widget 即可。
+ * 範圍原本刻意縮小：使用者參考正式站 WooCommerce 訂單頁截圖後，最初決定
+ * 只顯示物流交易編號（`AllPayLogisticsID`）本身，不重現原站那張完整的
+ * 多欄位資料表（物流類型/門市編號/申報價值/代收貨款…)或「取得物流單號」
+ * 手動觸發按鈕——當時的理由是 Medusa 出貨選項裡還沒有超商取貨、storefront
+ * 也沒有選店 UI，沒有任何訂單真的走過選店流程。這個前提後來已經不成立
+ * （storefront 現在有完整的超商取貨選店流程了），但完整表格/建單按鈕
+ * 仍然沒有重新評估要不要加回來，先不動。
+ *
+ * 2026-09-21：使用者反映管理人員需要用到「寄貨編號」（`CVSPaymentNo`,
+ * 綠界官方文件裡的正式名稱,是消費者在超商臨櫃能核對的憑證號碼，跟
+ * `AllPayLogisticsID`(綠界內部的物流交易編號)是不同的兩個號碼)——加回這
+ * 一個欄位，其餘（門市/申報價值/代收貨款等)維持原本刻意縮小的範圍不動，
+ * 只補管理人員實際點名需要的這一項。
  *
  * order_id 對應：ecpay_logistics_order 用純文字欄位存 order_id，沒有走
  * Medusa 的 module link（見 models/logistics-order.ts 的說明），所以這裡
@@ -30,6 +36,7 @@ import { sdk } from "../lib/sdk"
 interface EcpayLogisticsOrder {
   id: string
   all_pay_logistics_id: string | null
+  cvs_payment_no: string | null
   current_rtn_msg: string | null
 }
 
@@ -66,6 +73,16 @@ const OrderEcpayLogisticsWidget = ({ data: order }: DetailWidgetProps<AdminOrder
                 {logisticsOrder.all_pay_logistics_id}
               </Text>
             </div>
+            {logisticsOrder.cvs_payment_no && (
+              <div className="flex items-center justify-between">
+                <Text size="small" className="text-ui-fg-subtle">
+                  寄貨編號
+                </Text>
+                <Text size="small" weight="plus">
+                  {logisticsOrder.cvs_payment_no}
+                </Text>
+              </div>
+            )}
             {logisticsOrder.current_rtn_msg && (
               <div className="flex items-center justify-between">
                 <Text size="small" className="text-ui-fg-subtle">
