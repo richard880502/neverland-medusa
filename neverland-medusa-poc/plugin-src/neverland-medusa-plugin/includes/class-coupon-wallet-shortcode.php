@@ -43,7 +43,11 @@ class Neverland_Coupon_Wallet_Shortcode {
 		$client = new Neverland_Medusa_Client();
 		$result = $client->list_coupon_wallet( $token );
 
-		if ( ! empty( $result['code'] ) && 401 === (int) $result['code'] ) {
+		// 401（token 過期)跟 404（token 仍有效,但指向的顧客帳號已經被
+		// 刪除——跟 class-cart-controller.php::maybe_attach_member() 的
+		// 說明是同一種情況)都代表這個 session 回不去了，一併清掉，見
+		// 2026-09-21 修的購物車 customer_id 失效問題，同一組成因。
+		if ( ! empty( $result['code'] ) && in_array( (int) $result['code'], array( 401, 404 ), true ) ) {
 			$session->destroy();
 			return '<p class="neverland-medusa-notice">' .
 				esc_html__( '登入已逾時，請重新登入。', 'neverland-medusa' ) .

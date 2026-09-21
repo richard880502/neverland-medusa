@@ -843,8 +843,36 @@ class Neverland_Cart_Controller {
 		}
 
 		$result = $this->client->set_customer_info( $cart_id, $email, $shipping_address, $member_token, $billing_address );
+
+		/**
+		 * 2026-09-21：真實客訴「超商沒辦法下單」查出來的根本原因——這張
+		 * 購物車的 `customer_id` 指向一個已經被刪掉的顧客（通常是很久
+		 * 以前的訪客結帳自動建立的訪客顧客，事後被 reattach-guest-orders
+		 * 這個 workflow 在會員信箱驗證通過後清掉了),Medusa 的
+		 * `updateCartWorkflow` 一律先用購物車存的 `customer_id` 去查
+		 * 顧客,查不到就直接丟 404、完全不會退回用 email 找/建立新顧客
+		 * ——而且 Store API 沒有任何方法可以把這個壞掉的 `customer_id`
+		 * 從購物車上清掉,等於這張購物車永遠壞掉，每次結帳都會在這裡卡死。
+		 * `nvmd_cart_id` 這個 cookie 效期 30 天，訪客舊的訪客購物車完全
+		 * 可能撐過中間的顧客清理動作,帶著這個壞掉的購物車回來結帳。
+		 *
+		 * 修法：偵測到這個特定錯誤時，不要把 Medusa 的原始錯誤訊息丟給
+		 * 客人看（之前這裡就是直接這樣做,才會出現畫面上那句英文錯誤)，
+		 * 改成建立一個全新的購物車、把原本購物車裡的商品搬過去、換掉
+		 * cookie，再重試一次——這樣客人不用自己發現購物車壞了、清 cookie
+		 * 重來，全部在背景处理掉，最多只是購物車內容需要重新確認一次。
+		 */
+		if ( ! empty( $result['error'] ) && $this->is_stale_cart_customer_error( $result ) ) {
+			$migrated = $this->migrate_cart_to_fresh_customer( $cart, $metadata );
+
+			if ( empty( $migrated['error'] ) ) {
+				$cart_id = $migrated['cart']['id'];
+				$result  = $this->client->set_customer_info( $cart_id, $email, $shipping_address, $member_token, $billing_address );
+			}
+		}
+
 		if ( ! empty( $result['error'] ) ) {
-			$this->redirect_with_error( $redirect_to, $result['message'] );
+			$this->redirect_with_error( $redirect_to, __( '您的購物車發生問題，請重新整理頁面後再試一次。', 'neverland-medusa' ) );
 		}
 
 		$result = $this->client->add_shipping_method( $cart_id, $shipping_option_id );
@@ -927,6 +955,87 @@ class Neverland_Cart_Controller {
 		// 購物車 cookie 也要保留：付款失敗或中途放棄時，消費者回來還能繼續結帳。
 		// 訂單成立後由 render_order_result() 依 Medusa 的實際狀態才清除。
 		$this->render_ecpay_redirect_form( $action_url, $params );
+	}
+
+	/**
+	 * 判斷 `set_customer_info()` 的失敗，是不是「購物車的 customer_id
+	 * 指向一個已經被刪掉的顧客」這個特定情況——見 handle_checkout() 裡
+	 * 呼叫端的說明。用字串比對是因為 Medusa 這個錯誤沒有專屬錯誤碼，
+	 * 只有 `MedusaError.Types.NOT_FOUND` 通用型別，訊息文字是官方
+	 * 核心程式碼寫死的固定格式（"Customer with id: X was not found"),
+	 * 不是這個外掛自己組的字串。
+	 *
+	 * @param array $result client 方法回傳的 error 陣列。
+	 * @return bool
+	 */
+	private function is_stale_cart_customer_error( array $result ): bool {
+		if ( 404 !== (int) ( $result['code'] ?? 0 ) ) {
+			return false;
+		}
+
+		$message = $result['message'] ?? '';
+
+		return is_string( $message )
+			&& false !== strpos( $message, 'Customer with id' )
+			&& false !== strpos( $message, 'was not found' );
+	}
+
+	/**
+	 * 把一張壞掉的購物車（customer_id 指向已刪除的顧客,Store API 沒有
+	 * 任何方法可以清掉這個欄位)搬到一張全新的購物車上——建立新購物車、
+	 * 把商品一件一件加回去、原本寫過的 metadata 也重新寫一次，最後換掉
+	 * cookie。呼叫端要自己用回傳的新 cart id 重試原本失敗的動作。
+	 *
+	 * 商品搬得過去，但客人在結帳表單上已經填好的帳單/收件資訊不會遺失
+	 * ——那些資料本來就还在同一次 handle_checkout() 呼叫的變數裡，不需要
+	 * 靠這張購物車保存。
+	 *
+	 * @param array $old_cart 壞掉的購物車（要有 region_id／items[].variant_id／quantity)。
+	 * @param array $metadata 要重新寫回新購物車的 metadata（可為空陣列)。
+	 * @return array ['cart' => [...]] on success, or an ['error' => true, ...] shape.
+	 */
+	private function migrate_cart_to_fresh_customer( array $old_cart, array $metadata ) {
+		$region_id = $old_cart['region_id'] ?? '';
+
+		if ( '' === $region_id ) {
+			return array( 'error' => true, 'message' => 'Missing region_id on the cart being migrated.' );
+		}
+
+		$created = $this->client->create_cart( $region_id );
+
+		if ( ! empty( $created['error'] ) || empty( $created['cart']['id'] ) ) {
+			return ! empty( $created['error'] ) ? $created : array( 'error' => true, 'message' => 'Failed to create a replacement cart.' );
+		}
+
+		$new_cart_id = $created['cart']['id'];
+
+		foreach ( (array) ( $old_cart['items'] ?? array() ) as $item ) {
+			$variant_id = $item['variant_id'] ?? '';
+			$quantity   = (int) ( $item['quantity'] ?? 0 );
+
+			if ( '' === $variant_id || $quantity < 1 ) {
+				continue;
+			}
+
+			// 個別商品搬失敗（例如同時缺貨)不該讓整個修復動作失敗——
+			// 少一件商品的購物車，也好過完全卡死結帳不了。
+			$this->client->add_line_item( $new_cart_id, $variant_id, $quantity );
+		}
+
+		// 用合併、不是整包覆蓋——舊購物車的 metadata 裡可能已經有
+		// `ecpay_cvs`（超商取貨門市選擇,見 checkout-form.php 開頭的說明),
+		// 這是結帳表單欄位以外、透過綠界地圖回呼另外寫進去的資料，如果
+		// 這裡整包用表單的 $metadata 覆蓋掉，客人選好的門市就會在搬購物車
+		// 的過程中悄悄不見。
+		$merged_metadata = array_merge( (array) ( $old_cart['metadata'] ?? array() ), $metadata );
+
+		if ( $merged_metadata ) {
+			$this->client->update_cart( $new_cart_id, array( 'metadata' => $merged_metadata ) );
+		}
+
+		$this->set_cart_id_cookie( $new_cart_id );
+
+		return $this->client->get_cart( $new_cart_id );
 	}
 
 	/**

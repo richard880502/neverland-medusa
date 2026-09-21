@@ -404,13 +404,36 @@
  * shipping method. Fixed by checking whichever option's
  * `ecpay_logistics_sub_type` matches `$ecpay_cvs_selection`'s, falling
  * back to the first option only when no CVS store has been chosen yet.
+ *
+ * 2026-09-21: fixed a second, separate checkout failure a customer hit
+ * right after the fix above — a raw "Server returned HTTP 404: Customer
+ * with id: X was not found" error leaking straight onto the checkout
+ * page. Root cause confirmed directly against Medusa: some carts have a
+ * stored `customer_id` pointing at a customer that no longer exists
+ * (this project's own reattach-guest-orders workflow deletes duplicate
+ * guest customers once a member's email verifies, and the 30-day
+ * `nvmd_cart_id` cookie can easily outlive that cleanup). Medusa's core
+ * `updateCartWorkflow` always resolves the customer by that stored id
+ * first and throws NOT_FOUND immediately if it's gone — there's no Store
+ * API way to clear a cart's bad `customer_id` once set, so the same cart
+ * fails the same way on every future checkout attempt.
+ * class-cart-controller.php::handle_checkout() now detects exactly this
+ * error (is_stale_cart_customer_error()), and instead of surfacing it,
+ * transparently migrates the cart to a fresh one
+ * (migrate_cart_to_fresh_customer(): new cart in the same region, line
+ * items and metadata — including any already-chosen 超商取貨 store —
+ * carried over, cookie swapped) and retries once. Also hardened
+ * class-coupon-wallet-shortcode.php to treat a 404 from
+ * list_coupon_wallet() the same as a 401 (destroy the dead session)
+ * instead of only handling expired tokens, since a customer-deleted
+ * account looks the same shape of "this session can't go back."
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit; // Exit if accessed directly.
 }
 
-define( 'NEVERLAND_MEDUSA_VERSION', '1.0.54' );
+define( 'NEVERLAND_MEDUSA_VERSION', '1.0.55' );
 define( 'NEVERLAND_MEDUSA_PATH', plugin_dir_path( __FILE__ ) );
 define( 'NEVERLAND_MEDUSA_URL', plugin_dir_url( __FILE__ ) );
 
