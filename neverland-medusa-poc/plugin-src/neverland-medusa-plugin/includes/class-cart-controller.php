@@ -739,12 +739,44 @@ class Neverland_Cart_Controller {
 
 		// 欄位定義集中在 Neverland_Checkout_Fields，這裡依定義收 POST，
 		// 不再硬寫欄位名 —— 加減欄位只要改定義檔，這段不用動。
-		$billing  = $this->collect_section_input( 'billing' );
-		$shipping = $this->collect_section_input( 'shipping' );
+		$billing    = $this->collect_section_input( 'billing' );
+		$shipping   = $this->collect_section_input( 'shipping' );
+		$additional = $this->collect_section_input( 'additional' );
 
 		// 未勾「運送到不同的地址」時沿用帳單地址，與正式站
 		// `woocommerce_ship_to_destination = billing` 的行為一致。
 		$ship_elsewhere = ! empty( $_POST['ship_to_different_address'] );
+
+		/**
+		 * 2026-09-21：使用者反映「訪客下單失敗要重新填」的體驗問題——結帳表單
+		 * 一路刻意不用 JS/AJAX（見檔案開頭說明），失敗時是整頁重新導向，
+		 * `render_checkout()` 每次都是全新載入，訪客剛打的內容完全沒有地方
+		 * 留著（`$billing_values` 只有會員登入時才從會員存的地址帶入,訪客
+		 * 永遠是空的)。跟使用者討論過用瀏覽器端方案（autofill／localStorage)
+		 * 或改全非同步架構,最後選定的做法：**在驗證/送出可能失敗之前,先把
+		 * 這次送出的表單內容存進一個跟這張購物車綁定的短期 transient**，
+		 * `render_checkout()` 重新顯示表單時讀出來預填、讀過就刪掉（見
+		 * class-cart-shortcodes.php::render_checkout() 的說明)。选這個做法
+		 * 而不是非同步驗證,是因為送出成功那一步本來就得整頁 POST 去綠界
+		 * 付款頁（官方要求,不能用 AJAX),非同步只能處理「送出前」那一段,
+		 * 卻要多維護一支跟這裡邏輯重複的乾跑驗證 API,對這個問題來說不划算
+		 * ——存表單內容這個做法一樣能讓訪客不用重打，改動小很多。
+		 *
+		 * 存的時機是「收完 POST、知道要用哪張購物車之後，任何驗證失敗之前」
+		 * ——這樣不管接下來在哪一步失敗（必填欄位、超商門市、購物車壞掉、
+		 * 建立金流工作階段……),已經存好的內容都能救回來，不用在每個
+		 * redirect_with_error() 呼叫點各自處理一次。不需要在送出成功時
+		 * 特地清掉——`render_checkout()` 讀取時就會順手刪除（見該方法的
+		 * 說明),送出成功導去綠界那一趟根本不會經過 `render_checkout()`，
+		 * 這筆快照就單純留著等自然過期，不會有殘留一直被讀到的問題。
+		 */
+		$this->save_checkout_input_snapshot(
+			$cart['id'],
+			$billing['values'],
+			$shipping['values'],
+			$additional['values'],
+			$ship_elsewhere
+		);
 
 		$email              = $billing['values']['billing_email'] ?? '';
 		$shipping_option_id = isset( $_POST['shipping_option_id'] ) ? sanitize_text_field( wp_unslash( $_POST['shipping_option_id'] ) ) : '';
@@ -822,7 +854,7 @@ class Neverland_Cart_Controller {
 
 		// 訂單備註與 Line ID 等 Medusa 沒有原生欄位的資料，統一收進
 		// cart metadata；key 沿用正式站命名，日後比對舊訂單 meta 才對得起來。
-		$metadata = array_merge( $billing['metadata'], $shipping['metadata'], $this->collect_section_input( 'additional' )['metadata'] );
+		$metadata = array_merge( $billing['metadata'], $shipping['metadata'], $additional['metadata'] );
 
 		$cart_id = $cart['id'];
 
@@ -1036,6 +1068,77 @@ class Neverland_Cart_Controller {
 		$this->set_cart_id_cookie( $new_cart_id );
 
 		return $this->client->get_cart( $new_cart_id );
+	}
+
+	/**
+	 * 2026-09-21：結帳表單失敗重新導向後，讓訪客不用重新填一次的暫存機制
+	 * ——見 handle_checkout() 收完表單輸入那段的完整說明。這裡只是
+	 * key-naming 集中在一個地方，讀（class-cart-shortcodes.php::
+	 * render_checkout()）跟寫（這裡)才不會各自組出不一樣的 key。
+	 *
+	 * 用 cart id 當 key 而不是另外發一個 cookie/nonce：`nvmd_cart_id`
+	 * 這個 cookie 本來就是這個外掛用來識別「這是同一個訪客」的依據，效期
+	 * 30 天，重複使用它不需要新增任何 state。TTL 給 15 分鐘——夠訪客把
+	 * 表單填完、被擋一次、看訊息、修正後再送一次，不需要活更久（真的放著
+	 * 沒管的訪客，重新整理後看到空表單也合理，不是這個修法要解決的情境）。
+	 *
+	 * @param string $cart_id
+	 * @return string
+	 */
+	private static function checkout_input_snapshot_key( string $cart_id ): string {
+		return 'nvmd_checkout_input_' . md5( $cart_id );
+	}
+
+	/**
+	 * @param string $cart_id
+	 * @param array  $billing_values
+	 * @param array  $shipping_values
+	 * @param array  $additional_values
+	 * @param bool   $ship_elsewhere
+	 */
+	private function save_checkout_input_snapshot(
+		string $cart_id,
+		array $billing_values,
+		array $shipping_values,
+		array $additional_values,
+		bool $ship_elsewhere
+	) {
+		set_transient(
+			self::checkout_input_snapshot_key( $cart_id ),
+			array(
+				'billing'        => $billing_values,
+				'shipping'       => $shipping_values,
+				'additional'     => $additional_values,
+				'ship_elsewhere' => $ship_elsewhere,
+			),
+			15 * MINUTE_IN_SECONDS
+		);
+	}
+
+	/**
+	 * 讀出並刪除（一次性)這張購物車最近一次結帳失敗時存下的表單內容，
+	 * 給 class-cart-shortcodes.php::render_checkout() 用來預填表單。
+	 * 沒有存過（第一次結帳、或已經被讀過一次)就回傳 null。
+	 *
+	 * @param string $cart_id
+	 * @return array{billing: array, shipping: array, additional: array, ship_elsewhere: bool}|null
+	 */
+	public static function consume_checkout_input_snapshot( string $cart_id ) {
+		$key      = self::checkout_input_snapshot_key( $cart_id );
+		$snapshot = get_transient( $key );
+
+		if ( false === $snapshot || ! is_array( $snapshot ) ) {
+			return null;
+		}
+
+		delete_transient( $key );
+
+		return array(
+			'billing'        => (array) ( $snapshot['billing'] ?? array() ),
+			'shipping'       => (array) ( $snapshot['shipping'] ?? array() ),
+			'additional'     => (array) ( $snapshot['additional'] ?? array() ),
+			'ship_elsewhere' => ! empty( $snapshot['ship_elsewhere'] ),
+		);
 	}
 
 	/**

@@ -438,13 +438,37 @@
  * customer-facing dispatch number per ECPay's own docs, deliberately not
  * `all_pay_logistics_id`, which is ECPay's internal transaction id) and
  * `pickup_store_name` from the matching ecpay_logistics_order row.
+ *
+ * 2026-09-21: guests no longer lose everything they typed when a checkout
+ * submission fails (user: "訪客如果下單失敗的話資料要重新填,這樣設計是
+ * 合理的嗎") — this form has no JS/AJAX or session state of its own
+ * (deliberate, see checkout-form.php's docblock), so every failure was a
+ * full page redirect back to a freshly-rendered, blank form; only a
+ * logged-in member's saved address ever repopulated anything, and even
+ * that was their permanent profile, not what they'd just typed.
+ * Considered both browser-side (autofill/localStorage — unreliable for
+ * first-time visitors and fields browsers don't autofill; would also
+ * introduce JS into a deliberately JS-free flow) and a full async
+ * pre-validation architecture (the real fix in principle, but the
+ * successful path still requires a genuine full-page POST to ECPay's
+ * payment page per their own requirements, so async could only ever cover
+ * the failure path — at the cost of a second, parallel dry-run validation
+ * endpoint duplicating handle_checkout()'s own checks). Went with the
+ * smaller fix instead: class-cart-controller.php now snapshots the
+ * submitted billing/shipping/additional field values (and the "ship to
+ * different address" checkbox state) into a short-lived transient keyed
+ * by the cart id, saved once right after the form is parsed and before
+ * any validation can fail, so every failure branch benefits without
+ * touching each one. class-cart-shortcodes.php's render_checkout() reads
+ * (and deletes) it once to prefill the form, taking priority over a
+ * logged-in member's saved-address defaults.
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit; // Exit if accessed directly.
 }
 
-define( 'NEVERLAND_MEDUSA_VERSION', '1.0.56' );
+define( 'NEVERLAND_MEDUSA_VERSION', '1.0.57' );
 define( 'NEVERLAND_MEDUSA_PATH', plugin_dir_path( __FILE__ ) );
 define( 'NEVERLAND_MEDUSA_URL', plugin_dir_url( __FILE__ ) );
 

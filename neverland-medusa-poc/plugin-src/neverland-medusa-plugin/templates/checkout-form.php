@@ -16,6 +16,16 @@
  * - $notice / $notice_msg  Same as templates/cart.php — set after a failed
  *                           checkout submission redirects back here.
  * - $member_customer       Logged-in Medusa customer, or null for guests.
+ * - $checkout_input_snapshot  This cart's last failed checkout attempt's
+ *                           submitted field values (billing/shipping/
+ *                           additional/ship_elsewhere), or null if there
+ *                           wasn't one — see class-cart-controller.php's
+ *                           save_checkout_input_snapshot()/
+ *                           consume_checkout_input_snapshot() for why this
+ *                           exists (2026-09-21: guests used to lose
+ *                           everything they'd typed on any checkout
+ *                           failure, since this form has no JS/session
+ *                           state of its own).
  *
  * ## 超商取貨選店，為什麼不用 JS 顯示/隱藏
  *
@@ -67,6 +77,23 @@ $billing_values = array(
 	'billing_phone'      => $member_address['phone'] ?? '',
 	'billing_country'    => $member_address['country_code'] ?? 'tw',
 );
+
+$shipping_values   = array();
+$additional_values = array();
+$ship_elsewhere    = false;
+
+/**
+ * 2026-09-21：上一次結帳失敗時存下的表單內容（見
+ * class-cart-shortcodes.php::render_checkout() 的說明)優先於上面的會員
+ * 預設值——訪客剛打過的內容比「會員存的舊地址」更該顯示,會員也是同一個
+ * 道理（他這次可能就是想跟預設地址不一樣才手動改過)。
+ */
+if ( ! empty( $checkout_input_snapshot ) ) {
+	$billing_values    = array_merge( $billing_values, $checkout_input_snapshot['billing'] );
+	$shipping_values   = $checkout_input_snapshot['shipping'];
+	$additional_values = $checkout_input_snapshot['additional'];
+	$ship_elsewhere    = $checkout_input_snapshot['ship_elsewhere'];
+}
 
 $currency = $cart['currency_code'] ?? null;
 
@@ -156,6 +183,7 @@ $currency = $cart['currency_code'] ?? null;
 									type="checkbox"
 									name="ship_to_different_address"
 									value="1"
+									<?php checked( $ship_elsewhere ); ?>
 								/>
 								<span><?php esc_html_e( '運送到不同的地址？', 'neverland-medusa' ); ?></span>
 							</label>
@@ -164,7 +192,7 @@ $currency = $cart['currency_code'] ?? null;
 						<div class="shipping_address">
 							<div class="woocommerce-shipping-fields__field-wrapper">
 								<?php
-								echo Neverland_Checkout_Field_Renderer::render_section( 'shipping' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- renderer escapes internally.
+								echo Neverland_Checkout_Field_Renderer::render_section( 'shipping', $shipping_values ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- renderer escapes internally.
 								?>
 							</div>
 						</div>
@@ -173,7 +201,7 @@ $currency = $cart['currency_code'] ?? null;
 					<div class="woocommerce-additional-fields">
 						<div class="woocommerce-additional-fields__field-wrapper">
 							<?php
-							echo Neverland_Checkout_Field_Renderer::render_section( 'additional' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- renderer escapes internally.
+							echo Neverland_Checkout_Field_Renderer::render_section( 'additional', $additional_values ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- renderer escapes internally.
 							?>
 						</div>
 					</div>

@@ -227,6 +227,17 @@ class Neverland_Cart_Shortcodes {
 			}
 		}
 
+		/**
+		 * 2026-09-21：讀出（並刪除)這張購物車上一次結帳失敗時存下的表單
+		 * 內容,讓 checkout-form.php 拿去預填——見
+		 * class-cart-controller.php::save_checkout_input_snapshot() 開頭
+		 * 的完整說明。沒有存過就是 null，模板據此決定要不要覆蓋原本的
+		 * 預設值（會員存的地址等)。
+		 */
+		$checkout_input_snapshot = ! empty( $cart['id'] )
+			? Neverland_Cart_Controller::consume_checkout_input_snapshot( $cart['id'] )
+			: null;
+
 		ob_start();
 		include NEVERLAND_MEDUSA_PATH . 'templates/checkout-form.php';
 		return ob_get_clean();
