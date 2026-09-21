@@ -92,10 +92,18 @@ export type OrderStatusResult = {
    * widget 一直都看得到（`ecpay_logistics_order.cvs_payment_no`），只是
    * 沒有透過這支查詢一併帶給客人。`cvs_payment_no` 是綠界官方文件
    * （ECPay/ECPay-API-Skill guides/06-logistics-domestic.md）裡的
-   * 「寄貨編號」，是消費者在超商臨櫃能實際核對的號碼，不是
-   * `all_pay_logistics_id` 那個綠界內部的物流交易編號——兩者意義不同，
-   * 這裡刻意只給對客人有意義的那一個。沒有物流單、或綠界還沒建單成功
-   * （寄貨編號要等建單 API 回應才會有)就是 null。
+   * 「寄貨編號」，不是 `all_pay_logistics_id` 那個綠界內部的物流交易
+   * 編號——兩者意義不同，這裡刻意只給對客人有意義的那一個。
+   *
+   * 2026-09-21（同日修正）：一開始只放了 `cvs_payment_no`，使用者拿正式站
+   * 的真實畫面截圖比對，發現「太短了，應該更長」——查證後確認：7-ELEVEN
+   * （UNIMARTC2C）的完整物流編號其實是 `cvs_payment_no` 後面再接一個空白
+   * 跟 `cvs_validation_no`（驗證碼，官方文件註明只有 7-ELEVEN 才有這個
+   * 欄位),兩段合在一起才是消費者/門市實際核對用的完整號碼，例如
+   * "D8836193 8931"。其他超商（全家/萊爾富/OK)沒有 `cvs_validation_no`
+   * 這個欄位，維持只顯示 `cvs_payment_no` 本身。見 formatLogisticsNumber()。
+   * 沒有物流單、或綠界還沒建單成功（這兩個欄位都要等建單 API 回應才會有)
+   * 就是 null。
    */
   logistics_number: string | null
   /**
@@ -137,7 +145,25 @@ type LogisticsOrderCandidate = {
   // 欄位的 fixture，這兩個新欄位跟進度條邏輯本身無關（deriveProgress()
   // 不會讀這兩個值),選填才不會逼著改動一堆不相干的既有測試案例。
   cvs_payment_no?: string | null
+  cvs_validation_no?: string | null
   receiver_store_name?: string | null
+}
+
+/**
+ * 組出消費者/超商臨櫃實際核對用的完整物流編號——見上面
+ * `OrderStatusResult.logistics_number` 的說明。只有 7-ELEVEN
+ * （UNIMARTC2C）會有 `cvs_validation_no`，其他超商是 null，這時候就只
+ * 回傳 `cvs_payment_no` 本身，不會多一個尾隨空白。
+ */
+export function formatLogisticsNumber(
+  cvsPaymentNo: string | null | undefined,
+  cvsValidationNo: string | null | undefined
+): string | null {
+  if (!cvsPaymentNo) {
+    return null
+  }
+
+  return cvsValidationNo ? `${cvsPaymentNo} ${cvsValidationNo}` : cvsPaymentNo
 }
 
 const CVS_STAGE_LABELS = ["下達訂單", "正在處理", "備妥待取", "已取貨"]
@@ -424,7 +450,10 @@ export const lookupOrderStatusStep = createStep(
       total: order.subtotal,
       shipping_method: order.shipping_methods?.[0]?.name ?? null,
       logistics_status: logisticsStatus,
-      logistics_number: logisticsOrder?.cvs_payment_no ?? null,
+      logistics_number: formatLogisticsNumber(
+        logisticsOrder?.cvs_payment_no,
+        logisticsOrder?.cvs_validation_no
+      ),
       pickup_store_name: logisticsOrder?.receiver_store_name ?? null,
       progress: deriveProgress(order, logisticsOrder),
       items: (order.items ?? []).map((item) => ({

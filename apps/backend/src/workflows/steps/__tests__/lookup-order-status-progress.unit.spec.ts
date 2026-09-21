@@ -4,7 +4,7 @@
  * 的階段名稱，且要正確處理取消／逾期退回這種不落在線性進度上的情況。
  */
 
-import { deriveProgress } from "../lookup-order-status"
+import { deriveProgress, formatLogisticsNumber } from "../lookup-order-status"
 
 function baseOrder(overrides: Partial<Parameters<typeof deriveProgress>[0]> = {}) {
   return {
@@ -121,5 +121,20 @@ describe("deriveProgress — 宅配（沒有 ecpay_logistics_order，走 Medusa 
     )
     expect(result.active_index).toBe(-1)
     expect(result.failed_label).toBe("出貨已取消")
+  })
+})
+
+describe("formatLogisticsNumber", () => {
+  it("7-ELEVEN（有 cvs_validation_no）→ 兩段用空白接起來", () => {
+    expect(formatLogisticsNumber("D8836193", "8931")).toBe("D8836193 8931")
+  })
+
+  it("其他超商（沒有 cvs_validation_no）→ 只回傳 cvs_payment_no 本身", () => {
+    expect(formatLogisticsNumber("D8836193", null)).toBe("D8836193")
+  })
+
+  it("還沒有寄貨編號（綠界還沒建單成功）→ null", () => {
+    expect(formatLogisticsNumber(null, "8931")).toBeNull()
+    expect(formatLogisticsNumber(null, null)).toBeNull()
   })
 })

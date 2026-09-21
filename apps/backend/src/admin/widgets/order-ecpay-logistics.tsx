@@ -15,10 +15,20 @@
  * 仍然沒有重新評估要不要加回來，先不動。
  *
  * 2026-09-21：使用者反映管理人員需要用到「寄貨編號」（`CVSPaymentNo`,
- * 綠界官方文件裡的正式名稱,是消費者在超商臨櫃能核對的憑證號碼，跟
- * `AllPayLogisticsID`(綠界內部的物流交易編號)是不同的兩個號碼)——加回這
- * 一個欄位，其餘（門市/申報價值/代收貨款等)維持原本刻意縮小的範圍不動，
- * 只補管理人員實際點名需要的這一項。
+ * 綠界官方文件裡的正式名稱)——加回這一個欄位，其餘（門市/申報價值/代收
+ * 貨款等)維持原本刻意縮小的範圍不動，只補管理人員實際點名需要的這一項。
+ *
+ * 2026-09-21（同日修正）：一開始只顯示 `cvs_payment_no` 本身，使用者拿
+ * 正式站的真實畫面截圖比對，發現「太短了，應該更長」——查證後確認：
+ * 7-ELEVEN（UNIMARTC2C）的完整物流編號其實是 `cvs_payment_no` 後面再接
+ * 一個空白跟 `cvs_validation_no`（驗證碼，官方文件註明只有 7-ELEVEN 才有
+ * 這個欄位),兩段合在一起才是門市臨櫃實際核對用的完整號碼，例如
+ * "D8836193 8931"。其他超商（全家/萊爾富/OK)沒有 `cvs_validation_no`
+ * 這個欄位，維持只顯示 `cvs_payment_no` 本身——跟客人查詢頁
+ * （workflows/steps/lookup-order-status.ts 的 formatLogisticsNumber())
+ * 同一套規則，這裡沒有直接 import 那個函式，是因為後台這個檔案跟後端
+ * workflow 屬於不同的建置目標（admin dashboard 前端 bundle vs. server),
+ * 兩行邏輯直接複製比跨 bundle 互相依賴更乾淨。
  *
  * order_id 對應：ecpay_logistics_order 用純文字欄位存 order_id，沒有走
  * Medusa 的 module link（見 models/logistics-order.ts 的說明），所以這裡
@@ -37,6 +47,7 @@ interface EcpayLogisticsOrder {
   id: string
   all_pay_logistics_id: string | null
   cvs_payment_no: string | null
+  cvs_validation_no: string | null
   current_rtn_msg: string | null
 }
 
@@ -51,6 +62,11 @@ const OrderEcpayLogisticsWidget = ({ data: order }: DetailWidgetProps<AdminOrder
   })
 
   const logisticsOrder = data?.orders.find((o) => o.all_pay_logistics_id)
+  const fullCvsPaymentNo = logisticsOrder?.cvs_payment_no
+    ? logisticsOrder.cvs_validation_no
+      ? `${logisticsOrder.cvs_payment_no} ${logisticsOrder.cvs_validation_no}`
+      : logisticsOrder.cvs_payment_no
+    : null
 
   return (
     <Container className="divide-y p-0">
@@ -73,13 +89,13 @@ const OrderEcpayLogisticsWidget = ({ data: order }: DetailWidgetProps<AdminOrder
                 {logisticsOrder.all_pay_logistics_id}
               </Text>
             </div>
-            {logisticsOrder.cvs_payment_no && (
+            {fullCvsPaymentNo && (
               <div className="flex items-center justify-between">
                 <Text size="small" className="text-ui-fg-subtle">
                   寄貨編號
                 </Text>
                 <Text size="small" weight="plus">
-                  {logisticsOrder.cvs_payment_no}
+                  {fullCvsPaymentNo}
                 </Text>
               </div>
             )}
