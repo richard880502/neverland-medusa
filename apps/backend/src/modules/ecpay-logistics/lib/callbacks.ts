@@ -113,11 +113,19 @@ export interface ParsedStatusNotification {
  *
  * 官方明言「必須驗證 CheckMacValue 正確性，否則自行承擔損失」——
  * 這個端點是公開的，沒有驗簽等於任何人都能偽造「已取貨」。
+ *
+ * `expectedMerchantId` 是選填的——2026-09-22 查證官方文件的檢查清單
+ * （guides/06 的安全檢查項目)另外列了「驗證 MerchantID 為自己的」，
+ * 之前這裡沒做。風險本身不高（沒有 HashKey/HashIV 就算 MerchantID
+ * 對得上，CheckMacValue 也一定驗不過),但文件明確要求、也不難做，
+ * 屬於防禦深度的一環，就一併補上。選填是因為呼叫端（notify/route.ts)
+ * 如果還沒在後台設定商店代號,不該讓這裡多一個新的失敗模式擋住既有流程。
  */
 export function parseStatusNotification(
   payload: Record<string, unknown>,
   hashKey: string,
-  hashIv: string
+  hashIv: string,
+  expectedMerchantId?: string
 ): ParsedStatusNotification {
   const get = (key: string): string => {
     const value = payload[key]
@@ -146,6 +154,14 @@ export function parseStatusNotification(
       ...base,
       valid: false,
       reason: "CheckMacValue 驗證失敗（可能是偽造的通知，或用錯了金流的 SHA256 金鑰）",
+    }
+  }
+
+  if (expectedMerchantId && get("MerchantID") !== expectedMerchantId) {
+    return {
+      ...base,
+      valid: false,
+      reason: `MerchantID 不是自己的商店代號（收到 ${get("MerchantID") || "(空)"}）`,
     }
   }
 

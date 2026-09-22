@@ -125,8 +125,8 @@ describe("deriveProgress — 宅配（沒有 ecpay_logistics_order，走 Medusa 
 })
 
 describe("formatLogisticsNumber", () => {
-  it("7-ELEVEN（有 cvs_validation_no）→ 兩段用空白接起來", () => {
-    expect(formatLogisticsNumber("D8836193", "8931")).toBe("D8836193 8931")
+  it("7-ELEVEN（有 cvs_validation_no）→ 兩段直接相接，不加分隔符（實測比對過 ECPay 查詢 API 回應的 ShipmentNo 欄位）", () => {
+    expect(formatLogisticsNumber("D8839867", "6712")).toBe("D88398676712")
   })
 
   it("其他超商（沒有 cvs_validation_no）→ 只回傳 cvs_payment_no 本身", () => {

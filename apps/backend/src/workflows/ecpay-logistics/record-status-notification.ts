@@ -29,6 +29,14 @@ export interface RecordStatusNotificationInput {
   cvsValidationNo?: string
   /** 綠界送來的完整原始欄位，原樣存進紀錄表供日後稽核 */
   payload: Record<string, unknown>
+  /**
+   * 這筆狀態是怎麼來的——被動收到的 webhook（"notify"，預設值,向下相容
+   * 既有呼叫端)，還是 2026-09-22 新增的主動查詢（"query"，見
+   * workflows/ecpay-logistics/query-logistics-status.ts)。純粹是稽核
+   * 紀錄用的標籤，不影響下面判斷「要不要推進目前狀態」的邏輯——兩種來源
+   * 都是綠界自己的真實資料，判斷基準相同。
+   */
+  source?: "notify" | "query"
 }
 
 export interface RecordStatusNotificationResult {
@@ -84,7 +92,7 @@ const recordStatusNotificationStep = createStep(
         rtnCode: input.rtnCode,
         rtnMsg: input.rtnMsg,
         updateStatusDate: input.updateStatusDate,
-        source: "notify",
+        source: input.source ?? "notify",
         payload: input.payload,
       })
 
@@ -122,7 +130,7 @@ const recordStatusNotificationStep = createStep(
       rtnCode: input.rtnCode,
       rtnMsg: input.rtnMsg,
       updateStatusDate: input.updateStatusDate,
-      source: "notify",
+      source: input.source ?? "notify",
       payload: input.payload,
     })
 

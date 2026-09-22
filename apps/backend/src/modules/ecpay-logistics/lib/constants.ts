@@ -18,6 +18,15 @@ export const ECPAY_LOGISTICS_PATHS = {
   map: "/Express/map",
   /** 建立物流訂單（伺服器對伺服器 POST，回應是 pipe 分隔字串） */
   create: "/Express/Create",
+  /**
+   * 主動查詢物流訂單狀態（伺服器對伺服器 POST，回應是 URL-encoded 字串,
+   * 不像 create 有 "1|"/"0|" 前綴）。2026-09-22 補上——之前完全依賴綠界
+   * 被動送來的狀態通知（notify），一旦漏收（網路問題、或超過官方三天的
+   * 重試視窗)，物流單狀態就會卡住，沒有任何方式可以重新確認。直接向官方
+   * 即時文件（https://developers.ecpay.com.tw/7418.md）查證過版本是 V5,
+   * 不是 SDK 範例檔裡寫的 V2（SDK 範例已過期)。
+   */
+  query: "/Helper/QueryLogisticsTradeInfo/V5",
 } as const
 
 /** 固定值：超商取貨。將來若做宅配才會有 HOME */
@@ -75,3 +84,6 @@ export const ECPAY_LOGISTICS_ACK = "1|OK"
 
 /** 建單 API 的預設逾時（毫秒）。綠界沒有明訂，取保守值避免卡住請求 */
 export const CREATE_ORDER_TIMEOUT_MS = 15000
+
+/** 查詢 API 的預設逾時（毫秒），跟建單用同一個保守值 */
+export const QUERY_ORDER_TIMEOUT_MS = 15000

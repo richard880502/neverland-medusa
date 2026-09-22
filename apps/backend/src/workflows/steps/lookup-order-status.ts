@@ -97,13 +97,22 @@ export type OrderStatusResult = {
    *
    * 2026-09-21（同日修正）：一開始只放了 `cvs_payment_no`，使用者拿正式站
    * 的真實畫面截圖比對，發現「太短了，應該更長」——查證後確認：7-ELEVEN
-   * （UNIMARTC2C）的完整物流編號其實是 `cvs_payment_no` 後面再接一個空白
-   * 跟 `cvs_validation_no`（驗證碼，官方文件註明只有 7-ELEVEN 才有這個
-   * 欄位),兩段合在一起才是消費者/門市實際核對用的完整號碼，例如
-   * "D8836193 8931"。其他超商（全家/萊爾富/OK)沒有 `cvs_validation_no`
-   * 這個欄位，維持只顯示 `cvs_payment_no` 本身。見 formatLogisticsNumber()。
-   * 沒有物流單、或綠界還沒建單成功（這兩個欄位都要等建單 API 回應才會有)
-   * 就是 null。
+   * （UNIMARTC2C）的完整物流編號其實是 `cvs_payment_no` 後面再接
+   * `cvs_validation_no`（驗證碼，官方文件註明只有 7-ELEVEN 才有這個欄位),
+   * 兩段合在一起才是消費者/門市實際核對用的完整號碼。其他超商（全家/
+   * 萊爾富/OK)沒有 `cvs_validation_no` 這個欄位，維持只顯示
+   * `cvs_payment_no` 本身。見 formatLogisticsNumber()。沒有物流單、或
+   * 綠界還沒建單成功（這兩個欄位都要等建單 API 回應才會有)就是 null。
+   *
+   * 2026-09-22（再次修正——這次是直接拿真實 API 回應驗證過，不是猜的）：
+   * 一開始接兩段時中間留了一個空白（"D8836193 8931"），格式只是照著使用者
+   * 給的一張截圖的視覺長度猜的。實際呼叫 ECPay 官方
+   * `/Helper/QueryLogisticsTradeInfo/V5` 查詢 API 之後，發現回應裡本來就
+   * 有一個 `ShipmentNo` 欄位，值剛好就是 `CVSPaymentNo` 跟
+   * `CVSValidationNo` **直接相接、中間完全沒有分隔符**（例如
+   * "D88398676712"，對應 CVSPaymentNo=D8839867、CVSValidationNo=6712)
+   * ——這是綠界自己算出來的權威格式，不是我們自己拼的，所以拿掉中間的
+   * 空白，改成直接相接。
    */
   logistics_number: string | null
   /**
@@ -153,7 +162,11 @@ type LogisticsOrderCandidate = {
  * 組出消費者/超商臨櫃實際核對用的完整物流編號——見上面
  * `OrderStatusResult.logistics_number` 的說明。只有 7-ELEVEN
  * （UNIMARTC2C）會有 `cvs_validation_no`，其他超商是 null，這時候就只
- * 回傳 `cvs_payment_no` 本身，不會多一個尾隨空白。
+ * 回傳 `cvs_payment_no` 本身。
+ *
+ * 2026-09-22：直接相接、中間不加分隔符——實際呼叫 ECPay 官方查詢 API 時
+ * 發現回應本身就有一個 `ShipmentNo` 欄位，正是 `CVSPaymentNo` 跟
+ * `CVSValidationNo` 這樣接起來的結果，不是我們自己猜格式。
  */
 export function formatLogisticsNumber(
   cvsPaymentNo: string | null | undefined,
@@ -163,7 +176,7 @@ export function formatLogisticsNumber(
     return null
   }
 
-  return cvsValidationNo ? `${cvsPaymentNo} ${cvsValidationNo}` : cvsPaymentNo
+  return cvsValidationNo ? `${cvsPaymentNo}${cvsValidationNo}` : cvsPaymentNo
 }
 
 const CVS_STAGE_LABELS = ["下達訂單", "正在處理", "備妥待取", "已取貨"]

@@ -117,6 +117,43 @@ describe("物流狀態通知驗簽", () => {
     expect(parsed.valid).toBe(false)
     expect(parsed.reason).toContain("無法對應物流單")
   })
+
+  it("有帶預期的 MerchantID 且對得上時仍然通過", () => {
+    const parsed = parseStatusNotification(
+      signedNotification(),
+      HASH_KEY,
+      HASH_IV,
+      "2000933"
+    )
+
+    expect(parsed.valid).toBe(true)
+  })
+
+  it("MerchantID 跟自己的商店代號對不上時視為無效（即使簽章正確）", () => {
+    // 簽章要用「送出的 payload 本身」重算，不是竄改後才簽——這裡刻意模擬
+    // 用別人商店的金鑰簽出一筆、但填自己 MerchantID 看不出來的情境比較
+    // 難構造，改用最貼近真實風險的情況：官方文件要求即使簽章驗證通過，
+    // 也要再核對 MerchantID 是不是自己的，這裡直接驗證這條規則本身生效。
+    const parsed = parseStatusNotification(
+      signedNotification({ MerchantID: "9999999" }),
+      HASH_KEY,
+      HASH_IV,
+      "2000933"
+    )
+
+    expect(parsed.valid).toBe(false)
+    expect(parsed.reason).toContain("MerchantID")
+  })
+
+  it("沒有傳入預期的 MerchantID 時，不做這項檢查（向下相容既有呼叫端）", () => {
+    const parsed = parseStatusNotification(
+      signedNotification({ MerchantID: "9999999" }),
+      HASH_KEY,
+      HASH_IV
+    )
+
+    expect(parsed.valid).toBe(true)
+  })
 })
 
 describe("狀態通知的冪等與狀態推進", () => {

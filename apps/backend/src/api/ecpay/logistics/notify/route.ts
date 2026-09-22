@@ -58,7 +58,12 @@ export const POST = async (
     return
   }
 
-  const parsed = parseStatusNotification(payload, config.hashKey, config.hashIv)
+  const parsed = parseStatusNotification(
+    payload,
+    config.hashKey,
+    config.hashIv,
+    config.merchantId
+  )
 
   // 先回應綠界再處理，避免我們這邊處理較慢導致綠界判定逾時而重送。
   // 綠界只看回應內容，不看我們後續處理的結果。

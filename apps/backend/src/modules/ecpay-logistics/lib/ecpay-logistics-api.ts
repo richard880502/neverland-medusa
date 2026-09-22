@@ -22,6 +22,7 @@ import {
   GOODS_AMOUNT_MIN,
   LOGISTICS_TYPE_CVS,
   MAP_SUPPORTED_SUB_TYPES,
+  QUERY_ORDER_TIMEOUT_MS,
   SUB_TYPES_REQUIRING_GOODS_NAME,
   SUB_TYPES_REQUIRING_MATCHING_COLLECTION,
 } from "./constants"
@@ -496,5 +497,173 @@ export async function requestCreateLogisticsOrder(
     checkMacValue: parsed.success
       ? verifyCreateOrderResponse(parsed.fields, credentials.hashKey, credentials.hashIv)
       : "absent",
+  }
+}
+
+// ---------------------------------------------------------------------------
+// 3. 主動查詢物流訂單狀態
+// ---------------------------------------------------------------------------
+
+/**
+ * 2026-09-22 新增。在這之前，物流單的狀態完全依賴綠界被動送來的通知
+ * （notify），一旦漏收（網路問題，或超過官方三天的重試視窗後綠界不會
+ * 再送），這張物流單的狀態就會永遠卡住，沒有任何補救方式——這支查詢 API
+ * 就是官方文件建議的補救手段。
+ *
+ * 端點版本直接向官方即時文件（https://developers.ecpay.com.tw/7418.md）
+ * 查證是 V5，不是 PHP SDK 範例檔（Domestic/QueryLogisticsTradeInfo.php）
+ * 裡寫的 V2——SDK 範例已過期，不能直接照抄。
+ */
+export interface QueryOrderCredentials {
+  merchantId: string
+  hashKey: string
+  hashIv: string
+  environment: EcpayLogisticsEnvironment
+}
+
+export interface BuildQueryParamsInput {
+  /** AllPayLogisticsID 與 MerchantTradeNo 二擇一，官方文件明文規定 */
+  allPayLogisticsId?: string
+  merchantTradeNo?: string
+  /** 測試用：固定時間戳記，不傳就用 Date.now() */
+  now?: Date
+}
+
+export function queryEndpoint(environment: EcpayLogisticsEnvironment): string {
+  return `${ECPAY_LOGISTICS_BASE_URLS[environment]}${ECPAY_LOGISTICS_PATHS.query}`
+}
+
+/**
+ * 組出 /Helper/QueryLogisticsTradeInfo/V5 的完整參數（含 CheckMacValue）。
+ *
+ * TimeStamp 官方規定「3 分鐘內有效」，所以這裡每次呼叫都用當下時間現算，
+ * 呼叫端不可以快取/重用這組參數。
+ *
+ * 2026-09-22 實測踩到的坑：官方文件寫「AllPayLogisticsID 與
+ * MerchantTradeNo 二擇一」，一開始沒當一回事，兩個都有值時兩個都送——
+ * 直接對綠界測試站真的打過，回應**完全沒有 CheckMacValue 欄位**（連錯誤
+ * 訊息都不像，就是缺了這個欄位),導致 `verifyCreateOrderResponse()` 判定
+ * 成 "absent"。只送其中一個（AllPayLogisticsID)就拿到正常、含正確
+ * CheckMacValue 的完整回應。所以這裡**強制只送一個**，不是「兩個都給就
+ * 兩個都送」——官方講「擇一」是真的要求擇一，不是隨便寫寫。
+ */
+export function buildQueryParams(
+  credentials: QueryOrderCredentials,
+  input: BuildQueryParamsInput
+): Record<string, string> {
+  if (!input.allPayLogisticsId && !input.merchantTradeNo) {
+    invalid("AllPayLogisticsID 與 MerchantTradeNo 必須擇一填寫")
+  }
+
+  const params: Record<string, string> = {
+    MerchantID: credentials.merchantId,
+    TimeStamp: String(Math.floor((input.now ?? new Date()).getTime() / 1000)),
+  }
+
+  // 優先用 AllPayLogisticsID——它是綠界內部唯一鍵，MerchantTradeNo
+  // 理論上也該唯一，但 AllPayLogisticsID 是綠界自己配發的，更沒有疑慮。
+  if (input.allPayLogisticsId) {
+    params.AllPayLogisticsID = input.allPayLogisticsId
+  } else if (input.merchantTradeNo) {
+    params.MerchantTradeNo = input.merchantTradeNo
+  }
+
+  params.CheckMacValue = calcLogisticsCmv(
+    params,
+    credentials.hashKey,
+    credentials.hashIv
+  )
+
+  return params
+}
+
+export interface QueryOrderResult {
+  fields: Record<string, string>
+  raw: string
+}
+
+/**
+ * 解析查詢回應。
+ *
+ * 跟建單回應不一樣：官方文件寫「以「參數=值」表示，參數與參數之間以&隔開」，
+ * 沒有 create 回應那個 "1|"/"0|" 前綴，整段就是一般的 URL-encoded 字串，
+ * 直接用 URLSearchParams 解析即可。
+ */
+export function parseQueryLogisticsResponse(raw: string): QueryOrderResult {
+  const text = String(raw ?? "").trim()
+
+  const fields: Record<string, string> = {}
+  for (const [key, value] of new URLSearchParams(text).entries()) {
+    fields[key] = value
+  }
+
+  return { fields, raw: text }
+}
+
+export interface QueryOrderCallResult extends QueryOrderResult {
+  checkMacValue: CheckMacValueVerification
+  httpStatus: number
+}
+
+export interface QueryOrderCallOptions {
+  timeoutMs?: number
+  /** 測試用：注入假的 fetch，避免單元測試真的連外 */
+  fetchImpl?: typeof fetch
+}
+
+/** 實際呼叫 /Helper/QueryLogisticsTradeInfo/V5 */
+export async function requestQueryLogisticsTradeInfo(
+  environment: EcpayLogisticsEnvironment,
+  params: Record<string, string>,
+  credentials: Pick<QueryOrderCredentials, "hashKey" | "hashIv">,
+  options: QueryOrderCallOptions = {}
+): Promise<QueryOrderCallResult> {
+  const doFetch = options.fetchImpl ?? fetch
+  const url = queryEndpoint(environment)
+
+  let response: Response
+  try {
+    response = await doFetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams(params).toString(),
+      signal: AbortSignal.timeout(options.timeoutMs ?? QUERY_ORDER_TIMEOUT_MS),
+    })
+  } catch (error) {
+    throw new MedusaError(
+      MedusaError.Types.UNEXPECTED_STATE,
+      `呼叫綠界查詢物流狀態 API 失敗（${url}）：${
+        error instanceof Error ? error.message : String(error)
+      }`
+    )
+  }
+
+  // 官方 7400.md：呼叫過快會收到 403，通用限速規則，跟建單共用同一套處理。
+  if (response.status === 403) {
+    throw new MedusaError(
+      MedusaError.Types.NOT_ALLOWED,
+      "綠界物流 API 回應 403，通常代表呼叫頻率過高被限速。需降低呼叫速度並等候 30 分鐘後再試。"
+    )
+  }
+
+  const raw = await response.text()
+
+  if (!response.ok) {
+    throw new MedusaError(
+      MedusaError.Types.UNEXPECTED_STATE,
+      `綠界查詢物流狀態 API 回應 HTTP ${response.status}：${raw.slice(0, 200)}`
+    )
+  }
+
+  const parsed = parseQueryLogisticsResponse(raw)
+
+  return {
+    ...parsed,
+    httpStatus: response.status,
+    checkMacValue: verifyCreateOrderResponse(
+      parsed.fields,
+      credentials.hashKey,
+      credentials.hashIv
+    ),
   }
 }

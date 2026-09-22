@@ -3,13 +3,21 @@ import {
   buildAutoSubmitFormHtml,
   buildCreateOrderParams,
   buildMapParams,
+  buildQueryParams,
   createEndpoint,
   formatLogisticsTradeDate,
   mapEndpoint,
   parseCreateOrderResponse,
+  parseQueryLogisticsResponse,
+  queryEndpoint,
   requestCreateLogisticsOrder,
+  requestQueryLogisticsTradeInfo,
 } from "../lib/ecpay-logistics-api"
-import type { CreateOrderCredentials, MapCredentials } from "../lib/ecpay-logistics-api"
+import type {
+  CreateOrderCredentials,
+  MapCredentials,
+  QueryOrderCredentials,
+} from "../lib/ecpay-logistics-api"
 import { sanitizeGoodsName, sanitizePersonName } from "../lib/sanitize"
 
 const HASH_KEY = "XBERn1YOvpM9nfZc"
@@ -49,6 +57,15 @@ describe("端點", () => {
     expect(mapEndpoint("production")).toBe("https://logistics.ecpay.com.tw/Express/map")
     expect(createEndpoint("stage")).toBe(
       "https://logistics-stage.ecpay.com.tw/Express/Create"
+    )
+  })
+
+  it("查詢端點是 V5，不是 SDK 範例檔裡過期的 V2", () => {
+    expect(queryEndpoint("stage")).toBe(
+      "https://logistics-stage.ecpay.com.tw/Helper/QueryLogisticsTradeInfo/V5"
+    )
+    expect(queryEndpoint("production")).toBe(
+      "https://logistics.ecpay.com.tw/Helper/QueryLogisticsTradeInfo/V5"
     )
   })
 })
@@ -390,5 +407,165 @@ describe("呼叫建單 API", () => {
         { fetchImpl: failing }
       )
     ).rejects.toThrow(/呼叫綠界建單 API 失敗/)
+  })
+})
+
+const queryCredentials: QueryOrderCredentials = {
+  merchantId: "2000933",
+  hashKey: HASH_KEY,
+  hashIv: HASH_IV,
+  environment: "stage",
+}
+
+describe("查詢物流狀態的參數", () => {
+  it("AllPayLogisticsID 與 MerchantTradeNo 至少要有一個", () => {
+    expect(() =>
+      buildQueryParams(queryCredentials, { now: new Date("2026-09-22T00:00:00Z") })
+    ).toThrow(/擇一填寫/)
+  })
+
+  it("用 AllPayLogisticsID 查詢時，TimeStamp 是當下時間（秒）", () => {
+    const now = new Date("2026-09-22T00:00:00.000Z")
+    const params = buildQueryParams(queryCredentials, {
+      allPayLogisticsId: "1234567890",
+      now,
+    })
+
+    expect(params.MerchantID).toBe("2000933")
+    expect(params.AllPayLogisticsID).toBe("1234567890")
+    expect(params.MerchantTradeNo).toBeUndefined()
+    expect(params.TimeStamp).toBe(String(Math.floor(now.getTime() / 1000)))
+    expect(params.CheckMacValue).toBe(
+      calcLogisticsCmv(
+        {
+          MerchantID: "2000933",
+          TimeStamp: String(Math.floor(now.getTime() / 1000)),
+          AllPayLogisticsID: "1234567890",
+        },
+        HASH_KEY,
+        HASH_IV
+      )
+    )
+  })
+
+  it("也可以只用 MerchantTradeNo 查詢", () => {
+    const params = buildQueryParams(queryCredentials, {
+      merchantTradeNo: "NLCTEST0001",
+      now: new Date("2026-09-22T00:00:00Z"),
+    })
+
+    expect(params.MerchantTradeNo).toBe("NLCTEST0001")
+    expect(params.AllPayLogisticsID).toBeUndefined()
+  })
+
+  it("兩個都有值時只送 AllPayLogisticsID——實測過兩個一起送，綠界回應會整個沒有 CheckMacValue 欄位", () => {
+    const params = buildQueryParams(queryCredentials, {
+      allPayLogisticsId: "1234567890",
+      merchantTradeNo: "NLCTEST0001",
+      now: new Date("2026-09-22T00:00:00Z"),
+    })
+
+    expect(params.AllPayLogisticsID).toBe("1234567890")
+    expect(params.MerchantTradeNo).toBeUndefined()
+  })
+})
+
+describe("查詢回應解析", () => {
+  it("跟建單回應不同——沒有 1|/0| 前綴，整段就是 URL-encoded 字串", () => {
+    const raw =
+      "AllPayLogisticsID=1234567890&MerchantTradeNo=NLCTEST0001&LogisticsStatus=3022" +
+      "&CVSPaymentNo=D8836193&CVSValidationNo=8931&CheckMacValue=ABCDEF"
+
+    const parsed = parseQueryLogisticsResponse(raw)
+
+    expect(parsed.fields.AllPayLogisticsID).toBe("1234567890")
+    expect(parsed.fields.LogisticsStatus).toBe("3022")
+    expect(parsed.fields.CVSPaymentNo).toBe("D8836193")
+    expect(parsed.fields.CVSValidationNo).toBe("8931")
+  })
+})
+
+describe("呼叫查詢 API", () => {
+  function fakeFetch(status: number, body: string): typeof fetch {
+    return (async () => ({
+      ok: status >= 200 && status < 300,
+      status,
+      text: async () => body,
+    })) as unknown as typeof fetch
+  }
+
+  it("成功時回傳解析結果，並驗證回應的檢查碼", async () => {
+    const fields: Record<string, string> = {
+      AllPayLogisticsID: "1234567890",
+      MerchantTradeNo: "NLCTEST0001",
+      LogisticsStatus: "3022",
+      CVSPaymentNo: "D8836193",
+      CVSValidationNo: "8931",
+    }
+    fields.CheckMacValue = calcLogisticsCmv(fields, HASH_KEY, HASH_IV)
+
+    const body = new URLSearchParams(fields).toString()
+
+    const result = await requestQueryLogisticsTradeInfo(
+      "stage",
+      { MerchantID: "2000933", AllPayLogisticsID: "1234567890" },
+      { hashKey: HASH_KEY, hashIv: HASH_IV },
+      { fetchImpl: fakeFetch(200, body) }
+    )
+
+    expect(result.checkMacValue).toBe("valid")
+    expect(result.fields.LogisticsStatus).toBe("3022")
+    expect(result.fields.CVSPaymentNo).toBe("D8836193")
+  })
+
+  it("回應檢查碼不符時標記為 invalid", async () => {
+    const body =
+      "AllPayLogisticsID=1234567890&LogisticsStatus=3022&CheckMacValue=DEADBEEF"
+
+    const result = await requestQueryLogisticsTradeInfo(
+      "stage",
+      { MerchantID: "2000933", AllPayLogisticsID: "1234567890" },
+      { hashKey: HASH_KEY, hashIv: HASH_IV },
+      { fetchImpl: fakeFetch(200, body) }
+    )
+
+    expect(result.checkMacValue).toBe("invalid")
+  })
+
+  it("403 代表被限速，錯誤訊息要講清楚要等 30 分鐘", async () => {
+    await expect(
+      requestQueryLogisticsTradeInfo(
+        "stage",
+        { MerchantID: "2000933" },
+        { hashKey: HASH_KEY, hashIv: HASH_IV },
+        { fetchImpl: fakeFetch(403, "Forbidden") }
+      )
+    ).rejects.toThrow(/30 分鐘/)
+  })
+
+  it("非 200 回應會丟出錯誤", async () => {
+    await expect(
+      requestQueryLogisticsTradeInfo(
+        "stage",
+        { MerchantID: "2000933" },
+        { hashKey: HASH_KEY, hashIv: HASH_IV },
+        { fetchImpl: fakeFetch(500, "Internal Server Error") }
+      )
+    ).rejects.toThrow(/HTTP 500/)
+  })
+
+  it("連線失敗會包成可讀的錯誤", async () => {
+    const failing = (async () => {
+      throw new Error("ETIMEDOUT")
+    }) as unknown as typeof fetch
+
+    await expect(
+      requestQueryLogisticsTradeInfo(
+        "stage",
+        { MerchantID: "2000933" },
+        { hashKey: HASH_KEY, hashIv: HASH_IV },
+        { fetchImpl: failing }
+      )
+    ).rejects.toThrow(/呼叫綠界查詢物流狀態 API 失敗/)
   })
 })

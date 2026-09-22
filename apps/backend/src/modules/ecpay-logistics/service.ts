@@ -48,7 +48,7 @@ export interface AppendStatusLogInput {
   rtnCode: string
   rtnMsg?: string | null
   updateStatusDate?: string | null
-  source: "create" | "notify"
+  source: "create" | "notify" | "query"
   payload?: Record<string, unknown> | null
 }
 
