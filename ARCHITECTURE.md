@@ -3,6 +3,15 @@
 現況快照（2026-08-21，staging 環境）。細節異動快，若發現跟實際狀況不符，以
 Zeabur 後台／程式碼為準，並回頭更新這份文件。
 
+> **⚠️ 本文件大部分內容已過時（截至 2026-11-04）**：平台已經從 Zeabur 整組搬到
+> 自架 Coolify VPS（107.149.104.100，Coolify project `neverland`，
+> uuid `2gn5garhdictgjq0bv5zxfgz`），**正式站 neverland-shop.com 也已完成切換**
+> （plain WooCommerce，跟這個 repo 的 Medusa 橋接是 staging-only 的不同東西）；
+> staging 的 Medusa 後台現在在 `https://medusa.neverland-shop.com`，WordPress
+> 在 `https://staging.neverland-shop.com`。下面「平台」那張服務表、目錄結構裡
+> 「Zeabur 部署用的 Template YAML」都是舊的，還沒有人回頭整份重寫——需要的話
+> 之後另外處理，不要照抄這份文件的 Zeabur 細節。
+
 ## 平台
 
 全部跑在 Zeabur 的 `neverland-medusa-staging` 專案（staging 環境），8 個服務：
@@ -75,8 +84,18 @@ WordPress 前台**並行比對**，不是要立刻取代它——WordPress 服�
   `typeRoots` 限制只讀自己的 `node_modules/@types`。`next build`
   （Turbopack）本身不受影響，只是 `npx tsc --noEmit` 單獨跑可能還會報幾個
   殘留的型別衝突——不影響實際 build/dev，之後要徹底乾淨可以再查。
-- 還沒做：接上 staging 的真實 publishable key / Medusa backend URL、部署成
-  Zeabur 的新服務、跟正式站逐頁視覺比對、商品頁以外頁面套用 Tailwind token
+- 已驗證（本機 Docker）：`Dockerfile.storefront`（根目錄，build context 用
+  repo 根目錄，只 COPY `apps/storefront`，不會把整個 monorepo 的依賴一起裝進
+  image）接上 staging 真實的 `https://medusa.neverland-shop.com` +
+  真實 publishable key，build 成功、容器起得來、首頁/商品頁/sitemap 都正確
+  顯示真實商品與 NT$ 價格（例如 `/tw/products/neverland-bbcall-tee`）。
+  **`next build` 本身需要能連到 Medusa 後端**（sitemap.xml 會在 build 時打
+  API），本機測試走的是公開網址，Coolify 在同一台主機 build 應該沒問題。
+  `/tw/store` 分類頁用的是 `react-instantsearch`（Algolia/Meilisearch 那套），
+  沒接搜尋服務的話列表頁目前是空的——這是 Phase 1/2 要處理的功能缺口，不是
+  這次的 bug。
+- 還沒做：部署到 Coolify（`neverland` 專案，目前還沒建新的 Application）、
+  跟正式站逐頁視覺比對、商品頁以外頁面套用 Tailwind token
   化的 OceanWP 樣式、Puck Editor 行銷區塊整合。這些是後續階段，不要假設已經
   做完。
 
