@@ -68,3 +68,4 @@ neverland-medusa-poc/wordpress-site/wp-content/
 
 # 正式站資料庫匯出檔——含真實顧客個資(email／收件地址／訂單),絕對不進版控。
 neverland-medusa-poc/wordpress-site/db-init/neverland.sql
+*.tsbuildinfo

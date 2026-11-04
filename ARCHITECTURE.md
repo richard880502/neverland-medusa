@@ -53,10 +53,39 @@ TTL 的 key，滿了拒絕寫入而不是默默丟工作）。
   Medusa 內建的 `display_id`（資料庫自增序列）只留後台內部看，不對外
   顯示——依序編號會洩漏訂單量，也容易被亂猜去查到別人的訂單。
 
+## 評估中：Medusa 官方 Next.js storefront（`apps/storefront`）
+
+**狀態：只是程式碼骨架，尚未部署、尚未對外開放** —— 這是在評估「把前台從
+WordPress+Elementor 換成 Medusa 自己的 Next.js storefront」這個方向時，Phase 0
+（見 `richard880502/neverland-medusa` PR 的 Phase 0-4 計畫）建立的，目的是跟現有
+WordPress 前台**並行比對**，不是要立刻取代它——WordPress 服務維持原狀，不受影響。
+
+- 來源：Medusa 官方 **DTC Starter** 範本的 `apps/storefront`（這個 repo本來就是
+  從這個 template 建立的，`package.json`/`turbo.json` 一直都有
+  `@dtc/storefront` 的 workspace/filter 設定，只是當初選了 WordPress 路線，
+  從未真的建立這個目錄）。
+- 內建功能：商品瀏覽、購物車、多步驟結帳、會員中心/訂單歷史，透過
+  `@medusajs/js-sdk` 直接打 Medusa Store API，不用再經過 WordPress 那層 PHP
+  橋接外掛。
+- 已知的 monorepo 坑：`apps/backend` 的 admin dashboard 需要 React 18，
+  storefront 需要 React 19——npm workspaces 會把 `@headlessui/react` 這類
+  storefront 專用套件 hoist 到根目錄，型別解析到錯的 React 版本。已在根
+  `package.json` 的 `overrides` 裡針對 `@headlessui/react` 強制指定
+  react/react-dom 19.0.5，並在 `apps/storefront/tsconfig.json` 加
+  `typeRoots` 限制只讀自己的 `node_modules/@types`。`next build`
+  （Turbopack）本身不受影響，只是 `npx tsc --noEmit` 單獨跑可能還會報幾個
+  殘留的型別衝突——不影響實際 build/dev，之後要徹底乾淨可以再查。
+- 還沒做：接上 staging 的真實 publishable key / Medusa backend URL、部署成
+  Zeabur 的新服務、跟正式站逐頁視覺比對、商品頁以外頁面套用 Tailwind token
+  化的 OceanWP 樣式、Puck Editor 行銷區塊整合。這些是後續階段，不要假設已經
+  做完。
+
 ## 目錄結構（這個 repo）
 
 ```
 apps/backend/               Medusa 後端（medusa-api / medusa-worker 共用）
+apps/storefront/            【評估中，見上】Medusa 官方 Next.js storefront，
+                             尚未部署
 neverland-medusa-poc/
   plugin-src/               WordPress 自訂外掛原始碼（唯一權威來源）
   deployment/               Zeabur 部署用的 Template YAML
