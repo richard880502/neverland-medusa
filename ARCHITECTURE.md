@@ -94,10 +94,18 @@ WordPress 前台**並行比對**，不是要立刻取代它——WordPress 服�
   `/tw/store` 分類頁用的是 `react-instantsearch`（Algolia/Meilisearch 那套），
   沒接搜尋服務的話列表頁目前是空的——這是 Phase 1/2 要處理的功能缺口，不是
   這次的 bug。
-- 還沒做：部署到 Coolify（`neverland` 專案，目前還沒建新的 Application）、
-  跟正式站逐頁視覺比對、商品頁以外頁面套用 Tailwind token
-  化的 OceanWP 樣式、Puck Editor 行銷區塊整合。這些是後續階段，不要假設已經
-  做完。
+- **已部署到 Coolify（2026-11-04）**：`neverland` 專案 staging 環境新建了
+  `staging-storefront` Application（uuid `kznznicu2jtdgtzxqprjrsbm`），追蹤
+  `feature/nextjs-storefront-scaffold` 分支（PR #4 尚未合併到 main，合併後要
+  把分支改回 main），Dockerfile 用 `/Dockerfile.storefront`，對外埠 8000，目前
+  只有 Coolify 自動產生的臨時網址
+  `http://kznznicu2jtdgtzxqprjrsbm.107.149.104.100.sslip.io`（還沒配正式
+  子網域），現有 `staging-wordpress`/`staging-medusa-api` 完全沒動。部署後
+  實際 curl 驗證過首頁與商品頁都是 200、真實商品資料正常顯示。
+- 還沒做：跟正式站逐頁視覺比對、商品頁以外頁面套用 Tailwind token 化的
+  OceanWP 樣式、Puck Editor 行銷區塊整合、購物車/登入要用的話需要把這個新
+  網址加進 `staging-medusa-api` 的 `STORE_CORS`（目前只允許
+  `staging.neverland-shop.com`）。這些是後續階段，不要假設已經做完。
 
 ## 目錄結構（這個 repo）
 
