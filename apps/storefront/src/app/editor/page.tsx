@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react"
 import { Puck, type Data } from "@puckeditor/core"
 
-import { puckConfig } from "@lib/puck/config"
+import { puckConfig, DEFAULT_HOME_DATA } from "@lib/puck/config"
 
 const BACKEND_URL =
   process.env.NEXT_PUBLIC_MEDUSA_BACKEND_URL || "http://localhost:9000"
@@ -11,25 +11,7 @@ const PUBLISHABLE_KEY = process.env.NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY || ""
 const PAGE_SLUG = "home"
 const ADMIN_TOKEN_KEY = "neverland-admin-token"
 
-const DEFAULT_DATA: Data = {
-  content: [
-    {
-      type: "Hero",
-      props: {
-        id: "hero-1",
-        title: "NEVERLAND",
-        subtitle: "",
-        buttonLabel: "Shop Now",
-        buttonHref: "/store",
-      },
-    },
-    {
-      type: "CategoryRail",
-      props: { id: "rail-1", heading: "TOP", categoryHandle: "top" },
-    },
-  ],
-  root: { props: {} },
-}
+const DEFAULT_DATA = DEFAULT_HOME_DATA as unknown as Data
 
 /**
  * Drag-and-drop editor for the homepage marketing sections.
