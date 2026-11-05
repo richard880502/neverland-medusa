@@ -33,6 +33,10 @@ module.exports = {
           80: "#1F2937",
           90: "#111827",
         },
+        // neverland-shop.com's real design tokens (OceanWP/Elementor site):
+        // dark brown announcement-bar accent, near-black body text.
+        brand: "#4E3C2F",
+        ink: "#202020",
       },
       borderRadius: {
         none: "0px",
@@ -59,7 +63,7 @@ module.exports = {
       },
       fontFamily: {
         sans: [
-          "Inter",
+          "var(--font-open-sans)",
           "-apple-system",
           "BlinkMacSystemFont",
           "Segoe UI",

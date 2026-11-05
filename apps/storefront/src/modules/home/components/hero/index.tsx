@@ -1,31 +1,26 @@
-import { Github } from "@medusajs/icons";
-import { Button, Heading } from "@modules/common/components/ui";
+import LocalizedClientLink from "@modules/common/components/localized-client-link"
+
 const Hero = () => {
   return (
-    <div className="h-[75vh] w-full border-b border-ui-border-base relative bg-ui-bg-subtle">
-      <div className="absolute inset-0 z-10 flex flex-col justify-center items-center text-center small:p-32 gap-6">
-        <span>
-          <Heading
-            level="h1"
-            className="text-3xl leading-10 text-ui-fg-base font-normal"
-          >
-            Ecommerce Starter Template
-          </Heading>
-          <Heading
-            level="h2"
-            className="text-3xl leading-10 text-ui-fg-subtle font-normal"
-          >
-            Powered by Medusa and Next.js
-          </Heading>
-        </span>
-        <a href="https://github.com/medusajs/dtc-starter" target="_blank">
-          <Button variant="secondary">
-            View on GitHub <Github />
-          </Button>
-        </a>
+    <div className="h-[60vh] w-full border-b border-ui-border-base relative bg-ink">
+      <div className="absolute inset-0 z-10 flex flex-col justify-center items-center text-center gap-6">
+        <div className="bg-white px-8 py-4">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="https://i0.wp.com/neverland-shop.com/wp-content/uploads/2026/03/cropped-Logo-1.jpg?fit=1154%2C415&ssl=1"
+            alt="Neverland"
+            className="h-10 w-auto"
+          />
+        </div>
+        <LocalizedClientLink
+          href="/store"
+          className="contrast-btn border-white text-white hover:bg-white hover:text-ink uppercase tracking-wide"
+        >
+          Shop Now
+        </LocalizedClientLink>
       </div>
     </div>
-  );
-};
+  )
+}
 
-export default Hero;
+export default Hero

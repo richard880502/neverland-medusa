@@ -18,6 +18,9 @@ export default async function Nav() {
 
   return (
     <div className="sticky top-0 inset-x-0 z-50 group">
+      <div className="bg-brand text-white text-center text-xsmall-regular py-2">
+        購買 NEVERLAND 商品送吊飾
+      </div>
       <header className="relative h-16 mx-auto border-b duration-200 bg-white border-ui-border-base">
         <nav className="content-container txt-xsmall-plus text-ui-fg-subtle flex items-center justify-between w-full h-full text-small-regular">
           <div className="flex-1 basis-0 h-full flex items-center">
@@ -29,10 +32,15 @@ export default async function Nav() {
           <div className="flex items-center h-full">
             <LocalizedClientLink
               href="/"
-              className="txt-compact-xlarge-plus hover:text-ui-fg-base uppercase"
+              className="flex items-center hover:opacity-80"
               data-testid="nav-store-link"
             >
-              Medusa Store
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="https://i0.wp.com/neverland-shop.com/wp-content/uploads/2026/03/cropped-Logo-1.jpg?fit=1154%2C415&ssl=1"
+                alt="Neverland"
+                className="h-8 w-auto"
+              />
             </LocalizedClientLink>
           </div>
 
