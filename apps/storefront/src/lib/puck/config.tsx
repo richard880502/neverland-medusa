@@ -1,6 +1,9 @@
 import type { Config } from "@puckeditor/core"
 import { getProductPrice } from "@lib/util/get-product-price"
 import { HttpTypes } from "@medusajs/types"
+import HeroCarousel, {
+  type HeroSlide,
+} from "@modules/home/components/hero-carousel"
 
 // Plain REST fetch (not the shared `sdk` in @lib/config, which wraps every
 // request with a server-only locale header read from cookies()) used from
@@ -70,10 +73,7 @@ async function fetchCategoryProducts(
 }
 
 export type HeroProps = {
-  title: string
-  subtitle: string
-  buttonLabel: string
-  buttonHref: string
+  slides: HeroSlide[]
 }
 
 export type CategoryRailProps = {
@@ -103,33 +103,55 @@ export const puckConfig: Config<{
 }> = {
   components: {
     Hero: {
-      label: "Hero",
+      label: "Hero carousel",
       fields: {
-        title: { type: "text", label: "Title" },
-        subtitle: { type: "text", label: "Subtitle" },
-        buttonLabel: { type: "text", label: "Button label" },
-        buttonHref: { type: "text", label: "Button link" },
+        slides: {
+          type: "array",
+          label: "Slides",
+          min: 1,
+          getItemSummary: (item) => item.image || "(no image)",
+          defaultItemProps: {
+            image: "",
+            href: "/store",
+            showButton: false,
+          },
+          arrayFields: {
+            image: { type: "text", label: "Image URL" },
+            href: { type: "text", label: "Link" },
+            showButton: {
+              type: "radio",
+              label: "Show \"Shop Now\" button",
+              options: [
+                { label: "Yes", value: true },
+                { label: "No", value: false },
+              ],
+            },
+          },
+        },
       },
       defaultProps: {
-        title: "NEVERLAND",
-        subtitle: "",
-        buttonLabel: "Shop Now",
-        buttonHref: "/store",
+        // Mirrors neverland-shop.com's real homepage slider as of 2026-11-05
+        // (measured directly against the live site - see HeroCarousel).
+        // showButton is false here because this particular slide image
+        // already has its own "Shop Now" graphic baked in (and the whole
+        // slide is a link regardless) - turn it on for a slide whose image
+        // doesn't include its own call-to-action text.
+        slides: [
+          {
+            image:
+              "https://i0.wp.com/neverland-shop.com/wp-content/uploads/2026/11/2323-scaled.jpg?fit=2560%2C1440&ssl=1",
+            href: "/store",
+            showButton: false,
+          },
+          {
+            image:
+              "https://i0.wp.com/neverland-shop.com/wp-content/uploads/2026/03/Neverland-Summer-New-Arrival.jpg?fit=2468%2C1389&ssl=1",
+            href: "/store",
+            showButton: false,
+          },
+        ],
       },
-      render: ({ title, subtitle, buttonLabel, buttonHref }) => (
-        <div className="h-[60vh] w-full flex flex-col items-center justify-center gap-6 bg-ink text-center">
-          <div className="bg-white px-8 py-4">
-            <span className="text-2xl-semi tracking-widest">{title}</span>
-          </div>
-          {subtitle && <p className="text-white">{subtitle}</p>}
-          <a
-            href={buttonHref}
-            className="contrast-btn border-white text-white hover:bg-white hover:text-ink uppercase tracking-wide"
-          >
-            {buttonLabel}
-          </a>
-        </div>
-      ),
+      render: ({ slides }) => <HeroCarousel slides={slides} />,
     },
     CategoryRail: {
       label: "Product category row",
@@ -253,10 +275,20 @@ export const DEFAULT_HOME_DATA = {
       type: "Hero" as const,
       props: {
         id: "hero-1",
-        title: "NEVERLAND",
-        subtitle: "",
-        buttonLabel: "Shop Now",
-        buttonHref: "/store",
+        slides: [
+          {
+            image:
+              "https://i0.wp.com/neverland-shop.com/wp-content/uploads/2026/11/2323-scaled.jpg?fit=2560%2C1440&ssl=1",
+            href: "/store",
+            showButton: false,
+          },
+          {
+            image:
+              "https://i0.wp.com/neverland-shop.com/wp-content/uploads/2026/03/Neverland-Summer-New-Arrival.jpg?fit=2468%2C1389&ssl=1",
+            href: "/store",
+            showButton: false,
+          },
+        ],
       },
     },
     ...HOMEPAGE_CATEGORY_HANDLES.map((handle, i) => ({
