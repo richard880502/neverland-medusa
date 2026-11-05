@@ -205,5 +205,3 @@ export const puckConfig: Config<{
     },
   },
 }
-
-export const PUCK_STORAGE_KEY = "neverland-storefront-puck-home"
