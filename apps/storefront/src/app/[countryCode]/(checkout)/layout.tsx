@@ -1,6 +1,5 @@
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
 import ChevronDown from "@modules/common/icons/chevron-down"
-import MedusaCTA from "@modules/layout/components/medusa-cta"
 
 export default function CheckoutLayout({
   children,
@@ -26,18 +25,20 @@ export default function CheckoutLayout({
           </LocalizedClientLink>
           <LocalizedClientLink
             href="/"
-            className="txt-compact-xlarge-plus text-ui-fg-subtle hover:text-ui-fg-base uppercase"
+            className="flex items-center hover:opacity-80"
             data-testid="store-link"
           >
-            Medusa Store
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="https://i0.wp.com/neverland-shop.com/wp-content/uploads/2026/03/cropped-Logo-1.jpg?fit=1154%2C415&ssl=1"
+              alt="Neverland"
+              className="h-8 w-auto"
+            />
           </LocalizedClientLink>
           <div className="flex-1 basis-0" />
         </nav>
       </div>
       <div className="relative" data-testid="checkout-container">{children}</div>
-      <div className="py-4 w-full flex items-center justify-center">
-        <MedusaCTA />
-      </div>
     </div>
   )
 }
