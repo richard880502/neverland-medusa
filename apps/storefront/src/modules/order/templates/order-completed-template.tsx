@@ -31,14 +31,14 @@ export default async function OrderCompletedTemplate({
         >
           <Heading
             level="h1"
-            className="flex flex-col gap-y-3 text-ui-fg-base text-3xl mb-4"
+            className="flex flex-col gap-y-3 text-ink text-3xl mb-4"
           >
-            <span>Thank you!</span>
-            <span>Your order was placed successfully.</span>
+            <span>感謝您的訂購！</span>
+            <span>訂單已成立。</span>
           </Heading>
           <OrderDetails order={order} />
-          <Heading level="h2" className="flex flex-row text-3xl-regular">
-            Summary
+          <Heading level="h2" className="flex flex-row text-3xl-regular text-ink">
+            訂單摘要
           </Heading>
           <Items order={order} />
           <CartTotals totals={order} />

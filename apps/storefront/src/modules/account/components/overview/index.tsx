@@ -3,6 +3,7 @@ import { Container } from "@modules/common/components/ui"
 import ChevronDown from "@modules/common/icons/chevron-down"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
 import { convertToLocale } from "@lib/util/money"
+import { getOrderCode } from "@lib/util/order-code"
 import { HttpTypes } from "@medusajs/types"
 
 type OverviewProps = {
@@ -100,7 +101,7 @@ const Overview = ({ customer, orders }: OverviewProps) => {
                                 data-testid="order-id"
                                 data-value={order.display_id}
                               >
-                                #{order.display_id}
+                                #{getOrderCode(order)}
                               </span>
                               <span data-testid="order-amount">
                                 {convertToLocale({
@@ -114,7 +115,7 @@ const Overview = ({ customer, orders }: OverviewProps) => {
                               data-testid="open-order-button"
                             >
                               <span className="sr-only">
-                                Go to order #{order.display_id}
+                                Go to order #{getOrderCode(order)}
                               </span>
                               <ChevronDown className="-rotate-90" />
                             </button>
