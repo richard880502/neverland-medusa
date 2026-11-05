@@ -57,7 +57,7 @@ export default async function SearchPage(props: Props) {
         </p>
       ) : (
         <ul
-          className="grid grid-cols-2 w-full small:grid-cols-3 medium:grid-cols-4 gap-x-6 gap-y-8"
+          className="grid grid-cols-2 w-full small:grid-cols-3 gap-x-6 gap-y-8"
           data-testid="search-results"
         >
           {response.products.map((product) => (
