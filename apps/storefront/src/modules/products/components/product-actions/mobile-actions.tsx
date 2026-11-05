@@ -112,7 +112,7 @@ const MobileActions: React.FC<MobileActionsProps> = ({
                   <span>
                     {variant
                       ? Object.values(options).join(" / ")
-                      : "Select Options"}
+                      : "選擇規格"}
                   </span>
                   <ChevronDown />
                 </div>
@@ -126,10 +126,10 @@ const MobileActions: React.FC<MobileActionsProps> = ({
                 data-testid="mobile-cart-button"
               >
                 {!variant
-                  ? "Select variant"
+                  ? "請選擇規格"
                   : !inStock
-                  ? "Out of stock"
-                  : "Add to cart"}
+                  ? "已售完"
+                  : "加入購物車"}
               </Button>
             </div>
           </div>

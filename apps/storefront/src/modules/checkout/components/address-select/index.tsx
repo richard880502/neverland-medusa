@@ -44,7 +44,7 @@ const AddressSelect = ({
               <span className="block truncate">
                 {selectedAddress
                   ? selectedAddress.address_1
-                  : "Choose an address"}
+                  : "選擇一個地址"}
               </span>
               <ChevronUpDown
                 className={clx("transition-rotate duration-200", {

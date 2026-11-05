@@ -13,9 +13,9 @@ const CheckoutSummary = ({ cart }: { cart: HttpTypes.StoreCart }) => {
         <Divider className="my-6 small:hidden" />
         <Heading
           level="h2"
-          className="flex flex-row text-3xl-regular items-baseline"
+          className="flex flex-row text-3xl-regular items-baseline text-ink"
         >
-          In your Cart
+          購物車內容
         </Heading>
         <Divider className="my-6" />
         <CartTotals totals={cart} />
