@@ -18,8 +18,23 @@ export type AnnouncementBarProps = {
 
 export function AnnouncementBar({ text }: AnnouncementBarProps) {
   return (
-    <div className="bg-black text-white text-[12px] tracking-wide text-center py-2 px-4">
-      {text}
+    <div className="bg-black text-white text-[12px] tracking-wide py-2 overflow-hidden whitespace-nowrap">
+      <div
+        className="inline-block"
+        style={{ animation: "nl-marquee 18s linear infinite" }}
+      >
+        {Array.from({ length: 6 }).map((_, i) => (
+          <span key={i} className="mx-8">
+            {text}
+          </span>
+        ))}
+      </div>
+      <style>{`
+        @keyframes nl-marquee {
+          from { transform: translateX(0); }
+          to { transform: translateX(-50%); }
+        }
+      `}</style>
     </div>
   )
 }
@@ -90,6 +105,9 @@ export function NewArrivalsSection({
                     />
                   )}
                   <div className="flex flex-col mt-3 gap-y-0.5">
+                    <span className="flex items-center gap-x-1 text-[11px] tracking-wide text-ui-fg-muted uppercase">
+                      <span className="text-[8px]">▪</span> Latest
+                    </span>
                     <span className="text-ink">{product.title}</span>
                     <div className="flex items-center gap-x-2">
                       {product.originalPrice && (
