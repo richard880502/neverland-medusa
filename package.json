@@ -38,10 +38,6 @@
     },
     "@eslint/eslintrc": {
       "ajv": "^6.12.4"
-    },
-    "@headlessui/react": {
-      "react": "19.0.5",
-      "react-dom": "19.0.5"
     }
   }
 }
