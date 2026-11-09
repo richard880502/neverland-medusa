@@ -2,7 +2,6 @@ import { Metadata } from "next"
 import type { Data } from "@puckeditor/core"
 import { Render, resolveAllData } from "@puckeditor/core/rsc"
 
-import { sdk } from "@lib/config"
 import {
   puckConfig,
   DEFAULT_HOME_DATA,
@@ -12,6 +11,8 @@ import { listRegions } from "@lib/data/regions"
 import { toJsonLd } from "@lib/util/product-structured-data"
 import { getSiteOrigin, listCountryCodes, STORE_NAME } from "@lib/util/site"
 import { buildRegionsReturnPolicies } from "@lib/util/store-policies"
+import { PLASMIC } from "@lib/plasmic/plasmic-init"
+import PlasmicClientRoot from "../../../components/plasmic/PlasmicClientRoot"
 
 export const dynamic = "force-static"
 export const revalidate = 60
@@ -74,25 +75,31 @@ export default async function Home(props: {
     },
   ]
 
-  // The homepage body is fully editable via the Puck drag-and-drop editor
-  // (/editor) - falls back to DEFAULT_HOME_DATA (today's Hero + five
-  // category rails) until someone publishes a layout for the first time.
-  type HomeData = Data<PuckComponents>
+  // The homepage body is designed visually in Plasmic Studio and served
+  // through the Plasmic Loader API. Falls back to the legacy Puck-based
+  // DEFAULT_HOME_DATA if the Plasmic project is unreachable, so the
+  // homepage never goes fully blank.
+  const plasmicData = await PLASMIC.maybeFetchComponentData("/")
 
-  const pageContent = await sdk.client
-    .fetch<{ slug: string; data: HomeData | null }>(
-      "/store/page-content/home",
-      {
-        method: "GET",
-        next: { revalidate },
-      }
+  if (plasmicData) {
+    const pageMeta = plasmicData.entryCompMetas[0]
+    return (
+      <>
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: toJsonLd(structuredData) }}
+        />
+        <PlasmicClientRoot
+          prefetchedData={plasmicData}
+          componentName={pageMeta.displayName}
+        />
+      </>
     )
-    .catch(() => null)
+  }
 
-  const puckData =
-    pageContent?.data ?? (DEFAULT_HOME_DATA as unknown as HomeData)
+  type HomeData = Data<PuckComponents>
   const resolvedData = await resolveAllData<PuckComponents>(
-    puckData,
+    DEFAULT_HOME_DATA as unknown as HomeData,
     puckConfig
   )
 
