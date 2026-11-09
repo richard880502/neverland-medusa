@@ -93,3 +93,52 @@ export async function fetchLatestProducts(
 ): Promise<MedusaPlasmicProduct[]> {
   return fetchProducts(`order=-created_at&limit=${limit}`)
 }
+
+export type MedusaPlasmicProductPage = {
+  products: MedusaPlasmicProduct[]
+  count: number
+}
+
+async function fetchProductsPage(
+  queryString: string
+): Promise<MedusaPlasmicProductPage> {
+  const region = await fetchRegion()
+  if (!region) {
+    return { products: [], count: 0 }
+  }
+
+  const res = await fetch(
+    `${BACKEND_URL}/store/products?region_id=${region.id}&fields=id,title,handle,thumbnail,*variants.calculated_price&${queryString}`,
+    { headers: STORE_HEADERS }
+  )
+  const json = await res.json()
+  const products = (json.products ?? []) as HttpTypes.StoreProduct[]
+
+  return { products: products.map(toPlasmicProduct), count: json.count ?? 0 }
+}
+
+/**
+ * `categoryHandle` 空字串代表「全部商品」（對應 /store 頁），
+ * 跟首頁的 `fetchCategoryProducts` 不一樣──那邊空字串就直接回傳空陣列。
+ */
+export async function fetchProductListingPage(
+  categoryHandle: string,
+  page: number,
+  limit: number,
+  sortBy: "created_at" | "-created_at" | "title" = "-created_at"
+): Promise<MedusaPlasmicProductPage> {
+  const offset = Math.max(0, page - 1) * limit
+  const order = sortBy === "title" ? "title" : sortBy === "created_at" ? "created_at" : "-created_at"
+  const base = `limit=${limit}&offset=${offset}&order=${order}`
+
+  if (!categoryHandle) {
+    return fetchProductsPage(base)
+  }
+
+  const categoryId = await fetchCategoryIdByHandle(categoryHandle)
+  if (!categoryId) {
+    return { products: [], count: 0 }
+  }
+
+  return fetchProductsPage(`category_id[]=${categoryId}&${base}`)
+}

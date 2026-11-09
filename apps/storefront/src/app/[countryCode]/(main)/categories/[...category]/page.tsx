@@ -5,6 +5,8 @@ import { getCategoryByHandle } from "@lib/data/categories"
 import CategoryTemplate from "@modules/categories/templates"
 import { SortOptions } from "@modules/store/components/refinement-list/sort-products"
 import { parseOptionValueIds } from "@lib/util/product-option-filters"
+import { PLASMIC } from "@lib/plasmic/plasmic-init"
+import PlasmicClientRoot from "../../../../../components/plasmic/PlasmicClientRoot"
 
 type Props = {
   params: Promise<{ category: string[]; countryCode: string }>
@@ -48,6 +50,21 @@ export default async function CategoryPage(props: Props) {
 
   if (!productCategory) {
     notFound()
+  }
+
+  // 商品列表版面交給 Plasmic Studio 設計，跟首頁同一套做法：單一共用的
+  // Plasmic 頁面（固定虛擬路徑，不是真的網址），ProductListingGrid 這個
+  // code component 會自己從網址抓分類 handle，所以每個分類都共用這一份設計。
+  const plasmicData = await PLASMIC.maybeFetchComponentData("/product-listing")
+
+  if (plasmicData) {
+    const pageMeta = plasmicData.entryCompMetas[0]
+    return (
+      <PlasmicClientRoot
+        prefetchedData={plasmicData}
+        componentName={pageMeta.displayName}
+      />
+    )
   }
 
   return (

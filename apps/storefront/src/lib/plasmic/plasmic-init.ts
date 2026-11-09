@@ -1,5 +1,6 @@
 import { initPlasmicLoader } from "@plasmicapp/loader-nextjs/react-server-conditional"
 import MedusaProductGrid from "../../components/plasmic/MedusaProductGrid"
+import ProductListingGrid from "../../components/plasmic/ProductListingGrid"
 import {
   AnnouncementBar,
   HeroSection,
@@ -26,6 +27,15 @@ PLASMIC.registerComponent(MedusaProductGrid, {
   props: {
     categoryHandle: "string",
     limit: "number",
+  },
+})
+
+PLASMIC.registerComponent(ProductListingGrid, {
+  name: "ProductListingGrid",
+  props: {
+    categoryHandle: "string",
+    limit: "number",
+    heading: "string",
   },
 })
 

@@ -2,6 +2,7 @@
 
 import { PlasmicCanvasHost, registerComponent } from "@plasmicapp/host"
 import MedusaProductGrid from "../../components/plasmic/MedusaProductGrid"
+import ProductListingGrid from "../../components/plasmic/ProductListingGrid"
 import {
   AnnouncementBar,
   HeroSection,
@@ -26,6 +27,22 @@ registerComponent(MedusaProductGrid, {
       type: "number",
       defaultValue: 12,
     },
+  },
+})
+
+registerComponent(ProductListingGrid, {
+  name: "ProductListingGrid",
+  displayName: "Product Listing Grid",
+  importPath: "../../components/plasmic/ProductListingGrid",
+  props: {
+    categoryHandle: {
+      type: "string",
+      defaultValue: "",
+      description:
+        "留空的話正式頁面會自動從網址的分類 handle 抓；只有在 Studio 畫布預覽時才需要手動填",
+    },
+    limit: { type: "number", defaultValue: 12 },
+    heading: { type: "string", defaultValue: "" },
   },
 })
 
