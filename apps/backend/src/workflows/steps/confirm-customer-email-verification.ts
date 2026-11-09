@@ -41,6 +41,7 @@
  * workflows/repair-customer-email-verification.ts），不是叫使用者重試。
  */
 
+import type { IAuthModuleService, ICustomerModuleService, IEventBusModuleService, Logger } from "@medusajs/framework/types"
 import { ContainerRegistrationKeys, MedusaError, Modules } from "@medusajs/framework/utils"
 import { createStep, StepResponse } from "@medusajs/framework/workflows-sdk"
 
@@ -57,7 +58,7 @@ export type ConfirmCustomerEmailVerificationResult = {
 export const confirmCustomerEmailVerificationStep = createStep(
   "confirm-customer-email-verification",
   async (input: ConfirmCustomerEmailVerificationInput, { container }) => {
-    const authModuleService = container.resolve(Modules.AUTH)
+    const authModuleService = container.resolve<IAuthModuleService>(Modules.AUTH)
 
     // 驗證碼無效/過期時，這裡會直接 throw——不用自己額外判斷，讓錯誤照
     // 原樣往外拋，跟其他呼叫 Auth 模組服務方法的地方（change-customer-password
@@ -71,7 +72,7 @@ export const confirmCustomerEmailVerificationStep = createStep(
     // 同一個慣例，已經在這個專案其他地方多次確認過）。
     const email = result.entity_id
 
-    const customerModuleService = container.resolve(Modules.CUSTOMER)
+    const customerModuleService = container.resolve<ICustomerModuleService>(Modules.CUSTOMER)
     const customers = await customerModuleService.listCustomers({
       email,
       has_account: true,
@@ -83,7 +84,7 @@ export const confirmCustomerEmailVerificationStep = createStep(
       // 理論上不該發生（驗證碼是會員自己申請的，這個信箱底下一定有一筆
       // has_account=true 的顧客）——真的發生的話明確報錯，不要悄悄放行
       // 卻沒有任何顧客紀錄可以標記已驗證。
-      const logger = container.resolve(ContainerRegistrationKeys.LOGGER)
+      const logger = container.resolve<Logger>(ContainerRegistrationKeys.LOGGER)
       logger.error(
         `[confirm-customer-email-verification] 驗證碼確認成功，但找不到 email=${email} 對應的已註冊顧客`
       )
@@ -112,13 +113,13 @@ export const confirmCustomerEmailVerificationStep = createStep(
         },
       })
 
-      const eventModuleService = container.resolve(Modules.EVENT_BUS)
+      const eventModuleService = container.resolve<IEventBusModuleService>(Modules.EVENT_BUS)
       await eventModuleService.emit({
         name: "customer.email_verified",
         data: { customerId: customer.id, email },
       })
     } catch (error) {
-      const logger = container.resolve(ContainerRegistrationKeys.LOGGER)
+      const logger = container.resolve<Logger>(ContainerRegistrationKeys.LOGGER)
       logger.error(
         `[confirm-customer-email-verification] STUCK_VERIFICATION：` +
           `customer=${customer.id} email=${email} 在 Medusa 端已永久標記為` +

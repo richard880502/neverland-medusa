@@ -1,3 +1,4 @@
+import type { RemoteQueryFunction } from "@medusajs/framework/types"
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 import {
   createStep,
@@ -33,7 +34,7 @@ export type GetPaymentIdForSessionResult = {
 const getPaymentIdForSessionStep = createStep(
   "get-payment-id-for-session",
   async (input: GetPaymentIdForSessionInput, { container }) => {
-    const query = container.resolve(ContainerRegistrationKeys.QUERY)
+    const query = container.resolve<RemoteQueryFunction>(ContainerRegistrationKeys.QUERY)
 
     const { data: payments } = await query.graph({
       entity: "payment",

@@ -27,6 +27,7 @@
  * 為了不重蹈覆轍，這裡沿用已經證實可行的萬用字元寫法，不省那幾個位元組。
  */
 
+import type { RemoteQueryFunction } from "@medusajs/framework/types"
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 import { createStep, StepResponse } from "@medusajs/framework/workflows-sdk"
 
@@ -108,7 +109,7 @@ export const lookupOrderForTransferStep = createStep(
       return new StepResponse<string | null>(null)
     }
 
-    const query = container.resolve(ContainerRegistrationKeys.QUERY)
+    const query = container.resolve<RemoteQueryFunction>(ContainerRegistrationKeys.QUERY)
 
     const { data: orders } = await query.graph({
       entity: "order",

@@ -47,6 +47,7 @@
  * `total`／`subtotal` 一起明確列出來查，兩個都要顧到才會拿到正確數字。
  */
 
+import type { RemoteQueryFunction } from "@medusajs/framework/types"
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 import { createStep, StepResponse } from "@medusajs/framework/workflows-sdk"
 
@@ -381,7 +382,7 @@ export const lookupOrderStatusStep = createStep(
       return new StepResponse<OrderStatusResult | null>(null)
     }
 
-    const query = container.resolve(ContainerRegistrationKeys.QUERY)
+    const query = container.resolve<RemoteQueryFunction>(ContainerRegistrationKeys.QUERY)
 
     // 用 id 單筆撈這一筆訂單的完整明細——比撈整天訂單再篩選便宜很多。
     //

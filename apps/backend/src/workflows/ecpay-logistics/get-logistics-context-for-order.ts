@@ -1,3 +1,4 @@
+import type { IOrderModuleService } from "@medusajs/framework/types"
 import { Modules } from "@medusajs/framework/utils"
 import {
   createStep,
@@ -82,7 +83,7 @@ const getLogisticsContextForOrderStep = createStep(
       })
     }
 
-    const orderModule = container.resolve(Modules.ORDER)
+    const orderModule = container.resolve<IOrderModuleService>(Modules.ORDER)
     const order = await orderModule.retrieveOrder(input.orderId, {
       select: ["id", "email", "total", "metadata"],
       relations: ["shipping_address"],

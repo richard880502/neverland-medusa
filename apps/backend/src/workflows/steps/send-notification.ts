@@ -12,7 +12,7 @@
 
 import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils"
 import { createStep, StepResponse } from "@medusajs/framework/workflows-sdk"
-import type { CreateNotificationDTO } from "@medusajs/framework/types"
+import type { CreateNotificationDTO, INotificationModuleService, Logger } from "@medusajs/framework/types"
 
 import { NEVERLAND_SETTINGS } from "../../modules/neverland-settings"
 import type NeverlandSettingsModuleService from "../../modules/neverland-settings/service"
@@ -21,7 +21,7 @@ import { setNotificationRuntimeConfig } from "../../modules/neverland-notificati
 export const sendNotificationStep = createStep(
   "send-notification",
   async (data: CreateNotificationDTO[], { container }) => {
-    const logger = container.resolve(ContainerRegistrationKeys.LOGGER)
+    const logger = container.resolve<Logger>(ContainerRegistrationKeys.LOGGER)
 
     try {
       const settings =
@@ -38,7 +38,7 @@ export const sendNotificationStep = createStep(
       )
     }
 
-    const notificationModuleService = container.resolve(Modules.NOTIFICATION)
+    const notificationModuleService = container.resolve<INotificationModuleService>(Modules.NOTIFICATION)
     const notification = await notificationModuleService.createNotifications(data)
     return new StepResponse(notification)
   }

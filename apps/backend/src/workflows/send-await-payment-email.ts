@@ -13,6 +13,7 @@
  * 這裡不重蹈覆轍。
  */
 
+import type { IPaymentModuleService, RemoteQueryFunction } from "@medusajs/framework/types"
 import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils"
 import {
   createStep,
@@ -43,8 +44,8 @@ type EcpayPaymentInfoForEmail = {
 const getEcpayPaymentInfoForOrderStep = createStep(
   "get-ecpay-payment-info-for-order",
   async (input: { orderId: string }, { container }) => {
-    const query = container.resolve(ContainerRegistrationKeys.QUERY)
-    const paymentModule = container.resolve(Modules.PAYMENT)
+    const query = container.resolve<RemoteQueryFunction>(ContainerRegistrationKeys.QUERY)
+    const paymentModule = container.resolve<IPaymentModuleService>(Modules.PAYMENT)
 
     const { data: orderPaymentCollections } = await query.graph({
       entity: "order_payment_collection",

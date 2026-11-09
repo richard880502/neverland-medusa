@@ -34,7 +34,7 @@
  * 限速，再回頭加節流不遲。
  */
 
-import type { MedusaContainer } from "@medusajs/framework/types"
+import type { Logger, MedusaContainer } from "@medusajs/framework/types"
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 
 import { ECPAY_LOGISTICS } from "../modules/ecpay-logistics"
@@ -47,7 +47,7 @@ const NON_TERMINAL_STAGES: Array<string | null> = [null, "arrived"]
 export default async function recheckStaleLogisticsOrdersJob(
   container: MedusaContainer
 ) {
-  const logger = container.resolve(ContainerRegistrationKeys.LOGGER)
+  const logger = container.resolve<Logger>(ContainerRegistrationKeys.LOGGER)
   const service = container.resolve<EcpayLogisticsModuleService>(ECPAY_LOGISTICS)
 
   const cutoff = new Date(Date.now() - LOOKBACK_DAYS * 24 * 60 * 60 * 1000)

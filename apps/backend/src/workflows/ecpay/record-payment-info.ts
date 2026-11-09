@@ -1,3 +1,4 @@
+import type { IPaymentModuleService } from "@medusajs/framework/types"
 import { Modules } from "@medusajs/framework/utils"
 import {
   createStep,
@@ -47,7 +48,7 @@ export type RecordEcpayPaymentInfoResult = {
 const recordPaymentInfoStep = createStep(
   "record-payment-info",
   async (input: RecordEcpayPaymentInfoInput, { container }) => {
-    const paymentModule = container.resolve(Modules.PAYMENT)
+    const paymentModule = container.resolve<IPaymentModuleService>(Modules.PAYMENT)
 
     const existing = await paymentModule
       .retrievePaymentSession(input.sessionId)

@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto"
 
-import type { MedusaContainer } from "@medusajs/framework/types"
+import type { INotificationModuleService, Logger, MedusaContainer, RemoteQueryFunction } from "@medusajs/framework/types"
 import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils"
 import {
   createStep,
@@ -82,7 +82,7 @@ const syncOrderToErpStep = createStep(
   ): Promise<StepResponse<SyncOrderToErpResult>> => {
     const service =
       container.resolve<NeverlandErpSyncModuleService>(NEVERLAND_ERP_SYNC)
-    const query = container.resolve(ContainerRegistrationKeys.QUERY)
+    const query = container.resolve<RemoteQueryFunction>(ContainerRegistrationKeys.QUERY)
 
     const [existing] = await service.listErpOrderSyncs({
       order_id: input.order_id,
@@ -214,7 +214,7 @@ async function notifyAdminOfSyncFailure(
   reason: string
 ): Promise<void> {
   try {
-    const notificationModuleService = container.resolve(Modules.NOTIFICATION)
+    const notificationModuleService = container.resolve<INotificationModuleService>(Modules.NOTIFICATION)
     await notificationModuleService.createNotifications([
       {
         to: "",
@@ -227,7 +227,7 @@ async function notifyAdminOfSyncFailure(
       },
     ])
   } catch (error) {
-    const logger = container.resolve(ContainerRegistrationKeys.LOGGER)
+    const logger = container.resolve<Logger>(ContainerRegistrationKeys.LOGGER)
     logger.warn(
       `[sync-order-to-erp] 推送後台通知失敗（order ${orderId}）：` +
         `${error instanceof Error ? error.message : String(error)}`

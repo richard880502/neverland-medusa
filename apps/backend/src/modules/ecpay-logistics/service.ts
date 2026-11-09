@@ -152,7 +152,7 @@ class EcpayLogisticsModuleService extends MedusaService({
   }
 
   /** 更新物流單上的「目前狀態」。要不要更新由 lib/status.ts 判斷 */
-  async updateCurrentStatus(
+  async setCurrentStatus(
     id: string,
     values: {
       rtnCode: string
@@ -188,7 +188,7 @@ class EcpayLogisticsModuleService extends MedusaService({
    * lib/status-semantics.ts 的 resolveLogisticsSemanticStage()／
    * isSemanticStageAdvance() 判斷，這裡只負責存。
    */
-  async updateSemanticStage(id: string, stage: string): Promise<void> {
+  async setSemanticStage(id: string, stage: string): Promise<void> {
     await this.updateEcpayLogisticsOrders({
       selector: { id },
       data: { semantic_stage: stage },

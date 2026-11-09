@@ -1,3 +1,4 @@
+import type { IPromotionModuleService } from "@medusajs/framework/types"
 import { Modules } from "@medusajs/framework/utils"
 import { createStep, StepResponse } from "@medusajs/framework/workflows-sdk"
 
@@ -51,7 +52,7 @@ export const listCouponWalletStep = createStep(
       return new StepResponse(result)
     }
 
-    const promotionModuleService = container.resolve(Modules.PROMOTION)
+    const promotionModuleService = container.resolve<IPromotionModuleService>(Modules.PROMOTION)
     const uniquePromotionIds = Array.from(
       new Set(entries.map((entry) => entry.promotion_id))
     )

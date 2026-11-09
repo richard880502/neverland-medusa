@@ -1,3 +1,4 @@
+import type { Logger } from "@medusajs/framework/types"
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 import {
   createStep,
@@ -60,7 +61,7 @@ const listPaymentMethodsStep = createStep(
       stored = await settings.getGroup("ecpay")
     } catch (error) {
       // 讀不到設定不該讓結帳頁掛掉，退回「全部開放」即可，但要留紀錄
-      const logger = container.resolve(ContainerRegistrationKeys.LOGGER)
+      const logger = container.resolve<Logger>(ContainerRegistrationKeys.LOGGER)
       logger.warn(
         `[ecpay] 讀取付款方式設定失敗，改用預設白名單：${
           error instanceof Error ? error.message : String(error)

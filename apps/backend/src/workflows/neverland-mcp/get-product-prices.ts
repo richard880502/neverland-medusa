@@ -1,3 +1,4 @@
+import type { RemoteQueryFunction } from "@medusajs/framework/types"
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 import {
   createStep,
@@ -27,7 +28,7 @@ export type VariantPrices = {
 const getProductPricesStep = createStep(
   "get-product-prices",
   async (input: GetProductPricesInput, { container }) => {
-    const query = container.resolve(ContainerRegistrationKeys.QUERY)
+    const query = container.resolve<RemoteQueryFunction>(ContainerRegistrationKeys.QUERY)
 
     const { data: variants } = await query.graph({
       entity: "variants",

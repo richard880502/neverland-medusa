@@ -2,6 +2,7 @@ import { createHash } from "node:crypto"
 
 import { updateProductVariantsWorkflow } from "@medusajs/core-flows"
 import { MedusaError, Modules } from "@medusajs/framework/utils"
+import type { IProductModuleService, IStoreModuleService } from "@medusajs/framework/types"
 import {
   createStep,
   createWorkflow,
@@ -52,8 +53,8 @@ const updateProductPricesStep = createStep(
   async (input: UpdateProductPricesInput, { container }) => {
     const service =
       container.resolve<NeverlandMcpModuleService>(NEVERLAND_MCP)
-    const productModule = container.resolve(Modules.PRODUCT)
-    const storeModule = container.resolve(Modules.STORE)
+    const productModule = container.resolve<IProductModuleService>(Modules.PRODUCT)
+    const storeModule = container.resolve<IStoreModuleService>(Modules.STORE)
 
     const inputHash = hashInput(input.variants)
 

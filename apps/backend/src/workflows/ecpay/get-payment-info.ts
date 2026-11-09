@@ -1,3 +1,4 @@
+import type { IPaymentModuleService } from "@medusajs/framework/types"
 import { MedusaError, Modules } from "@medusajs/framework/utils"
 import {
   createStep,
@@ -38,7 +39,7 @@ export type EcpayPaymentInfoView = {
 const getPaymentInfoStep = createStep(
   "get-payment-info",
   async (input: GetEcpayPaymentInfoInput, { container }) => {
-    const paymentModule = container.resolve(Modules.PAYMENT)
+    const paymentModule = container.resolve<IPaymentModuleService>(Modules.PAYMENT)
 
     const session = await paymentModule
       .retrievePaymentSession(input.sessionId)

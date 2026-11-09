@@ -26,6 +26,7 @@
  * 也是冪等的（找不到訪客顧客就什麼都不做），對同一個顧客重複執行是安全的。
  */
 
+import type { ICustomerModuleService } from "@medusajs/framework/types"
 import { MedusaError, Modules } from "@medusajs/framework/utils"
 import { createStep, StepResponse } from "@medusajs/framework/workflows-sdk"
 
@@ -42,7 +43,7 @@ export type MarkCustomerEmailVerifiedIfMissingResult = {
 export const markCustomerEmailVerifiedIfMissingStep = createStep(
   "mark-customer-email-verified-if-missing",
   async (input: MarkCustomerEmailVerifiedIfMissingInput, { container }) => {
-    const customerModuleService = container.resolve(Modules.CUSTOMER)
+    const customerModuleService = container.resolve<ICustomerModuleService>(Modules.CUSTOMER)
 
     const customer = await customerModuleService.retrieveCustomer(input.customerId)
 

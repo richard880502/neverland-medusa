@@ -6,6 +6,7 @@ import {
   MedusaError,
   Modules,
 } from "@medusajs/framework/utils"
+import type { IStoreModuleService, RemoteQueryFunction } from "@medusajs/framework/types"
 import {
   createStep,
   createWorkflow,
@@ -53,8 +54,8 @@ const publishProductsStep = createStep(
   async (input: PublishProductsInput, { container }) => {
     const service =
       container.resolve<NeverlandMcpModuleService>(NEVERLAND_MCP)
-    const query = container.resolve(ContainerRegistrationKeys.QUERY)
-    const storeModule = container.resolve(Modules.STORE)
+    const query = container.resolve<RemoteQueryFunction>(ContainerRegistrationKeys.QUERY)
+    const storeModule = container.resolve<IStoreModuleService>(Modules.STORE)
 
     const inputHash = hashPublishInput(input.product_ids)
 
@@ -100,7 +101,7 @@ const publishProductsStep = createStep(
       {},
       { relations: ["supported_currencies"] }
     )
-    const allowedCurrencyCodes = new Set(
+    const allowedCurrencyCodes = new Set<string>(
       (store?.supported_currencies ?? []).map((c) => c.currency_code)
     )
 

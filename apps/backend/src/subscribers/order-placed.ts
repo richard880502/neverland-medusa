@@ -1,3 +1,4 @@
+import type { IPaymentModuleService, Logger, RemoteQueryFunction } from "@medusajs/framework/types"
 import type { SubscriberArgs, SubscriberConfig } from "@medusajs/framework"
 import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils"
 
@@ -40,8 +41,8 @@ export default async function orderPlacedHandler({
   event: { data },
   container,
 }: SubscriberArgs<{ id: string }>) {
-  const query = container.resolve(ContainerRegistrationKeys.QUERY)
-  const paymentModule = container.resolve(Modules.PAYMENT)
+  const query = container.resolve<RemoteQueryFunction>(ContainerRegistrationKeys.QUERY)
+  const paymentModule = container.resolve<IPaymentModuleService>(Modules.PAYMENT)
 
   // 兩封信（訂單確認／請完成付款）都要顯示對外編號，在分流之前先確保
   // 訂單已經有這組編號。
@@ -77,7 +78,7 @@ export default async function orderPlacedHandler({
       input: { id: data.id, isAwaitingPayment },
     })
   } catch (error) {
-    const logger = container.resolve(ContainerRegistrationKeys.LOGGER)
+    const logger = container.resolve<Logger>(ContainerRegistrationKeys.LOGGER)
     logger.warn(
       `[notify-admin-of-new-order] 新訂單管理員通知失敗（order ${data.id}）：${
         error instanceof Error ? error.message : String(error)

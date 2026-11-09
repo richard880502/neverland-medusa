@@ -1,3 +1,4 @@
+import type { ICartModuleService } from "@medusajs/framework/types"
 import { Modules } from "@medusajs/framework/utils"
 import {
   createStep,
@@ -88,7 +89,7 @@ const recordStoreSelectionStep = createStep(
         parsed.selection.logistics_sub_type || record.logistics_sub_type,
     }
 
-    const cartModule = container.resolve(Modules.CART)
+    const cartModule = container.resolve<ICartModuleService>(Modules.CART)
     const cart = await cartModule.retrieveCart(record.cart_id, {
       select: ["id", "metadata"],
     })
@@ -132,7 +133,7 @@ const recordStoreSelectionStep = createStep(
 
     const service =
       container.resolve<EcpayLogisticsModuleService>(ECPAY_LOGISTICS)
-    const cartModule = container.resolve(Modules.CART)
+    const cartModule = container.resolve<ICartModuleService>(Modules.CART)
 
     await cartModule.updateCarts(compensation.cartId, {
       metadata: compensation.previousMetadata ?? {},

@@ -11,7 +11,7 @@
  * 執行到一半伺服器就被中斷了，同樣需要重新嘗試。
  */
 
-import type { MedusaContainer } from "@medusajs/framework/types"
+import type { Logger, MedusaContainer } from "@medusajs/framework/types"
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 
 import { NEVERLAND_ERP_SYNC } from "../modules/neverland-erp-sync"
@@ -23,7 +23,7 @@ const STUCK_PENDING_AFTER_MS = 15 * 60 * 1000
 export default async function retryFailedErpSyncJob(
   container: MedusaContainer
 ): Promise<void> {
-  const logger = container.resolve(ContainerRegistrationKeys.LOGGER)
+  const logger = container.resolve<Logger>(ContainerRegistrationKeys.LOGGER)
   const service =
     container.resolve<NeverlandErpSyncModuleService>(NEVERLAND_ERP_SYNC)
 

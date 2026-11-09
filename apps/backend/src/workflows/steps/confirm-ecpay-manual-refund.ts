@@ -21,7 +21,7 @@
 
 import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils"
 import { createStep, StepResponse } from "@medusajs/framework/workflows-sdk"
-import type { UpdatePaymentDTO } from "@medusajs/framework/types"
+import type { IPaymentModuleService, RemoteQueryFunction, UpdatePaymentDTO } from "@medusajs/framework/types"
 
 export type ConfirmEcpayManualRefundInput = {
   orderId: string
@@ -42,7 +42,7 @@ type PaymentCandidate = {
 export const confirmEcpayManualRefundStep = createStep(
   "confirm-ecpay-manual-refund",
   async (input: ConfirmEcpayManualRefundInput, { container }) => {
-    const query = container.resolve(ContainerRegistrationKeys.QUERY)
+    const query = container.resolve<RemoteQueryFunction>(ContainerRegistrationKeys.QUERY)
 
     const { data: orders } = await query.graph({
       entity: "order",
@@ -64,7 +64,7 @@ export const confirmEcpayManualRefundStep = createStep(
     const payments =
       order?.payment_collections?.flatMap((pc) => pc.payments ?? []) ?? []
 
-    const paymentModuleService = container.resolve(Modules.PAYMENT)
+    const paymentModuleService = container.resolve<IPaymentModuleService>(Modules.PAYMENT)
     let confirmedCount = 0
 
     for (const payment of payments) {

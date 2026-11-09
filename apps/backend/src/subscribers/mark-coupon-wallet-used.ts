@@ -1,3 +1,4 @@
+import type { RemoteQueryFunction } from "@medusajs/framework/types"
 import type { SubscriberArgs, SubscriberConfig } from "@medusajs/framework"
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 
@@ -19,7 +20,7 @@ export default async function markCouponWalletUsedHandler({
   event: { data },
   container,
 }: SubscriberArgs<{ id: string }>) {
-  const query = container.resolve(ContainerRegistrationKeys.QUERY)
+  const query = container.resolve<RemoteQueryFunction>(ContainerRegistrationKeys.QUERY)
 
   const { data: orders } = await query.graph({
     entity: "order",

@@ -1,3 +1,4 @@
+import type { Logger, RemoteQueryFunction } from "@medusajs/framework/types"
 import type { SubscriberArgs, SubscriberConfig } from "@medusajs/framework"
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 
@@ -34,8 +35,8 @@ export default async function productPublishedHandler({
   event: { data },
   container,
 }: SubscriberArgs<{ id: string }>) {
-  const logger = container.resolve(ContainerRegistrationKeys.LOGGER)
-  const query = container.resolve(ContainerRegistrationKeys.QUERY)
+  const logger = container.resolve<Logger>(ContainerRegistrationKeys.LOGGER)
+  const query = container.resolve<RemoteQueryFunction>(ContainerRegistrationKeys.QUERY)
 
   try {
     const { data: products } = await query.graph({

@@ -27,6 +27,7 @@
  * 後台設定的寄件位址/API金鑰,見 send-notification.ts 開頭的說明)。
  */
 
+import type { IProductModuleService, Logger } from "@medusajs/framework/types"
 import type { SubscriberArgs, SubscriberConfig } from "@medusajs/framework"
 import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils"
 
@@ -46,7 +47,7 @@ export default async function inventoryLevelUpdatedHandler({
   event: { data },
   container,
 }: SubscriberArgs<{ id: string }>) {
-  const logger = container.resolve(ContainerRegistrationKeys.LOGGER)
+  const logger = container.resolve<Logger>(ContainerRegistrationKeys.LOGGER)
   const inventoryModuleService = container.resolve(Modules.INVENTORY)
 
   const level = await inventoryModuleService.retrieveInventoryLevel(data.id)
@@ -120,7 +121,7 @@ export default async function inventoryLevelUpdatedHandler({
     return
   }
 
-  const productModuleService = container.resolve(Modules.PRODUCT)
+  const productModuleService = container.resolve<IProductModuleService>(Modules.PRODUCT)
   const [variant] = await productModuleService.listProductVariants(
     { sku: [item.sku] },
     { relations: ["product"] }

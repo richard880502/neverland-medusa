@@ -23,6 +23,7 @@
  * 同一個人、實際上已經沒用的空紀錄。
  */
 
+import type { ICustomerModuleService, IOrderModuleService, Logger } from "@medusajs/framework/types"
 import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils"
 import { createStep, StepResponse } from "@medusajs/framework/workflows-sdk"
 
@@ -39,9 +40,9 @@ export type ReattachGuestOrdersResult = {
 export const reattachGuestOrdersStep = createStep(
   "reattach-guest-orders",
   async (input: ReattachGuestOrdersInput, { container }) => {
-    const customerModuleService = container.resolve(Modules.CUSTOMER)
-    const orderModuleService = container.resolve(Modules.ORDER)
-    const logger = container.resolve(ContainerRegistrationKeys.LOGGER)
+    const customerModuleService = container.resolve<ICustomerModuleService>(Modules.CUSTOMER)
+    const orderModuleService = container.resolve<IOrderModuleService>(Modules.ORDER)
+    const logger = container.resolve<Logger>(ContainerRegistrationKeys.LOGGER)
 
     const guestCustomers = await customerModuleService.listCustomers({
       email: input.email,
