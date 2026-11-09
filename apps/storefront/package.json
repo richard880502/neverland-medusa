@@ -21,7 +21,7 @@
     "@medusajs/js-sdk": "2.22.2",
     "@medusajs/ui-preset": "2.22.2",
     "@plasmicapp/host": "^2.0.21",
-    "@plasmicapp/loader-nextjs": "^2.0.30",
+    "@plasmicapp/loader-nextjs": "^2.0.20",
     "@plasmicapp/query": "^0.1.88",
     "@puckeditor/core": "0.24.0",
     "@radix-ui/react-accordion": "^1.2.3",
