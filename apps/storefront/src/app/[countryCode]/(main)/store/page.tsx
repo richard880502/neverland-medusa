@@ -13,6 +13,12 @@ export const metadata: Metadata = {
   description: "Explore all of our products.",
 }
 
+// 跟 /categories/[...category] 不同，這個路由沒有動態路由參數，Next.js
+// 預設會把它當成完全靜態頁面在 build time 就算好快取——但這頁現在要看
+// Plasmic 那邊有沒有發布新設計，每次請求都要重新判斷，不能被凍結成
+// build time 當下的結果。
+export const dynamic = "force-dynamic"
+
 type Props = {
   params: Promise<{ countryCode: string }>
   searchParams: Promise<
