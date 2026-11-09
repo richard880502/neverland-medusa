@@ -53,6 +53,25 @@ function toPlasmicProduct(
   }
 }
 
+async function fetchProducts(
+  queryString: string
+): Promise<MedusaPlasmicProduct[]> {
+  const region = await fetchRegion()
+  if (!region) {
+    return []
+  }
+
+  const res = await fetch(
+    `${BACKEND_URL}/store/products?region_id=${region.id}&fields=id,title,handle,thumbnail,*variants.calculated_price&${queryString}`,
+    { headers: STORE_HEADERS }
+  )
+  const products = (await res.json()).products as
+    | HttpTypes.StoreProduct[]
+    | undefined
+
+  return (products ?? []).map(toPlasmicProduct)
+}
+
 export async function fetchCategoryProducts(
   categoryHandle: string,
   limit = 12
@@ -61,21 +80,16 @@ export async function fetchCategoryProducts(
     return []
   }
 
-  const [region, categoryId] = await Promise.all([
-    fetchRegion(),
-    fetchCategoryIdByHandle(categoryHandle),
-  ])
-  if (!region || !categoryId) {
+  const categoryId = await fetchCategoryIdByHandle(categoryHandle)
+  if (!categoryId) {
     return []
   }
 
-  const res = await fetch(
-    `${BACKEND_URL}/store/products?region_id=${region.id}&category_id[]=${categoryId}&limit=${limit}&fields=id,title,handle,thumbnail,*variants.calculated_price`,
-    { headers: STORE_HEADERS }
-  )
-  const products = (await res.json()).products as
-    | HttpTypes.StoreProduct[]
-    | undefined
+  return fetchProducts(`category_id[]=${categoryId}&limit=${limit}`)
+}
 
-  return (products ?? []).map(toPlasmicProduct)
+export async function fetchLatestProducts(
+  limit = 4
+): Promise<MedusaPlasmicProduct[]> {
+  return fetchProducts(`order=-created_at&limit=${limit}`)
 }

@@ -115,6 +115,22 @@ const HeroCarousel = ({ slides }: { slides: HeroSlide[] }) => {
           >
             <ChevronDown size={25} className="-rotate-90" />
           </button>
+          <div className="absolute bottom-3 left-1/2 -translate-x-1/2 flex gap-2">
+            {slides.map((_, i) => (
+              <button
+                key={i}
+                type="button"
+                aria-label={`Go to slide ${i + 1}`}
+                onClick={() => {
+                  goTo(i)
+                  resumeAfterInteraction()
+                }}
+                className={`h-[3px] transition-all ${
+                  i === index ? "w-6 bg-white" : "w-3 bg-white/50"
+                }`}
+              />
+            ))}
+          </div>
         </>
       )}
     </div>
