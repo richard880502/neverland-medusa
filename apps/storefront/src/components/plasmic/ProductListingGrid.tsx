@@ -56,13 +56,8 @@ export default function ProductListingGrid({
   return (
     <div
       className={`${inter.className} px-5 small:px-10 pt-10 small:pt-14 pb-20 box-border`}
-      // Plasmic 的頁面根容器會把子元素限制在置中的內容寬度，這裡讓列表自己滿版
-      style={{
-        color: INK,
-        width: "100vw",
-        maxWidth: "100vw",
-        marginLeft: "calc(50% - 50vw)",
-      }}
+      // Plasmic 的頁面根容器是多欄 grid，子元素預設只佔中間的內容欄；橫跨全部欄位才會滿版
+      style={{ color: INK, gridColumn: "1 / -1", width: "100%" }}
     >
       <h1 className="font-bold text-[34px] small:text-[48px] leading-none min-h-[1em]">
         {title}
