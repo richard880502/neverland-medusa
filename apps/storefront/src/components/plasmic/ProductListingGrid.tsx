@@ -43,12 +43,19 @@ export default function ProductListingGrid({
       style={{ fontFamily: "Arial, sans-serif" }}
     >
       {heading && (
-        <h1
-          className="font-bold text-[21px] leading-[1.3] text-[#181818] mb-8"
-          style={{ letterSpacing: "0.02em" }}
-        >
-          {heading}
-        </h1>
+        <div className="mb-10 small:mb-12">
+          <h1
+            className="font-bold text-[28px] small:text-[34px] leading-[1.2] text-[#181818]"
+            style={{ letterSpacing: "0.01em" }}
+          >
+            {heading}
+          </h1>
+          {!!data?.count && (
+            <p className="mt-2 text-[13px] text-[#8a8a8a]">
+              共 {data.count} 件商品
+            </p>
+          )}
+        </div>
       )}
 
       {error && (
@@ -72,13 +79,15 @@ export default function ProductListingGrid({
                   href={`/tw/products/${product.handle}`}
                   className="group block"
                 >
-                  {product.thumbnail && (
+                  {product.thumbnail ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img
                       src={product.thumbnail}
                       alt={product.title}
-                      className="w-full aspect-[29/34] object-cover bg-ui-bg-subtle transition-opacity duration-[250ms] group-hover:opacity-[0.84]"
+                      className="w-full aspect-[29/34] object-cover bg-[#f3f3f1] transition-opacity duration-[250ms] group-hover:opacity-[0.84]"
                     />
+                  ) : (
+                    <div className="w-full aspect-[29/34] bg-[#f3f3f1]" />
                   )}
                   <div className="flex flex-col mt-3 gap-y-0.5">
                     <span className="text-[13px] text-[#202020]">
