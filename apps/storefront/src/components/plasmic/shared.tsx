@@ -1,0 +1,176 @@
+"use client"
+
+import type { CSSProperties, ReactNode } from "react"
+import { useParams } from "next/navigation"
+import { Inter } from "next/font/google"
+import type { MedusaPlasmicProduct } from "@lib/plasmic/medusa-fetch"
+
+export const inter = Inter({ subsets: ["latin"], display: "swap" })
+
+export const INK = "rgba(0, 0, 0, 0.81)"
+
+/** Plasmic 的頁面根容器是多欄 grid；橫跨全部欄位才會滿版。 */
+export const FULL_BLEED: CSSProperties = { gridColumn: "1 / -1", width: "100%" }
+
+export type SectionStyleProps = {
+  textColor?: string
+  background?: string
+  /** 內容最大寬度（px）；0 代表滿版 */
+  maxWidth?: number
+  /** 區塊上下留白（px） */
+  paddingY?: number
+}
+
+export function Section({
+  textColor = INK,
+  background,
+  maxWidth = 1340,
+  paddingY = 56,
+  children,
+}: SectionStyleProps & { children: ReactNode }) {
+  return (
+    <section
+      className={inter.className}
+      style={{
+        ...FULL_BLEED,
+        color: textColor,
+        background: background || undefined,
+        paddingTop: paddingY,
+        paddingBottom: paddingY,
+      }}
+    >
+      <div
+        className="px-5 small:px-10 mx-auto box-border"
+        style={{ maxWidth: maxWidth || undefined }}
+      >
+        {children}
+      </div>
+    </section>
+  )
+}
+
+export function headingStyle(size = 28): CSSProperties {
+  return {
+    fontSize: `clamp(${Math.round(size * 0.72)}px, 4.2vw, ${size}px)`,
+    fontWeight: 700,
+    lineHeight: 1.15,
+  }
+}
+
+export function useCountryPrefix() {
+  const params = useParams()
+  const cc = typeof params?.countryCode === "string" ? params.countryCode : "tw"
+  return (href: string) =>
+    !href || /^(https?:|mailto:|tel:|#)/.test(href) || href.startsWith(`/${cc}/`) || href === `/${cc}`
+      ? href
+      : `/${cc}${href.startsWith("/") ? "" : "/"}${href}`
+}
+
+export type CardStyleProps = {
+  /** 圖片比例，例如 4/5、1/1、3/4 */
+  imageAspect?: string
+  titleSize?: number
+  priceSize?: number
+  boldTitle?: boolean
+  boldPrice?: boolean
+  showTag?: boolean
+  tagLabel?: string
+}
+
+export function ProductCard({
+  product,
+  imageAspect = "4/5",
+  titleSize = 15,
+  priceSize = 13,
+  boldTitle = false,
+  boldPrice = false,
+  showTag = false,
+  tagLabel = "Latest",
+}: CardStyleProps & { product: MedusaPlasmicProduct }) {
+  const link = useCountryPrefix()
+  return (
+    <a href={link(`/products/${product.handle}`)} className="group block">
+      <div
+        className="w-full overflow-hidden bg-white"
+        style={{ aspectRatio: imageAspect.replace("/", " / ") }}
+      >
+        {product.thumbnail ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={product.thumbnail}
+            alt={product.title}
+            loading="lazy"
+            className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.03]"
+          />
+        ) : (
+          <div className="w-full h-full bg-[#f5f5f4]" />
+        )}
+      </div>
+      <div className="mt-4 pr-4">
+        {showTag && (
+          <p className="mb-1 flex items-center gap-x-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] opacity-70">
+            <span className="inline-block w-[5px] h-[5px] bg-current" />
+            {tagLabel}
+          </p>
+        )}
+        <p
+          className="leading-[1.45] group-hover:underline underline-offset-4"
+          style={{ fontSize: titleSize, fontWeight: boldTitle ? 600 : 400 }}
+        >
+          {product.title}
+        </p>
+        <p
+          className="mt-1 leading-[1.5]"
+          style={{ fontSize: priceSize, fontWeight: boldPrice ? 700 : 400 }}
+        >
+          {product.originalPrice && (
+            <span className="mr-2 line-through opacity-50 font-normal">
+              {product.originalPrice}
+            </span>
+          )}
+          {product.price}
+        </p>
+      </div>
+    </a>
+  )
+}
+
+/** 手機固定 2 欄，桌機欄數由 Plasmic 設定 */
+export function ProductGrid({
+  columns = 4,
+  gap = 16,
+  children,
+}: {
+  columns?: number
+  gap?: number
+  children: ReactNode
+}) {
+  return (
+    <ul
+      className="grid grid-cols-2 small:[grid-template-columns:repeat(var(--cols),minmax(0,1fr))] gap-y-12"
+      style={{ "--cols": columns, columnGap: gap } as CSSProperties}
+    >
+      {children}
+    </ul>
+  )
+}
+
+export function ArrowButton({
+  dir,
+  onClick,
+}: {
+  dir: "left" | "right"
+  onClick: () => void
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={dir === "left" ? "上一個" : "下一個"}
+      onClick={onClick}
+      className="w-8 h-8 rounded-full border border-current/20 flex items-center justify-center text-[13px] hover:bg-black hover:text-white transition-colors"
+      style={{ borderColor: "rgba(0,0,0,0.2)" }}
+    >
+      {dir === "left" ? "<" : ">"}
+    </button>
+  )
+}
