@@ -38,9 +38,17 @@ export default function ProductListingGrid({
   const totalPages = data ? Math.max(1, Math.ceil(data.count / pageSize)) : 1
 
   return (
-    <div className="content-container py-8">
+    <div
+      className="max-w-[1200px] w-[calc(100%-40px)] mx-auto py-12 small:py-16"
+      style={{ fontFamily: "Arial, sans-serif" }}
+    >
       {heading && (
-        <h1 className="txt-xlarge text-ink mb-8">{heading}</h1>
+        <h1
+          className="font-bold text-[21px] leading-[1.3] text-[#181818] mb-8"
+          style={{ letterSpacing: "0.02em" }}
+        >
+          {heading}
+        </h1>
       )}
 
       {error && (
@@ -57,7 +65,7 @@ export default function ProductListingGrid({
 
       {data && data.products.length > 0 && (
         <>
-          <ul className="grid grid-cols-2 small:grid-cols-3 gap-x-6 gap-y-10">
+          <ul className="grid grid-cols-2 small:grid-cols-4 gap-x-6 gap-y-10">
             {data.products.map((product) => (
               <li key={product.id}>
                 <a
@@ -73,7 +81,9 @@ export default function ProductListingGrid({
                     />
                   )}
                   <div className="flex flex-col mt-3 gap-y-0.5">
-                    <span className="text-ink">{product.title}</span>
+                    <span className="text-[13px] text-[#202020]">
+                      {product.title}
+                    </span>
                     <div className="flex items-center gap-x-2">
                       {product.originalPrice && (
                         <span className="text-ui-fg-muted line-through text-small-regular">
@@ -81,7 +91,7 @@ export default function ProductListingGrid({
                         </span>
                       )}
                       {product.price && (
-                        <span className="text-ink font-bold">
+                        <span className="text-[#202020] font-bold">
                           {product.price}
                         </span>
                       )}
@@ -93,24 +103,24 @@ export default function ProductListingGrid({
           </ul>
 
           {totalPages > 1 && (
-            <div className="flex items-center justify-center gap-4 mt-12">
+            <div className="flex items-center justify-center gap-4 mt-16">
               <button
                 type="button"
                 disabled={page <= 1}
                 onClick={() => setPage((p) => Math.max(1, p - 1))}
-                className="w-9 h-9 rounded-full border border-[#ddd] flex items-center justify-center disabled:opacity-30"
+                className="w-8 h-8 rounded-full border border-[#ddd] flex items-center justify-center disabled:opacity-30"
                 aria-label="上一頁"
               >
                 ‹
               </button>
-              <span className="text-small-regular text-ui-fg-subtle">
+              <span className="text-[13px] text-[#555]">
                 {page} / {totalPages}
               </span>
               <button
                 type="button"
                 disabled={page >= totalPages}
                 onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                className="w-9 h-9 rounded-full border border-[#ddd] flex items-center justify-center disabled:opacity-30"
+                className="w-8 h-8 rounded-full border border-[#ddd] flex items-center justify-center disabled:opacity-30"
                 aria-label="下一頁"
               >
                 ›
