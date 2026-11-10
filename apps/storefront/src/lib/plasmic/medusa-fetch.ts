@@ -97,6 +97,19 @@ export async function fetchLatestProducts(
 export type MedusaPlasmicProductPage = {
   products: MedusaPlasmicProduct[]
   count: number
+  categoryName?: string | null
+}
+
+async function fetchCategoryByHandle(
+  handle: string
+): Promise<{ id: string; name: string } | null> {
+  const res = await fetch(
+    `${BACKEND_URL}/store/product-categories?handle=${encodeURIComponent(
+      handle
+    )}&fields=id,name`,
+    { headers: STORE_HEADERS }
+  )
+  return (await res.json()).product_categories?.[0] ?? null
 }
 
 async function fetchProductsPage(
@@ -135,10 +148,13 @@ export async function fetchProductListingPage(
     return fetchProductsPage(base)
   }
 
-  const categoryId = await fetchCategoryIdByHandle(categoryHandle)
-  if (!categoryId) {
+  const category = await fetchCategoryByHandle(categoryHandle)
+  if (!category) {
     return { products: [], count: 0 }
   }
 
-  return fetchProductsPage(`category_id[]=${categoryId}&${base}`)
+  const result = await fetchProductsPage(
+    `category_id[]=${category.id}&${base}`
+  )
+  return { ...result, categoryName: category.name }
 }
