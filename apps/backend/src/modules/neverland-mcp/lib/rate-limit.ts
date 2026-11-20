@@ -1,5 +1,7 @@
 import Redis from "ioredis"
 
+import { getClientIp } from "./client-ip"
+
 import type {
   MedusaNextFunction,
   MedusaRequest,
@@ -35,7 +37,7 @@ export function createRateLimitMiddleware(options: {
   ): Promise<void> => {
     try {
       const redis = getRedisClient()
-      const key = `${options.keyPrefix}:${req.ip}`
+      const key = `${options.keyPrefix}:${getClientIp(req)}`
 
       const count = await redis.incr(key)
       if (count === 1) {
