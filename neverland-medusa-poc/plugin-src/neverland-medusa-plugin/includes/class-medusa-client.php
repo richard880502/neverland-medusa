@@ -995,6 +995,15 @@ class Neverland_Medusa_Client {
 		return $result;
 	}
 
+	/**
+	 * Exchanges a still-valid customer JWT for a fresh one, used by
+	 * Neverland_Medusa_Member_Session::maybe_renew() so an active customer
+	 * isn't logged out when the original token's lifetime runs out.
+	 */
+	public function refresh_customer_token( string $token ) {
+		return $this->api_request( 'POST', '/auth/token/refresh', array(), array(), $token, false );
+	}
+
 	public function get_current_customer( string $token ) {
 		return $this->api_request( 'GET', '/store/customers/me', array(), array(), $token );
 	}

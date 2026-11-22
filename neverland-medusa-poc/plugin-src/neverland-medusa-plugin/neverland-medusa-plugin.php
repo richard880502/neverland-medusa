@@ -523,6 +523,7 @@ function neverland_medusa_bootstrap() {
 	// 負責在 WooCommerce 停用後接手載入佈景的 woo 樣式，避免版面裸奔。
 	new Neverland_Checkout_Assets();
 	new Neverland_Medusa_Member_Controller();
+	Neverland_Medusa_Member_Session::register_renewal();
 
 	new Neverland_OceanWP_Cart_Icon();
 	new Neverland_Order_History_Shortcode();
