@@ -4,17 +4,27 @@
  * payment provider 看不到購物車（見 modules/cod-payment/lib/cod-rules.ts），
  * 所以改掛在 completeCartWorkflow 的 validate hook：它在授權付款與建立
  * 訂單之前執行，丟錯會中止整個流程。非 COD 的購物車完全不受影響。
+ *
+ * 同一個 hook 也在正式站擋下「測試付款」pp_system_default（見
+ * lib/test-payment.ts）。
  */
 
 import { completeCartWorkflow } from "@medusajs/medusa/core-flows"
+import type { RemoteQueryFunction } from "@medusajs/framework/types"
 import { ContainerRegistrationKeys, MedusaError } from "@medusajs/framework/utils"
 
 import { CART_METADATA_KEY } from "../../modules/ecpay-logistics/lib/callbacks"
 import { COD_PROVIDER_ID } from "../../modules/cod-payment/lib/constants"
 import { evaluateCodEligibility } from "../../modules/cod-payment/lib/cod-rules"
+import {
+  isTestPaymentAllowed,
+  TEST_PAYMENT_PROVIDER_ID,
+} from "../../lib/test-payment"
 
 completeCartWorkflow.hooks.validate(async ({ cart }, { container }) => {
-  const query = container.resolve(ContainerRegistrationKeys.QUERY)
+  const query = container.resolve<RemoteQueryFunction>(
+    ContainerRegistrationKeys.QUERY
+  )
 
   const { data: carts } = await query.graph({
     entity: "cart",
@@ -39,7 +49,19 @@ completeCartWorkflow.hooks.validate(async ({ cart }, { container }) => {
       }
     | undefined
 
-  const usesCod = fullCart?.payment_collection?.payment_sessions?.some(
+  const sessions = fullCart?.payment_collection?.payment_sessions ?? []
+
+  if (
+    sessions.some((session) => session.provider_id === TEST_PAYMENT_PROVIDER_ID) &&
+    !isTestPaymentAllowed()
+  ) {
+    throw new MedusaError(
+      MedusaError.Types.NOT_ALLOWED,
+      "此付款方式目前不開放，請改選其他付款方式"
+    )
+  }
+
+  const usesCod = sessions.some(
     (session) => session.provider_id === COD_PROVIDER_ID
   )
 

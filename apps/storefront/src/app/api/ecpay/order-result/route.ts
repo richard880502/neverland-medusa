@@ -1,6 +1,29 @@
-import { removeCartId } from "@lib/data/cookies"
+import { sdk } from "@lib/config"
+import { getAuthHeaders, getCartId, removeCartId } from "@lib/data/cookies"
 import { lookupEcpayOrder } from "@lib/data/ecpay"
+import { HttpTypes } from "@medusajs/types"
 import { NextRequest, NextResponse } from "next/server"
+
+const clearCartCookieIfCompleted = async () => {
+  const cartId = await getCartId()
+  if (!cartId) {
+    return
+  }
+
+  const cart = await sdk.client
+    .fetch<HttpTypes.StoreCartResponse>(`/store/carts/${cartId}`, {
+      method: "GET",
+      query: { fields: "id,completed_at" },
+      headers: { ...(await getAuthHeaders()) },
+      cache: "no-store",
+    })
+    .then(({ cart }) => cart)
+    .catch(() => undefined)
+
+  if (cart?.completed_at) {
+    await removeCartId()
+  }
+}
 
 /**
  * ECPay sends the customer's browser here after payment (OrderResultURL, a
@@ -28,11 +51,13 @@ const handle = async (req: NextRequest, merchantTradeNo: string | null) => {
 
   const lookup = await lookupEcpayOrder(tradeNo)
 
-  if (lookup.status === "found") {
-    // The order exists, so the cart cookie is no longer needed. It is kept in
-    // every other case so a failed payment can be retried with the same cart.
-    await removeCartId()
+  // Drop the cart cookie once *its own* cart has become an order. Keyed on the
+  // cookie's cart rather than on the looked-up order, so a failed payment can
+  // still be retried with the same cart and an unrelated MerchantTradeNo link
+  // can't clear someone's cart.
+  await clearCartCookieIfCompleted()
 
+  if (lookup.status === "found") {
     return redirect(
       `/${countryCode}/order/${lookup.order.order_id}/confirmed?mtn=${encodeURIComponent(tradeNo)}`
     )
@@ -51,6 +76,20 @@ export async function POST(req: NextRequest) {
     merchantTradeNo = typeof value === "string" ? value : null
   } catch {
     merchantTradeNo = null
+  }
+
+  // ECPay's POST is a cross-site request, so the SameSite=Lax cart cookie is
+  // not sent with it and could not be checked here. Bounce to the GET handler
+  // (a top-level GET navigation, which does carry Lax cookies).
+  const tradeNo = (merchantTradeNo ?? "").trim()
+  if (/^[A-Za-z0-9]{1,20}$/.test(tradeNo)) {
+    const origin = (
+      process.env.NEXT_PUBLIC_BASE_URL || req.nextUrl.origin
+    ).replace(/\/$/, "")
+    return NextResponse.redirect(
+      `${origin}/api/ecpay/order-result?MerchantTradeNo=${encodeURIComponent(tradeNo)}`,
+      303
+    )
   }
 
   return handle(req, merchantTradeNo)

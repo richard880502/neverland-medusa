@@ -4,7 +4,15 @@ import { sdk } from "@lib/config"
 import { ECPAY_PROVIDER_ID } from "@lib/constants"
 import { HttpTypes } from "@medusajs/types"
 import { getAuthHeaders } from "./cookies"
-import { listCartShippingMethods } from "./fulfillment"
+import {
+  activePaymentSession,
+  codEligible,
+  cvsBlockingMessage,
+  cvsStatusOf,
+  type CartCvsStatus,
+} from "@lib/util/ecpay-cvs"
+import { initiatePaymentSession } from "./cart"
+import { listCartShippingOptionsWithMetadata } from "./ecpay-logistics"
 
 export type EcpayPaymentMethodView = {
   value: "Credit" | "ATM" | "CVS" | "BARCODE"
@@ -92,70 +100,137 @@ export async function lookupEcpayOrder(
 }
 
 /**
- * True when the cart's selected shipping method is an ECPay CVS pickup option
- * (shipping option metadata `ecpay_logistics_sub_type`). Cash on delivery is
- * only offered in that case, same rule as production.
+ * Where the cart stands on ECPay CVS pickup, read fresh from the backend:
+ * the selected shipping option's CVS sub-type (shipping option metadata
+ * `ecpay_logistics_sub_type`, null for home delivery) and whether a store of
+ * that same chain is in `cart.metadata.ecpay_cvs`.
+ *
+ * Shipping options must be fetched with `+metadata`: the plain
+ * /store/shipping-options list does not return metadata.
  */
-export async function isCartCvsShipping(cartId: string): Promise<boolean> {
+export async function getCartCvsStatus(
+  cartId: string
+): Promise<CartCvsStatus | null> {
   const cart = await sdk.client
     .fetch<HttpTypes.StoreCartResponse>(`/store/carts/${cartId}`, {
       method: "GET",
-      query: { fields: "shipping_methods.shipping_option_id" },
+      query: {
+        fields:
+          "id,total,metadata,shipping_address.address_1,shipping_methods.shipping_option_id",
+      },
       headers: { ...(await getAuthHeaders()) },
       cache: "no-store",
     })
     .then(({ cart }) => cart)
     .catch(() => null)
 
-  const optionIds = (cart?.shipping_methods ?? [])
-    .map((m) => m.shipping_option_id)
-    .filter((id): id is string => !!id)
-
-  if (!optionIds.length) {
-    return false
+  if (!cart) {
+    return null
   }
 
-  const options = (await listCartShippingMethods(cartId)) ?? []
+  const optionId = cart.shipping_methods?.at(-1)?.shipping_option_id
+  const options = optionId
+    ? await listCartShippingOptionsWithMetadata(cartId)
+    : []
 
-  return options.some(
-    (option) =>
-      optionIds.includes(option.id) &&
-      !!(
-        (option as unknown as { metadata?: Record<string, unknown> | null })
-          .metadata?.ecpay_logistics_sub_type
-      )
-  )
+  if (options === null) {
+    return null
+  }
+
+  return cvsStatusOf(cart, options.find((option) => option.id === optionId))
 }
 
+/** True when cash on delivery may be offered for the cart (production rule). */
+export async function isCartCodEligible(cartId: string): Promise<boolean> {
+  const status = await getCartCvsStatus(cartId)
+  return !!status && codEligible(status)
+}
+
+export type EcpayRedirectFormResult =
+  | { ok: true; actionUrl: string; params: Record<string, string> }
+  | { ok: false; error: string }
+
 /**
- * Reads the ECPay payment session of the cart and returns the form the
- * browser has to POST to ECPay (action URL + signed params).
+ * Returns the form the browser has to POST to ECPay (action URL + signed
+ * params). Errors are returned, not thrown, so the message survives Next.js'
+ * production error redaction.
+ *
+ * Like the WordPress checkout, every submit starts a fresh ECPay session (a
+ * new MerchantTradeNo): ECPay refuses a MerchantTradeNo it has already seen,
+ * which happens whenever the customer comes back from the ECPay page without
+ * paying and presses the button again. Creating a session also deletes the
+ * cart's other sessions, so nothing stale can be authorized.
  */
 export async function getEcpayRedirectForm(
   cartId: string
-): Promise<{ actionUrl: string; params: Record<string, string> }> {
+): Promise<EcpayRedirectFormResult> {
+  const cvs = await getCartCvsStatus(cartId)
+
+  if (!cvs) {
+    return { ok: false, error: "暫時無法讀取購物車，請重新整理後再試。" }
+  }
+  const blocking = cvsBlockingMessage(cvs)
+  if (blocking) {
+    return { ok: false, error: blocking }
+  }
+
   const cart = await sdk.client
     .fetch<HttpTypes.StoreCartResponse>(`/store/carts/${cartId}`, {
       method: "GET",
-      query: { fields: "payment_collection.payment_sessions.*" },
+      query: {
+        fields: "id,payment_collection.id,payment_collection.payment_sessions.*",
+      },
       headers: { ...(await getAuthHeaders()) },
       cache: "no-store",
     })
     .then(({ cart }) => cart)
+    .catch(() => null)
 
-  // If the customer switched method, an older session may linger; the newest
-  // one is last.
-  const session = cart.payment_collection?.payment_sessions
-    ?.filter((s) => s.provider_id === ECPAY_PROVIDER_ID)
-    .at(-1)
-  const data = (session?.data ?? {}) as {
+  if (!cart) {
+    return { ok: false, error: "暫時無法讀取購物車，請重新整理後再試。" }
+  }
+
+  const current = activePaymentSession(cart)
+
+  if (!current || current.provider_id !== ECPAY_PROVIDER_ID) {
+    return { ok: false, error: "請重新選擇付款方式。" }
+  }
+
+  // Keep the chosen ChoosePayment and this storefront's return URLs.
+  const previous = (current.data ?? {}) as Record<string, unknown>
+  const sessionData: Record<string, unknown> = {}
+  for (const key of ["payment_method", "order_result_url", "client_back_url"]) {
+    if (typeof previous[key] === "string") {
+      sessionData[key] = previous[key]
+    }
+  }
+
+  let fresh: HttpTypes.StorePaymentSession | undefined
+  try {
+    const { payment_collection } = await initiatePaymentSession(cart, {
+      provider_id: ECPAY_PROVIDER_ID,
+      data: sessionData,
+    })
+    fresh = activePaymentSession({ payment_collection })
+  } catch {
+    fresh = undefined
+  }
+
+  const data = (fresh?.data ?? {}) as {
     action_url?: string
     params?: Record<string, string>
   }
 
-  if (!data.action_url || !data.params?.CheckMacValue) {
-    throw new Error("無法建立綠界付款資料，請稍後再試或聯繫客服。")
+  if (
+    fresh?.provider_id !== ECPAY_PROVIDER_ID ||
+    !data.action_url ||
+    !data.params?.CheckMacValue
+  ) {
+    return {
+      ok: false,
+      error: "無法建立綠界付款資料，請稍後再試或聯繫客服。",
+    }
   }
 
-  return { actionUrl: data.action_url, params: data.params }
+  return { ok: true, actionUrl: data.action_url, params: data.params }
 }

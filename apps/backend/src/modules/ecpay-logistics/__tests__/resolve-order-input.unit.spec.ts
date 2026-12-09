@@ -153,4 +153,41 @@ describe("resolveLogisticsOrderInput", () => {
 
     expect(result.status).toBe("invalid")
   })
+
+  describe("shippingSubType（訂單實際的運送方式）", () => {
+    it("運送方式不是超商（null）時，即使殘留選店資料也回 not_applicable", () => {
+      expect(
+        resolveLogisticsOrderInput({ ...baseContext, shippingSubType: null })
+          .status
+      ).toBe("not_applicable")
+    })
+
+    it("運送方式是超商但沒有選店資料時回 invalid（需人工處理，不是靜默略過）", () => {
+      expect(
+        resolveLogisticsOrderInput({
+          ...baseContext,
+          storeSelection: null,
+          shippingSubType: "UNIMARTC2C",
+        }).status
+      ).toBe("invalid")
+    })
+
+    it("門市超商類型與運送方式不一致時回 invalid", () => {
+      expect(
+        resolveLogisticsOrderInput({
+          ...baseContext,
+          shippingSubType: "FAMIC2C",
+        }).status
+      ).toBe("invalid")
+    })
+
+    it("類型一致時正常建單", () => {
+      expect(
+        resolveLogisticsOrderInput({
+          ...baseContext,
+          shippingSubType: "UNIMARTC2C",
+        }).status
+      ).toBe("ok")
+    })
+  })
 })

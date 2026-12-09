@@ -19,15 +19,18 @@ type Props = {
  * only explains it and lets the customer retry.
  */
 export default async function EcpayResultPage(props: Props) {
-  const { countryCode } = await props.params
   const { mtn } = await props.searchParams
 
   const lookup = mtn ? await lookupEcpayOrder(mtn) : null
 
-  if (lookup?.status === "found") {
-    redirect(
-      `/${countryCode}/order/${lookup.order.order_id}/confirmed?mtn=${encodeURIComponent(mtn!)}`
-    )
+  // Go through the route handler (it can clear the completed cart's cookie,
+  // a server component can't), which then redirects to the confirmed page.
+  const resultRoute = mtn
+    ? `/api/ecpay/order-result?MerchantTradeNo=${encodeURIComponent(mtn)}`
+    : null
+
+  if (lookup?.status === "found" && resultRoute) {
+    redirect(resultRoute)
   }
 
   const failed = lookup?.status === "failed"
@@ -50,13 +53,10 @@ export default async function EcpayResultPage(props: Props) {
         {message}
       </Text>
       <div className="flex gap-x-6">
-        {!failed && mtn && (
-          <LocalizedClientLink
-            href={`/order/ecpay-result?mtn=${encodeURIComponent(mtn)}`}
-            className="underline"
-          >
+        {!failed && resultRoute && (
+          <a href={resultRoute} className="underline">
             重新整理
-          </LocalizedClientLink>
+          </a>
         )}
         <LocalizedClientLink href="/checkout?step=payment" className="underline">
           {failed ? "重新結帳" : "回到結帳頁"}
