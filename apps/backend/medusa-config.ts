@@ -184,6 +184,13 @@ module.exports = defineConfig({
               barcodeExpireDays: process.env.ECPAY_BARCODE_EXPIRE_DAYS,
             },
           },
+          {
+            // 貨到付款（取貨付款），完整 id pp_cod_cod。只限綠界超商取貨，
+            // 檢查在 workflows/hooks/complete-cart-validate.ts。
+            resolve: "./src/modules/cod-payment",
+            id: "cod",
+            options: {},
+          },
         ],
       },
     },

@@ -70,6 +70,8 @@ export interface OrderPlacedEmailProps {
    * 空字串（理論上不會發生，只有訂單完全沒有 email 時才可能）就不渲染按鈕。
    */
   trackOrderUrl?: string
+  /** 貨到付款訂單：顯示「取貨付款」說明（workflows/send-order-confirmation.ts 偵測） */
+  isCashOnDelivery?: boolean
 }
 
 function formatAmount(amount: number | string | undefined, currencyCode: string): string {
@@ -104,7 +106,7 @@ function formatAddress(address?: OrderPlacedEmailAddress | null): string | null 
   return [name, line, address.phone].filter(Boolean).join(" ・ ")
 }
 
-export function orderPlacedEmail({ order, trackOrderUrl }: OrderPlacedEmailProps) {
+export function orderPlacedEmail({ order, trackOrderUrl, isCashOnDelivery }: OrderPlacedEmailProps) {
   const items = order.items ?? []
   const customerName = [order.customer?.first_name, order.customer?.last_name]
     .filter(Boolean)
@@ -133,6 +135,13 @@ export function orderPlacedEmail({ order, trackOrderUrl }: OrderPlacedEmailProps
             </Text>
             {shippingMethodName && (
               <Text style={orderInfoText}>貨運方式：{shippingMethodName}</Text>
+            )}
+            {isCashOnDelivery && (
+              <Text style={orderInfoText}>
+                付款方式：<strong>取貨付款</strong>
+                ，請於超商取貨時向店員支付{" "}
+                {formatAmount(order.total, order.currency_code)}
+              </Text>
             )}
             {shippingAddressLine && (
               <Text style={orderInfoText}>收件資訊：{shippingAddressLine}</Text>

@@ -12,14 +12,24 @@
  */
 
 import {
+  createStep,
   createWorkflow,
+  StepResponse,
   transform,
   when,
   WorkflowResponse,
 } from "@medusajs/framework/workflows-sdk"
 import { useQueryGraphStep } from "@medusajs/medusa/core-flows"
 
+import { isCodOrder } from "../modules/cod-payment/lib/is-cod-order"
 import { sendNotificationStep } from "./steps/send-notification"
+
+// 貨到付款（pp_cod_cod）訂單的信要寫「取貨付款」，不是付款說明
+const detectCodOrderStep = createStep(
+  "detect-cod-order-for-confirmation",
+  async (input: { id: string }, { container }) =>
+    new StepResponse(await isCodOrder(container, input.id))
+)
 
 type WorkflowInput = {
   id: string
@@ -52,6 +62,8 @@ export const sendOrderConfirmationWorkflow = createWorkflow(
       },
     })
 
+    const isCashOnDelivery = detectCodOrderStep({ id })
+
     // 訪客訂單查詢頁（[medusa_order_status]，2026-09-08 新增）的網址組合邏輯
     // 集中在這裡，不要直接寫在下面 sendNotificationStep 呼叫裡——跟
     // send-password-reset-email.ts 建 resetUrl 同一個慣例，字串組合要包在
@@ -82,6 +94,7 @@ export const sendOrderConfirmationWorkflow = createWorkflow(
             data: {
               order: emailData.order,
               trackOrderUrl: emailData.trackOrderUrl,
+              isCashOnDelivery,
             },
           },
         ])
