@@ -2,6 +2,7 @@ import { login } from "@lib/data/customer"
 import { LOGIN_VIEW } from "@modules/account/templates/login-template"
 import ErrorMessage from "@modules/checkout/components/error-message"
 import { SubmitButton } from "@modules/checkout/components/submit-button"
+import LocalizedClientLink from "@modules/common/components/localized-client-link"
 import Input from "@modules/common/components/input"
 import { useFormState } from "react-dom"
 
@@ -58,6 +59,15 @@ const Login = ({ setCurrentView }: Props) => {
           Sign in
         </SubmitButton>
       </form>
+      <span className="text-center text-ui-fg-base text-small-regular mt-4">
+        <LocalizedClientLink
+          href="/forgot-password"
+          className="underline"
+          data-testid="forgot-password-link"
+        >
+          忘記密碼？
+        </LocalizedClientLink>
+      </span>
       <span className="text-center text-ui-fg-base text-small-regular mt-6">
         Not a member?{" "}
         <button

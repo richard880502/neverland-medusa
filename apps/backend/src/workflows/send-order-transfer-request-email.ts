@@ -18,6 +18,7 @@
  * email——信要寄去那個舊信箱，讓原本的訪客（不需要登入）核准這次移轉。
  */
 
+import { buildAcceptOrderTransferLink } from "../lib/customer-links"
 import {
   createWorkflow,
   transform,
@@ -76,9 +77,7 @@ export const sendOrderTransferRequestEmailWorkflow = createWorkflow(
         to: originalEmail,
         orderCode,
         acceptUrl: token
-          ? `${process.env.WORDPRESS_SITE_URL ?? ""}/accept-order-transfer/?order_id=${encodeURIComponent(
-              data.id
-            )}&token=${encodeURIComponent(token)}`
+          ? buildAcceptOrderTransferLink(data.id, token)
           : "",
       }
     })

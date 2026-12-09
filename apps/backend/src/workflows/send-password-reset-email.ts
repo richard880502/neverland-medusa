@@ -10,6 +10,7 @@
  * 反查訂單資料的情況不同。
  */
 
+import { buildPasswordResetLink } from "../lib/customer-links"
 import {
   createWorkflow,
   transform,
@@ -32,9 +33,7 @@ export const sendPasswordResetEmailWorkflow = createWorkflow(
     // 都要包進 transform() 才會在真正執行時才計算，跟
     // generate-reset-password-token.js 官方原始碼用同一個模式。
     const resetUrl = transform({ token }, (data) => {
-      return `${process.env.WORDPRESS_SITE_URL ?? ""}/reset-password/?token=${encodeURIComponent(
-        data.token
-      )}`
+      return buildPasswordResetLink(data.token)
     })
 
     const notification = sendNotificationStep([
