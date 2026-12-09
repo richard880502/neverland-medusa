@@ -120,6 +120,21 @@ describe("decideCodLogistics", () => {
     }
   })
 
+  it("errors (never creates) when the order ships home or the store type differs", () => {
+    expect(
+      decideCodLogistics({
+        isCod: true,
+        context: { ...baseContext, shippingSubType: null },
+      }).action
+    ).toBe("error")
+    expect(
+      decideCodLogistics({
+        isCod: true,
+        context: { ...baseContext, shippingSubType: "FAMIC2C" },
+      }).action
+    ).toBe("error")
+  })
+
   it("errors when store selection is missing or amount too large", () => {
     expect(
       decideCodLogistics({
