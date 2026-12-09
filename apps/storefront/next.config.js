@@ -13,6 +13,9 @@ const S3_PATHNAME = process.env.MEDUSA_CLOUD_S3_PATHNAME
  */
 const nextConfig = {
   reactStrictMode: true,
+  // Old WordPress URLs end in a slash; let src/middleware.ts redirect them in a
+  // single 301 hop instead of Next's 308 slash-stripping first.
+  skipTrailingSlashRedirect: true,
   async headers() {
     return [
       {
