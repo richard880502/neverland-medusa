@@ -26,6 +26,8 @@ export interface RecordStoreSelectionResult {
   reason?: string
   cartId?: string
   selection?: StoreSelection
+  /** 這組短碼當初記下的前台導回網址（找得到短碼時才有） */
+  returnUrl?: string | null
 }
 
 interface CompensationData {
@@ -74,6 +76,8 @@ const recordStoreSelectionStep = createStep(
       return new StepResponse<RecordStoreSelectionResult, CompensationData>({
         ok: false,
         reason: check.usable ? "選店識別碼無效" : reasons[check.reason],
+        // 過期或已使用的短碼仍帶得出導回網址，讓客人回到原本的前台重選
+        returnUrl: record?.return_url ?? null,
       })
     }
 
@@ -119,6 +123,7 @@ const recordStoreSelectionStep = createStep(
         ok: true,
         cartId: record.cart_id,
         selection,
+        returnUrl: record.return_url ?? null,
         reason: subTypeMismatch
           ? `綠界回傳的物流子類型（${parsed.selection.logistics_sub_type}）與選店時（${record.logistics_sub_type}）不同`
           : undefined,

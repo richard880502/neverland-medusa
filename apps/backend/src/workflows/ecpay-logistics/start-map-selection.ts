@@ -19,6 +19,8 @@ export interface StartMapSelectionInput {
   logisticsSubType: string
   /** 0 = PC、1 = Mobile。依 User-Agent 判斷後傳入 */
   device?: 0 | 1
+  /** 選店完成後導回的前台網址，呼叫端須先用 safeStorefrontReturnUrl 驗證 */
+  returnUrl?: string
 }
 
 export interface StartMapSelectionResult {
@@ -53,6 +55,7 @@ const startMapSelectionStep = createStep(
     const issued = await service.issueMapNonce({
       cartId: input.cartId,
       logisticsSubType: input.logisticsSubType,
+      returnUrl: input.returnUrl,
     })
 
     const params = buildMapParams(
