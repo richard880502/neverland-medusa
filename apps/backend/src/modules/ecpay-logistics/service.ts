@@ -14,6 +14,8 @@ import {
 export interface IssueMapNonceInput {
   cartId: string
   logisticsSubType: string
+  /** 已驗證過的前台導回網址 */
+  returnUrl?: string
   ttlMs?: number
   now?: Date
 }
@@ -80,6 +82,7 @@ class EcpayLogisticsModuleService extends MedusaService({
         cart_id: input.cartId,
         logistics_sub_type: input.logisticsSubType,
         merchant_trade_no: merchantTradeNo,
+        return_url: input.returnUrl ?? null,
         expires_at: expiresAt,
         consumed_at: null,
       },
