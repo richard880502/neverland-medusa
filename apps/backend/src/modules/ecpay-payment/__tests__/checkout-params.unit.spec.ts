@@ -12,6 +12,7 @@ import {
   buildCheckoutParams,
   ECPAY_PAYMENT_METHODS,
   formatTradeDate,
+  generateMerchantTradeNo,
   isAsyncPaymentMethod,
   normalizePaymentMethod,
   type EcpayOptions,
@@ -287,5 +288,19 @@ describe("formatTradeDate", () => {
     const utc = new Date("2026-01-05T00:01:02.000Z")
 
     expect(formatTradeDate(utc)).toBe("2026/01/05 08:01:02")
+  })
+})
+
+describe("generateMerchantTradeNo", () => {
+  it("fills ECPay's 20-character alphanumeric limit with random characters", () => {
+    expect(generateMerchantTradeNo()).toMatch(/^NL[0-9A-Z]{18}$/)
+    expect(generateMerchantTradeNo("NLC")).toMatch(/^NLC[0-9A-Z]{17}$/)
+  })
+
+  it("does not repeat within the same millisecond", () => {
+    const seen = new Set(
+      Array.from({ length: 1000 }, () => generateMerchantTradeNo())
+    )
+    expect(seen.size).toBe(1000)
   })
 })
