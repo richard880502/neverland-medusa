@@ -11,6 +11,7 @@
  * 已實測過的驗證記錄——這裡沿用同一個安全的欄位列法。
  */
 
+import { buildTrackOrderLink } from "../lib/customer-links"
 import {
   createStep,
   createWorkflow,
@@ -79,7 +80,7 @@ export const sendOrderConfirmationWorkflow = createWorkflow(
       return {
         order,
         trackOrderUrl: order.email
-          ? `${process.env.WORDPRESS_SITE_URL ?? ""}/track-order/?nvmd_order_code=${encodeURIComponent(orderCode)}&nvmd_order_email=${encodeURIComponent(order.email)}`
+          ? buildTrackOrderLink(orderCode, order.email)
           : "",
       }
     })
