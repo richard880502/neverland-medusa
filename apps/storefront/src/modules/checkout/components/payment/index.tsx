@@ -9,6 +9,7 @@ import {
   getPaymentInfo,
   isCod,
   isEcpay,
+  isManual,
   isStripeLike,
   parsePaymentOption,
 } from "@lib/constants"
@@ -34,6 +35,9 @@ import {
 import { HttpTypes } from "@medusajs/types"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { useCallback, useEffect, useState } from "react"
+
+const TEST_PAYMENT_ENABLED =
+  process.env.NEXT_PUBLIC_ENABLE_TEST_PAYMENT === "true"
 
 const Payment = ({
   cart,
@@ -110,6 +114,10 @@ const Payment = ({
         return isCvsShipping
           ? [{ id: m.id, description: COD_INFO.description }]
           : []
+      }
+      // 「測試付款」不收錢；只有明確開啟時才顯示（後端在正式站也會擋）。
+      if (isManual(m.id) && !TEST_PAYMENT_ENABLED) {
+        return []
       }
       return [{ id: m.id }]
     }
