@@ -39,6 +39,10 @@ jobs:
     timeout-minutes: 45
     env:
       SHA: ${{ github.sha }}
+      # Time of the push that triggered this run (same on re-runs). A deployment started by hand in
+      # Coolify ("Redeploy") is recorded with commit "HEAD" instead of a SHA; one created after this
+      # moment deploys main as of this push or later, so it counts as a deployment of this commit.
+      PUSHED_AT: ${{ github.event.head_commit.timestamp }}
     steps:
       - name: Create GitHub App token
         id: app
@@ -91,20 +95,38 @@ jobs:
           }
           fail=0
           last_log=""
+          pushed_epoch=0
+          if [ -n "${PUSHED_AT:-}" ]; then
+            pushed_epoch=$(date -d "$PUSHED_AT" +%s)
+          fi
+          # Picks the newest deployment that is either for this exact SHA, or a manual "HEAD"
+          # redeploy created after the push. created_at looks like 2026-11-22T01:35:00.000000Z.
+          find_dep() {
+            api "deployments/applications/$1?skip=0&take=20" \
+              | jq -r --arg sha "$SHA" --argjson since "$pushed_epoch" '
+                  [ (.deployments // [])[]
+                    | . + {t: ((.created_at // "") | sub("\\.[0-9]+"; "") | sub("\\+00:00$"; "Z") | (try fromdateiso8601 catch 0))}
+                    | select(.commit == $sha
+                             or ($since > 0 and (.commit == "HEAD" or .commit == null or .commit == "") and .t >= $since)) ]
+                  | sort_by(.t) | last | .deployment_uuid // empty'
+          }
           for u in $APP_UUIDS; do
             name=$(api "applications/$u" | jq -r '.name // "app"')
             echo "::group::$name ($u)"
 
-            # 1) find the deployment that Coolify started for this commit (up to ~6 minutes)
+            # 1) find the deployment that Coolify started for this commit (up to ~15 minutes: when
+            #    several apps build from the same push, Coolify may queue one behind the other)
             dep=""
-            for i in $(seq 1 24); do
-              dep=$(api "deployments/applications/$u?skip=0&take=15" \
-                | jq -r --arg sha "$SHA" '[.deployments[] | select(.commit == $sha)] | sort_by(.created_at) | last | .deployment_uuid // empty')
+            for i in $(seq 1 60); do
+              dep=$(find_dep "$u")
               [ -n "$dep" ] && break
               sleep 15
             done
             if [ -z "$dep" ]; then
-              echo "::error::Coolify did not start a deployment of $SHA for $name within 6 minutes. Check auto-deploy and the GitHub webhook."
+              echo "Latest Coolify deployments of $name (for diagnosis):"
+              api "deployments/applications/$u?skip=0&take=5" \
+                | jq -r '(.deployments // [])[] | "  \(.created_at)  \(.status)  commit=\(.commit)  \(.deployment_uuid)"' || true
+              echo "::error::Coolify did not start a deployment of $SHA for $name within 15 minutes. Check auto-deploy and the GitHub webhook, or press Redeploy in Coolify and re-run this job."
               echo "- $name: **no deployment started** for \`${SHA:0:7}\`" >> "$GITHUB_STEP_SUMMARY"
               fail=1
               echo "::endgroup::"
