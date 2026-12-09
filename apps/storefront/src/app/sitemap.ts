@@ -3,6 +3,11 @@ import { listRegions } from "@lib/data/regions"
 import { getSiteOrigin, listCountryCodes } from "@lib/util/site"
 import type { MetadataRoute } from "next"
 
+// 每次請求時才產生，不在 next build 時預先產生：建置當下後端常常也在重新部署
+// （Coolify 三個 app 同時部署 main），預先產生會因為連不到後端（Cloudflare 522）
+// 讓整個前台建置失敗。
+export const dynamic = "force-dynamic"
+
 const STATIC_PATHS = [
   "",
   "/store",
