@@ -54,9 +54,79 @@ const adyenInfo = {
   icon: <CreditCard />,
 }
 
+/*
+ * ECPay (綠界) is one Medusa provider with several ChoosePayment methods. In the
+ * checkout UI each method is its own option, identified as `pp_ecpay_ecpay:<method>`.
+ * Titles, descriptions and order follow the production checkout.
+ */
+export const ECPAY_PROVIDER_ID = "pp_ecpay_ecpay"
+export const COD_PROVIDER_ID = "pp_cod_cod"
+
+export type EcpayChoosePayment = "Credit" | "ATM" | "CVS" | "BARCODE"
+
+export const ECPAY_METHOD_INFO: Record<
+  EcpayChoosePayment,
+  { title: string; description: string; order: number }
+> = {
+  Credit: {
+    title: "綠界信用卡",
+    description: "使用信用卡付款",
+    order: 10,
+  },
+  BARCODE: {
+    title: "綠界超商條碼",
+    description: "取得繳費條碼後，請於期限內至便利商店繳費。",
+    order: 20,
+  },
+  CVS: {
+    title: "綠界超商代碼",
+    description: "取得繳費代碼後，請於期限內至便利商店臨櫃繳費。",
+    order: 25,
+  },
+  ATM: {
+    title: "綠界 ATM 櫃員機",
+    description: "取得虛擬帳號後，請於期限內完成轉帳。",
+    order: 40,
+  },
+}
+
+export const COD_INFO = {
+  title: "貨到付款",
+  description: "僅適用超商取貨，取貨時於店內付款。",
+}
+
+export const ecpayOptionId = (method: string) =>
+  `${ECPAY_PROVIDER_ID}:${method}`
+
+/** Splits a checkout option id into the Medusa provider id and ECPay method. */
+export const parsePaymentOption = (optionId?: string | null) => {
+  const [providerId = "", method] = (optionId ?? "").split(":")
+  return { providerId, ecpayMethod: method as EcpayChoosePayment | undefined }
+}
+
+export const isEcpay = (providerId?: string | null) =>
+  !!providerId?.startsWith(ECPAY_PROVIDER_ID)
+
+export const isCod = (providerId?: string | null) =>
+  !!providerId?.startsWith(COD_PROVIDER_ID)
+
 export const getPaymentInfo = (providerId?: string) => {
   if (!providerId) {
     return undefined
+  }
+
+  if (isEcpay(providerId)) {
+    const { ecpayMethod } = parsePaymentOption(providerId)
+    return {
+      title: ecpayMethod
+        ? ECPAY_METHOD_INFO[ecpayMethod]?.title ?? "綠界付款"
+        : "綠界付款",
+      icon: <CreditCard />,
+    }
+  }
+
+  if (isCod(providerId)) {
+    return { title: COD_INFO.title, icon: <CreditCard /> }
   }
 
   if (isMedusaPayments(providerId)) {

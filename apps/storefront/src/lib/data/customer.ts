@@ -237,13 +237,65 @@ async function completeLogin(
 // The confirm route doesn't require authentication, so this works even when the
 // customer opens the link on a different device than the one they signed up on.
 export async function confirmEmailVerification(
-  token: string
+  code: string
 ): Promise<{ success: boolean; error?: string }> {
   try {
-    await sdk.auth.verification.confirm({ code: token })
+    // Backend route (not the built-in /auth/verification/confirm): it also
+    // writes email_verified_at and re-attaches the customer's guest orders.
+    await sdk.client.fetch("/store/customers/confirm-email-verification", {
+      method: "POST",
+      body: { code },
+    })
     return { success: true }
   } catch (error) {
     return { success: false, error: String(error) }
+  }
+}
+
+// Step 1 of forgot-password. Medusa always answers 201 whether or not the
+// email exists, and we deliberately never reveal the difference either.
+export async function requestPasswordReset(
+  _currentState: unknown,
+  formData: FormData
+): Promise<{ state: "sent" | "error"; error?: string } | null> {
+  const email = String(formData.get("email") ?? "").trim()
+  if (!email) {
+    return { state: "error", error: "請輸入正確的 Email。" }
+  }
+  try {
+    await sdk.auth.resetPassword("customer", "emailpass", {
+      identifier: email,
+    })
+  } catch {
+    // Swallow: same message either way.
+  }
+  return { state: "sent" }
+}
+
+// Step 2: the emailed 15-minute reset token is the credential.
+export async function resetPassword(
+  _currentState: unknown,
+  formData: FormData
+): Promise<{ state: "success" | "error"; error?: string } | null> {
+  const token = String(formData.get("token") ?? "")
+  const password = String(formData.get("password") ?? "")
+  const confirm = String(formData.get("password_confirm") ?? "")
+
+  if (!token) {
+    return { state: "error", error: "重設密碼連結無效或已過期，請重新申請。" }
+  }
+  if (password.length < 8) {
+    return { state: "error", error: "密碼至少需要 8 個字元。" }
+  }
+  if (password !== confirm) {
+    return { state: "error", error: "兩次輸入的密碼不一致。" }
+  }
+
+  try {
+    await sdk.auth.updateProvider("customer", "emailpass", { password }, token)
+    return { state: "success" }
+  } catch {
+    return { state: "error", error: "重設密碼連結無效或已過期，請重新申請。" }
   }
 }
 

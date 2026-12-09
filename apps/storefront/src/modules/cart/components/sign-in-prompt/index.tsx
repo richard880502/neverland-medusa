@@ -9,7 +9,7 @@ const SignInPrompt = () => {
           已經有帳號了嗎？
         </Heading>
         <Text className="txt-medium text-ui-fg-subtle mt-2">
-          登入享有更好的購物體驗。
+          登入以加快結帳速度。
         </Text>
       </div>
       <div>

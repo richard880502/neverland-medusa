@@ -62,6 +62,8 @@ export interface MapNonceLike {
   nonce: string
   cart_id: string
   logistics_sub_type: string
+  /** 選店完成後導回的前台網址；null 表示用後台預設值 */
+  return_url?: string | null
   expires_at: Date | string
   consumed_at?: Date | string | null
 }
@@ -108,4 +110,19 @@ export function mapNonceExpiry(
   ttlMs: number = MAP_NONCE_TTL_MS
 ): Date {
   return new Date(now.getTime() + ttlMs)
+}
+
+/**
+ * 決定選店完成後要導回哪裡。
+ *
+ * 優先順序：選店時由前台帶來的 return_url（發出短碼時已驗證過，這裡因為白名單
+ * 設定可能在這 30 分鐘內改變，再驗一次）> 後台設定的 checkoutReturnUrl。
+ * `validate` 以參數傳入，讓這個函式維持純函式、可單元測試。
+ */
+export function resolveMapReturnUrl(
+  stored: string | null | undefined,
+  fallback: string | undefined,
+  validate: (candidate: unknown) => string | undefined
+): string | undefined {
+  return validate(stored) ?? fallback
 }

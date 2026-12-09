@@ -1,7 +1,9 @@
 "use client"
 
-import { isAdyen, isManual, isStripeLike } from "@lib/constants"
+import { isAdyen, isCod, isEcpay, isManual, isStripeLike } from "@lib/constants"
 import { placeOrder } from "@lib/data/cart"
+import { getCartCvsStatus, getEcpayRedirectForm } from "@lib/data/ecpay"
+import { activePaymentSession, codEligible } from "@lib/util/ecpay-cvs"
 import { HttpTypes } from "@medusajs/types"
 import { Button } from "@modules/common/components/ui"
 import { useElements, useStripe } from "@stripe/react-stripe-js"
@@ -27,7 +29,8 @@ const PaymentButton: React.FC<PaymentButtonProps> = ({
     !cart.email ||
     (cart.shipping_methods?.length ?? 0) < 1
 
-  const paymentSession = cart.payment_collection?.payment_sessions?.[0]
+  // Same session the payment step shows and the ECPay redirect uses.
+  const paymentSession = activePaymentSession(cart)
 
   switch (true) {
     case isStripeLike(paymentSession?.provider_id):
@@ -46,7 +49,24 @@ const PaymentButton: React.FC<PaymentButtonProps> = ({
           data-testid={dataTestId}
         />
       )
-    case isManual(paymentSession?.provider_id):
+    case isEcpay(paymentSession?.provider_id):
+      return (
+        <EcpayPaymentButton
+          notReady={notReady}
+          cart={cart}
+          data-testid={dataTestId}
+        />
+      )
+    case isCod(paymentSession?.provider_id):
+      return (
+        <CodPaymentButton
+          notReady={notReady}
+          cart={cart}
+          data-testid={dataTestId}
+        />
+      )
+    case isManual(paymentSession?.provider_id) &&
+      process.env.NEXT_PUBLIC_ENABLE_TEST_PAYMENT === "true":
       return (
         <ManualTestPaymentButton notReady={notReady} data-testid={dataTestId} />
       )
@@ -165,6 +185,139 @@ const StripePaymentButton = ({
       <ErrorMessage
         error={errorMessage}
         data-testid="stripe-payment-error-message"
+      />
+    </>
+  )
+}
+
+/**
+ * ECPay: the order is NOT completed here. The browser is sent to ECPay with
+ * the signed form; ECPay's server callback turns the cart into an order.
+ */
+const EcpayPaymentButton = ({
+  cart,
+  notReady,
+  "data-testid": dataTestId,
+}: {
+  cart: HttpTypes.StoreCart
+  notReady: boolean
+  "data-testid"?: string
+}) => {
+  const [submitting, setSubmitting] = useState(false)
+  const [errorMessage, setErrorMessage] = useState<string | null>(null)
+
+  const handlePayment = async () => {
+    setSubmitting(true)
+    setErrorMessage(null)
+
+    try {
+      const result = await getEcpayRedirectForm(cart.id)
+
+      if (!result.ok) {
+        setErrorMessage(result.error)
+        setSubmitting(false)
+        return
+      }
+
+      const { actionUrl, params } = result
+      const form = document.createElement("form")
+      form.method = "POST"
+      form.action = actionUrl
+      form.acceptCharset = "UTF-8"
+      form.style.display = "none"
+
+      Object.entries(params).forEach(([name, value]) => {
+        const input = document.createElement("input")
+        input.type = "hidden"
+        input.name = name
+        input.value = value
+        form.appendChild(input)
+      })
+
+      document.body.appendChild(form)
+      form.submit()
+    } catch (err) {
+      setErrorMessage(
+        err instanceof Error ? err.message : "無法前往綠界付款頁面，請稍後再試。"
+      )
+      setSubmitting(false)
+    }
+  }
+
+  return (
+    <>
+      <Button
+        disabled={notReady}
+        isLoading={submitting}
+        onClick={handlePayment}
+        size="large"
+        data-testid={dataTestId}
+      >
+        送出訂單
+      </Button>
+      <p className="mt-3 text-small-regular text-ui-fg-subtle">
+        送出後將前往綠界（ECPay）付款頁面完成付款。
+      </p>
+      <ErrorMessage
+        error={errorMessage}
+        data-testid="ecpay-payment-error-message"
+      />
+    </>
+  )
+}
+
+/** 貨到付款: no redirect, the cart is completed directly. */
+const CodPaymentButton = ({
+  cart,
+  notReady,
+  "data-testid": dataTestId,
+}: {
+  cart: HttpTypes.StoreCart
+  notReady: boolean
+  "data-testid"?: string
+}) => {
+  const [submitting, setSubmitting] = useState(false)
+  const [errorMessage, setErrorMessage] = useState<string | null>(null)
+
+  const handlePayment = async () => {
+    setSubmitting(true)
+    setErrorMessage(null)
+
+    // Same rule as production: COD only with 7-11 / FamilyMart pickup and a
+    // store of that chain selected. The backend validate hook enforces it too.
+    const status = await getCartCvsStatus(cart.id)
+    if (!status || !codEligible(status)) {
+      setErrorMessage(
+        "貨到付款僅適用 7-11／全家超商取貨（金額 NT$20,000 以內），請改選其他付款方式。"
+      )
+      setSubmitting(false)
+      return
+    }
+    if (!status.storeSelected) {
+      setErrorMessage("請先選擇超商取貨的門市，再送出訂單。")
+      setSubmitting(false)
+      return
+    }
+
+    await placeOrder()
+      .catch((err) => setErrorMessage(err.message))
+      .finally(() => setSubmitting(false))
+  }
+
+  return (
+    <>
+      <Button
+        disabled={notReady}
+        isLoading={submitting}
+        onClick={handlePayment}
+        size="large"
+        data-testid={dataTestId}
+      >
+        送出訂單
+      </Button>
+      <ErrorMessage
+        error={errorMessage}
+        data-testid="cod-payment-error-message"
       />
     </>
   )

@@ -1,5 +1,6 @@
 import { HttpTypes } from "@medusajs/types"
 import { NextRequest, NextResponse } from "next/server"
+import { resolveLegacyRedirect } from "@lib/util/legacy-redirects"
 
 const BACKEND_URL = process.env.NEXT_PUBLIC_MEDUSA_BACKEND_URL
 const PUBLISHABLE_API_KEY = process.env.NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY
@@ -84,10 +85,93 @@ async function getCountryCode(
   return countryCode
 }
 
+const PRODUCT_MAP_TTL_MS = 300 * 1000
+const productSlugCache: {
+  map: Map<string, string>
+  handles: Set<string>
+  updated: number
+} = { map: new Map(), handles: new Set(), updated: 0 }
+
+/** wp_slug (lowercased, decoded) -> Medusa handle, cached for 5 minutes. */
+async function getProductSlugMap() {
+  if (productSlugCache.updated > Date.now() - PRODUCT_MAP_TTL_MS) {
+    return productSlugCache
+  }
+  const map = new Map<string, string>()
+  const handles = new Set<string>()
+  const limit = 100
+  for (let offset = 0; ; offset += limit) {
+    const response = await fetch(
+      `${BACKEND_URL}/store/products?limit=${limit}&offset=${offset}&fields=handle,%2Bmetadata`,
+      {
+        headers: { "x-publishable-api-key": PUBLISHABLE_API_KEY! },
+        next: { revalidate: 300, tags: ["legacy-product-slugs"] },
+      }
+    )
+    if (!response.ok) {
+      throw new Error(`Backend returned ${response.status}`)
+    }
+    const { products, count } = (await response.json()) as {
+      products: { handle: string; metadata?: Record<string, unknown> | null }[]
+      count: number
+    }
+    for (const product of products) {
+      const slug = product.metadata?.wp_slug
+      if (typeof slug === "string" && slug) {
+        map.set(slug.toLowerCase(), product.handle)
+      }
+      handles.add(product.handle.toLowerCase())
+    }
+    if (offset + limit >= count || !products.length) {
+      break
+    }
+  }
+  productSlugCache.map = map
+  productSlugCache.handles = handles
+  productSlugCache.updated = Date.now()
+  return productSlugCache
+}
+
+/** 301 from an old WooCommerce/WordPress URL, or null if the path is not legacy. */
+async function legacyRedirect(request: NextRequest) {
+  const { pathname, searchParams, origin } = request.nextUrl
+  const legacy = resolveLegacyRedirect(pathname, searchParams)
+  if (!legacy) {
+    return null
+  }
+  const country = DEFAULT_REGION.toLowerCase()
+
+  if (legacy.type === "path") {
+    return NextResponse.redirect(`${origin}/${country}${legacy.path}`, 301)
+  }
+
+  try {
+    const { map, handles } = await getProductSlugMap()
+    const handle =
+      map.get(legacy.slug) ?? (handles.has(legacy.slug) ? legacy.slug : undefined)
+    if (handle) {
+      return NextResponse.redirect(
+        `${origin}/${country}/products/${encodeURIComponent(handle)}`,
+        301
+      )
+    }
+    return NextResponse.redirect(`${origin}/${country}/store`, 301)
+  } catch {
+    // Backend hiccup: do not cache a wrong permanent answer.
+    return NextResponse.redirect(`${origin}/${country}/store`, 302)
+  }
+}
+
 /**
  * Middleware to handle region selection and onboarding status.
  */
 export async function middleware(request: NextRequest) {
+  // Legacy WooCommerce URLs first, before the country prefix is added.
+  const legacy = await legacyRedirect(request)
+  if (legacy) {
+    return legacy
+  }
+
   if (request.nextUrl.pathname.includes(".")) {
     return NextResponse.next()
   }

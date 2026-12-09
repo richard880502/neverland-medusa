@@ -9,10 +9,34 @@ import { HttpTypes } from "@medusajs/types"
 
 type ProductTabsProps = {
   product: HttpTypes.StoreProduct
+  /** Already sanitized on the server (see sanitizeHtml). */
+  descriptionHtml?: string
 }
 
-const ProductTabs = ({ product }: ProductTabsProps) => {
+const DESCRIPTION_CLASSES = [
+  "text-center text-small-regular leading-7 py-6 break-words",
+  "[&_h1]:text-xl [&_h2]:text-xl [&_h2]:font-semibold [&_h2]:my-3",
+  "[&_h3]:text-lg [&_h4]:text-base [&_h5]:text-base [&_h5]:my-1 [&_h6]:text-base",
+  "[&_p]:my-2 [&_hr]:my-6 [&_hr]:border-ui-border-base",
+  "[&_a]:underline [&_img]:mx-auto [&_img]:block [&_img]:h-auto [&_img]:max-w-full [&_img]:my-4",
+  "[&_table]:w-full [&_table]:my-4 [&_td]:border [&_td]:border-ui-border-base [&_td]:px-2 [&_td]:py-1",
+  "[&_th]:border [&_th]:border-ui-border-base [&_th]:px-2 [&_th]:py-1",
+  "[&_ul]:list-disc [&_ol]:list-decimal [&_ul]:pl-6 [&_ol]:pl-6 [&_ul]:text-left [&_ol]:text-left",
+].join(" ")
+
+const ProductTabs = ({ product, descriptionHtml }: ProductTabsProps) => {
+  const description = descriptionHtml ? (
+    <div
+      className={DESCRIPTION_CLASSES}
+      data-testid="product-description-html"
+      dangerouslySetInnerHTML={{ __html: descriptionHtml }}
+    />
+  ) : product.description ? (
+    <p className="py-6 text-center whitespace-pre-line">{product.description}</p>
+  ) : null
+
   const tabs = [
+    ...(description ? [{ label: "描述", component: description }] : []),
     {
       label: "商品資訊",
       component: <ProductInfoTab product={product} />,
@@ -25,7 +49,7 @@ const ProductTabs = ({ product }: ProductTabsProps) => {
 
   return (
     <div className="w-full">
-      <Accordion type="multiple">
+      <Accordion type="multiple" defaultValue={description ? ["描述"] : []}>
         {tabs.map((tab, i) => (
           <Accordion.Item
             key={i}

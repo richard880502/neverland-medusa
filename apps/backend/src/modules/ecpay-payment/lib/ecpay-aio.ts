@@ -8,6 +8,8 @@
  * 因此這個檔案只負責「產生參數」和「解析回呼」，不發任何 HTTP 請求。
  */
 
+import { randomInt } from "crypto"
+
 import { calculateCheckMacValue, verifyCheckMacValue } from "./checkmacvalue"
 
 export const ECPAY_AIO_ENDPOINTS = {
@@ -150,12 +152,22 @@ export interface BuildCheckoutParamsInput {
  * 解法：自己產生一組短編號給綠界，真正的 session id 放進 CustomField1
  * （上限 50 字元，回呼會原樣帶回），回呼時就能對回 Medusa。
  *
- * 格式：NL + base36 時間戳 + 6 碼隨機 → 例 NLM2X4K9P1A7B3C（≤20）
+ * 格式：NL + base36 時間戳 + 隨機碼補滿 20 字元 → 例 NLM2X4K9P1A7B3C9QZ2K
  * 加隨機碼是因為「永久唯一」不是「時間窗內唯一」——同毫秒重試也不能撞號。
+ *
+ * 隨機碼用 crypto 且補滿長度：/store/ecpay/order-by-merchant-trade-no 與
+ * 前台結帳完成頁把 MerchantTradeNo 當成「持有即可查看該筆訂單摘要」的憑證
+ * （訪客沒有登入），所以它不能被猜到（時間戳幾乎公開，靠的是隨機碼）。
  */
+const TRADE_NO_ALPHABET = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+
 export function generateMerchantTradeNo(prefix = "NL"): string {
   const timestamp = Date.now().toString(36).toUpperCase()
-  const random = Math.random().toString(36).slice(2, 8).toUpperCase()
+  const randomLength = Math.max(6, 20 - prefix.length - timestamp.length)
+  let random = ""
+  for (let i = 0; i < randomLength; i++) {
+    random += TRADE_NO_ALPHABET[randomInt(TRADE_NO_ALPHABET.length)]
+  }
   return `${prefix}${timestamp}${random}`.slice(0, 20)
 }
 

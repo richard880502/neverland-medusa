@@ -25,6 +25,12 @@ const EcpayLogisticsMapNonce = model
     logistics_sub_type: model.text(),
     /** 送給電子地圖的 MerchantTradeNo，用於對帳 */
     merchant_trade_no: model.text(),
+    /**
+     * 選完店後要導回的前台網址（已通過 safeStorefrontReturnUrl 白名單檢查）。
+     * 為什麼存在這裡：選店流程橫跨綠界站台，ExtraData 只有 20 字元，網址塞不下，
+     * 所以跟 cart id 一樣由短碼對應回來。null 代表使用後台設定的預設值。
+     */
+    return_url: model.text().nullable(),
     expires_at: model.dateTime(),
     /** 已使用的時間；非 null 代表這組短碼已被消費，不可再用 */
     consumed_at: model.dateTime().nullable(),

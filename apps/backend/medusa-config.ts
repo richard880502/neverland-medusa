@@ -6,6 +6,10 @@ const isProduction = process.env.NODE_ENV === "production"
 const redisUrl = process.env.REDIS_URL
 const localStorageValue = (value: string | undefined, fallback: string) =>
   value || (isProduction ? undefined : fallback)
+const positiveHours = (value: string | undefined, fallback: number) => {
+  const hours = Number(value)
+  return Number.isFinite(hours) && hours > 0 ? hours : fallback
+}
 
 module.exports = defineConfig({
   projectConfig: {
@@ -20,7 +24,20 @@ module.exports = defineConfig({
       adminCors: process.env.ADMIN_CORS!,
       authCors: process.env.AUTH_CORS!,
       jwtSecret: process.env.JWT_SECRET,
+      // Medusa 預設 1d。WordPress 前台的會員 session 會在 token 剩不到一半
+      // 效期時自動換新（見外掛 class-member-session.php），所以這個值決定
+      // 「會員多久沒來會被登出」——拉長到 7d 配合前台的 7 天閒置期限。
+      // 忘記密碼的 token 有自己固定的 15 分鐘效期，不受這裡影響。
+      jwtExpiresIn: process.env.JWT_EXPIRES_IN || "7d",
       cookieSecret: process.env.COOKIE_SECRET,
+    },
+    // 後台 Medusa Admin 的登入 session。Medusa 預設是 10 小時固定期限
+    // （rolling: false），不管有沒有在操作，登入 10 小時後一定被踢出來。
+    // 改成 rolling：每次請求都把期限往後推，閒置超過 ADMIN_SESSION_IDLE_HOURS
+    // 才登出。Session 存在 Redis，重新部署不影響。
+    sessionOptions: {
+      rolling: true,
+      ttl: positiveHours(process.env.ADMIN_SESSION_IDLE_HOURS, 24) * 60 * 60 * 1000,
     },
   },
   admin: {
@@ -183,6 +200,13 @@ module.exports = defineConfig({
               atmExpireDays: process.env.ECPAY_ATM_EXPIRE_DAYS,
               barcodeExpireDays: process.env.ECPAY_BARCODE_EXPIRE_DAYS,
             },
+          },
+          {
+            // 貨到付款（取貨付款），完整 id pp_cod_cod。只限綠界超商取貨，
+            // 檢查在 workflows/hooks/complete-cart-validate.ts。
+            resolve: "./src/modules/cod-payment",
+            id: "cod",
+            options: {},
           },
         ],
       },

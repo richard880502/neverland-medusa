@@ -1,7 +1,30 @@
 "use client"
 import { RadioGroup } from "@headlessui/react"
-import { getPaymentInfo, isStripeLike } from "@lib/constants"
+import {
+  COD_INFO,
+  COD_PROVIDER_ID,
+  ECPAY_METHOD_INFO,
+  ECPAY_PROVIDER_ID,
+  ecpayOptionId,
+  getPaymentInfo,
+  isCod,
+  isEcpay,
+  isManual,
+  isStripeLike,
+  parsePaymentOption,
+} from "@lib/constants"
 import { initiatePaymentSession } from "@lib/data/cart"
+import {
+  EcpayPaymentMethodView,
+  getCartCvsStatus,
+  listEcpayPaymentMethods,
+} from "@lib/data/ecpay"
+import {
+  activePaymentSession,
+  codEligible,
+  cvsBlockingMessage,
+  type CartCvsStatus,
+} from "@lib/util/ecpay-cvs"
 import { CheckCircleSolid, CreditCard } from "@medusajs/icons"
 import ErrorMessage from "@modules/checkout/components/error-message"
 import PaymentContainer, {
@@ -19,6 +42,9 @@ import { HttpTypes } from "@medusajs/types"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { useCallback, useEffect, useState } from "react"
 
+const TEST_PAYMENT_ENABLED =
+  process.env.NEXT_PUBLIC_ENABLE_TEST_PAYMENT === "true"
+
 const Payment = ({
   cart,
   availablePaymentMethods,
@@ -26,15 +52,23 @@ const Payment = ({
   cart: HttpTypes.StoreCart
   availablePaymentMethods: { id: string }[]
 }) => {
-  const activeSession = cart.payment_collection?.payment_sessions?.find(
-    (paymentSession) => paymentSession.status === "pending"
-  )
+  const activeSession = activePaymentSession(cart)
+
+  // ECPay sessions are identified in the UI as `pp_ecpay_ecpay:<ChoosePayment>`.
+  const activeOptionId = activeSession
+    ? isEcpay(activeSession.provider_id)
+      ? ecpayOptionId(String(activeSession.data?.payment_method ?? "Credit"))
+      : activeSession.provider_id
+    : ""
+
+  const [ecpayMethods, setEcpayMethods] = useState<EcpayPaymentMethodView[]>([])
+  const [cvsStatus, setCvsStatus] = useState<CartCvsStatus | null>(null)
 
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [paymentComplete, setPaymentComplete] = useState(false)
   const [selectedPaymentMethod, setSelectedPaymentMethod] = useState(
-    activeSession?.provider_id ?? ""
+    activeOptionId
   )
 
   const searchParams = useSearchParams()
@@ -42,6 +76,60 @@ const Payment = ({
   const pathname = usePathname()
 
   const isOpen = searchParams.get("step") === "payment"
+
+  const hasEcpay = availablePaymentMethods.some((m) => isEcpay(m.id))
+  const hasCod = availablePaymentMethods.some((m) => isCod(m.id))
+  const shippingKey = (cart.shipping_methods ?? [])
+    .map((m) => m.shipping_option_id)
+    .join(",")
+
+  useEffect(() => {
+    if (hasEcpay) {
+      listEcpayPaymentMethods().then(setEcpayMethods)
+    }
+  }, [hasEcpay])
+
+  const storeKey = String(
+    (cart.metadata?.ecpay_cvs as { store_id?: string } | undefined)?.store_id ??
+      ""
+  )
+
+  // CVS pickup state: cash on delivery is only offered for 7-11 / FamilyMart
+  // pickup, and no payment method may continue without the pickup store.
+  useEffect(() => {
+    getCartCvsStatus(cart.id).then(setCvsStatus)
+  }, [cart.id, shippingKey, storeKey, cart.total])
+
+  const isCodAvailable = hasCod && !!cvsStatus && codEligible(cvsStatus)
+
+  // Checkout options: every ECPay method is its own option (production order),
+  // 貨到付款 only for CVS shipping, other providers pass through unchanged.
+  const paymentOptions = availablePaymentMethods.flatMap(
+    (m): { id: string; description?: string }[] => {
+      if (m.id === ECPAY_PROVIDER_ID) {
+        return [...ecpayMethods]
+          .sort(
+            (a, b) =>
+              (ECPAY_METHOD_INFO[a.value]?.order ?? 99) -
+              (ECPAY_METHOD_INFO[b.value]?.order ?? 99)
+          )
+          .map((method) => ({
+            id: ecpayOptionId(method.value),
+            description: ECPAY_METHOD_INFO[method.value]?.description,
+          }))
+      }
+      if (m.id === COD_PROVIDER_ID) {
+        return isCodAvailable
+          ? [{ id: m.id, description: COD_INFO.description }]
+          : []
+      }
+      // 「測試付款」不收錢；只有明確開啟時才顯示（後端在正式站也會擋）。
+      if (isManual(m.id) && !TEST_PAYMENT_ENABLED) {
+        return []
+      }
+      return [{ id: m.id }]
+    }
+  )
 
   const setPaymentMethod = async (method: string) => {
     setError(null)
@@ -82,12 +170,39 @@ const Payment = ({
       const shouldInputPaymentDetails =
         isStripeLike(selectedPaymentMethod) && !activeSession
 
-      const checkActiveSession =
-        activeSession?.provider_id === selectedPaymentMethod
+      const { providerId, ecpayMethod } = parsePaymentOption(
+        selectedPaymentMethod
+      )
+
+      // The delivery step gates "continue" on the pickup store, but this step
+      // is reachable directly via ?step=payment, so check again (fresh).
+      const cvs = await getCartCvsStatus(cart.id)
+      const blocking = cvs ? cvsBlockingMessage(cvs) : null
+      if (blocking) {
+        setError(blocking)
+        return
+      }
+      if (isCod(providerId) && !(cvs && codEligible(cvs))) {
+        setError("貨到付款僅適用 7-11／全家超商取貨，請改選其他付款方式。")
+        return
+      }
+
+      const checkActiveSession = activeOptionId === selectedPaymentMethod
 
       if (!checkActiveSession) {
         await initiatePaymentSession(cart, {
-          provider_id: selectedPaymentMethod,
+          provider_id: providerId,
+          // ECPay: the chosen ChoosePayment value plus this storefront's own
+          // return URLs (the backend only accepts allowlisted origins).
+          ...(isEcpay(providerId)
+            ? {
+                data: {
+                  payment_method: ecpayMethod,
+                  order_result_url: `${window.location.origin}/api/ecpay/order-result`,
+                  client_back_url: `${window.location.origin}${pathname}?step=payment`,
+                },
+              }
+            : {}),
         })
       }
 
@@ -140,13 +255,13 @@ const Payment = ({
       </div>
       <div>
         <div className={isOpen ? "block" : "hidden"}>
-          {!paidByGiftcard && availablePaymentMethods?.length && (
+          {!paidByGiftcard && paymentOptions.length > 0 && (
             <>
               <RadioGroup
                 value={selectedPaymentMethod}
                 onChange={(value: string) => setPaymentMethod(value)}
               >
-                {availablePaymentMethods.map((paymentMethod) => (
+                {paymentOptions.map((paymentMethod) => (
                   <div key={paymentMethod.id}>
                     {isStripeLike(paymentMethod.id) ? (
                       <StripePaymentContainer
@@ -159,7 +274,14 @@ const Payment = ({
                       <PaymentContainer
                         paymentProviderId={paymentMethod.id}
                         selectedPaymentOptionId={selectedPaymentMethod}
-                      />
+                      >
+                        {paymentMethod.description &&
+                          selectedPaymentMethod === paymentMethod.id && (
+                            <Text className="txt-medium text-ui-fg-subtle">
+                              {paymentMethod.description}
+                            </Text>
+                          )}
+                      </PaymentContainer>
                     )}
                   </div>
                 ))}
@@ -214,7 +336,7 @@ const Payment = ({
                   className="txt-medium text-ui-fg-subtle"
                   data-testid="payment-method-summary"
                 >
-                  {getPaymentInfo(activeSession?.provider_id)?.title ||
+                  {getPaymentInfo(activeOptionId)?.title ||
                     activeSession?.provider_id}
                 </Text>
               </div>
@@ -227,7 +349,7 @@ const Payment = ({
                   data-testid="payment-details-summary"
                 >
                   <Container className="flex items-center h-7 w-fit p-2 bg-ui-button-neutral-hover">
-                    {getPaymentInfo(selectedPaymentMethod)?.icon || (
+                    {getPaymentInfo(activeOptionId)?.icon || (
                       <CreditCard />
                     )}
                   </Container>
