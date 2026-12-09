@@ -1,4 +1,4 @@
-FROM node:20-bookworm-slim AS builder
+FROM mirror.gcr.io/library/node:20-bookworm-slim AS builder
 
 WORKDIR /app
 COPY package.json package-lock.json ./
@@ -14,7 +14,7 @@ RUN NODE_ENV=development npm run build --workspace=@dtc/backend
 WORKDIR /app/apps/backend/.medusa/server
 RUN npm install --omit=dev
 
-FROM node:20-bookworm-slim AS runtime
+FROM mirror.gcr.io/library/node:20-bookworm-slim AS runtime
 
 ENV NODE_ENV=production
 WORKDIR /app
