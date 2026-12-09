@@ -2,10 +2,16 @@
 
 import type { CSSProperties, ReactNode } from "react"
 import { useParams } from "next/navigation"
-import { Inter } from "next/font/google"
+import localFont from "next/font/local"
 import type { MedusaPlasmicProduct } from "@lib/plasmic/medusa-fetch"
 
-export const inter = Inter({ subsets: ["latin"], display: "swap" })
+// 字型檔放在 repo 裡，理由見 app/layout.tsx。
+export const inter = localFont({
+  src: "../../fonts/inter-latin-wght.woff2",
+  weight: "100 900",
+  style: "normal",
+  display: "swap",
+})
 
 export const INK = "rgba(0, 0, 0, 0.81)"
 
