@@ -1,7 +1,23 @@
 "use client"
 import { RadioGroup } from "@headlessui/react"
-import { getPaymentInfo, isStripeLike } from "@lib/constants"
+import {
+  COD_INFO,
+  COD_PROVIDER_ID,
+  ECPAY_METHOD_INFO,
+  ECPAY_PROVIDER_ID,
+  ecpayOptionId,
+  getPaymentInfo,
+  isCod,
+  isEcpay,
+  isStripeLike,
+  parsePaymentOption,
+} from "@lib/constants"
 import { initiatePaymentSession } from "@lib/data/cart"
+import {
+  EcpayPaymentMethodView,
+  isCartCvsShipping,
+  listEcpayPaymentMethods,
+} from "@lib/data/ecpay"
 import { CheckCircleSolid, CreditCard } from "@medusajs/icons"
 import ErrorMessage from "@modules/checkout/components/error-message"
 import PaymentContainer, {
@@ -30,11 +46,21 @@ const Payment = ({
     (paymentSession) => paymentSession.status === "pending"
   )
 
+  // ECPay sessions are identified in the UI as `pp_ecpay_ecpay:<ChoosePayment>`.
+  const activeOptionId = activeSession
+    ? isEcpay(activeSession.provider_id)
+      ? ecpayOptionId(String(activeSession.data?.payment_method ?? "Credit"))
+      : activeSession.provider_id
+    : ""
+
+  const [ecpayMethods, setEcpayMethods] = useState<EcpayPaymentMethodView[]>([])
+  const [isCvsShipping, setIsCvsShipping] = useState(false)
+
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [paymentComplete, setPaymentComplete] = useState(false)
   const [selectedPaymentMethod, setSelectedPaymentMethod] = useState(
-    activeSession?.provider_id ?? ""
+    activeOptionId
   )
 
   const searchParams = useSearchParams()
@@ -42,6 +68,52 @@ const Payment = ({
   const pathname = usePathname()
 
   const isOpen = searchParams.get("step") === "payment"
+
+  const hasEcpay = availablePaymentMethods.some((m) => isEcpay(m.id))
+  const hasCod = availablePaymentMethods.some((m) => isCod(m.id))
+  const shippingKey = (cart.shipping_methods ?? [])
+    .map((m) => m.shipping_option_id)
+    .join(",")
+
+  useEffect(() => {
+    if (hasEcpay) {
+      listEcpayPaymentMethods().then(setEcpayMethods)
+    }
+  }, [hasEcpay])
+
+  // Cash on delivery is only offered with an ECPay CVS pickup shipping option.
+  useEffect(() => {
+    if (!hasCod) {
+      setIsCvsShipping(false)
+      return
+    }
+    isCartCvsShipping(cart.id).then(setIsCvsShipping)
+  }, [hasCod, cart.id, shippingKey])
+
+  // Checkout options: every ECPay method is its own option (production order),
+  // 貨到付款 only for CVS shipping, other providers pass through unchanged.
+  const paymentOptions = availablePaymentMethods.flatMap(
+    (m): { id: string; description?: string }[] => {
+      if (m.id === ECPAY_PROVIDER_ID) {
+        return [...ecpayMethods]
+          .sort(
+            (a, b) =>
+              (ECPAY_METHOD_INFO[a.value]?.order ?? 99) -
+              (ECPAY_METHOD_INFO[b.value]?.order ?? 99)
+          )
+          .map((method) => ({
+            id: ecpayOptionId(method.value),
+            description: ECPAY_METHOD_INFO[method.value]?.description,
+          }))
+      }
+      if (m.id === COD_PROVIDER_ID) {
+        return isCvsShipping
+          ? [{ id: m.id, description: COD_INFO.description }]
+          : []
+      }
+      return [{ id: m.id }]
+    }
+  )
 
   const setPaymentMethod = async (method: string) => {
     setError(null)
@@ -82,12 +154,26 @@ const Payment = ({
       const shouldInputPaymentDetails =
         isStripeLike(selectedPaymentMethod) && !activeSession
 
-      const checkActiveSession =
-        activeSession?.provider_id === selectedPaymentMethod
+      const { providerId, ecpayMethod } = parsePaymentOption(
+        selectedPaymentMethod
+      )
+
+      const checkActiveSession = activeOptionId === selectedPaymentMethod
 
       if (!checkActiveSession) {
         await initiatePaymentSession(cart, {
-          provider_id: selectedPaymentMethod,
+          provider_id: providerId,
+          // ECPay: the chosen ChoosePayment value plus this storefront's own
+          // return URLs (the backend only accepts allowlisted origins).
+          ...(isEcpay(providerId)
+            ? {
+                data: {
+                  payment_method: ecpayMethod,
+                  order_result_url: `${window.location.origin}/api/ecpay/order-result`,
+                  client_back_url: `${window.location.origin}${pathname}?step=payment`,
+                },
+              }
+            : {}),
         })
       }
 
@@ -140,13 +226,13 @@ const Payment = ({
       </div>
       <div>
         <div className={isOpen ? "block" : "hidden"}>
-          {!paidByGiftcard && availablePaymentMethods?.length && (
+          {!paidByGiftcard && paymentOptions.length > 0 && (
             <>
               <RadioGroup
                 value={selectedPaymentMethod}
                 onChange={(value: string) => setPaymentMethod(value)}
               >
-                {availablePaymentMethods.map((paymentMethod) => (
+                {paymentOptions.map((paymentMethod) => (
                   <div key={paymentMethod.id}>
                     {isStripeLike(paymentMethod.id) ? (
                       <StripePaymentContainer
@@ -159,7 +245,14 @@ const Payment = ({
                       <PaymentContainer
                         paymentProviderId={paymentMethod.id}
                         selectedPaymentOptionId={selectedPaymentMethod}
-                      />
+                      >
+                        {paymentMethod.description &&
+                          selectedPaymentMethod === paymentMethod.id && (
+                            <Text className="txt-medium text-ui-fg-subtle">
+                              {paymentMethod.description}
+                            </Text>
+                          )}
+                      </PaymentContainer>
                     )}
                   </div>
                 ))}
@@ -214,7 +307,7 @@ const Payment = ({
                   className="txt-medium text-ui-fg-subtle"
                   data-testid="payment-method-summary"
                 >
-                  {getPaymentInfo(activeSession?.provider_id)?.title ||
+                  {getPaymentInfo(activeOptionId)?.title ||
                     activeSession?.provider_id}
                 </Text>
               </div>
@@ -227,7 +320,7 @@ const Payment = ({
                   data-testid="payment-details-summary"
                 >
                   <Container className="flex items-center h-7 w-fit p-2 bg-ui-button-neutral-hover">
-                    {getPaymentInfo(selectedPaymentMethod)?.icon || (
+                    {getPaymentInfo(activeOptionId)?.icon || (
                       <CreditCard />
                     )}
                   </Container>

@@ -1,7 +1,8 @@
 "use client"
 
-import { isAdyen, isManual, isStripeLike } from "@lib/constants"
+import { isAdyen, isCod, isEcpay, isManual, isStripeLike } from "@lib/constants"
 import { placeOrder } from "@lib/data/cart"
+import { getEcpayRedirectForm, isCartCvsShipping } from "@lib/data/ecpay"
 import { HttpTypes } from "@medusajs/types"
 import { Button } from "@modules/common/components/ui"
 import { useElements, useStripe } from "@stripe/react-stripe-js"
@@ -41,6 +42,22 @@ const PaymentButton: React.FC<PaymentButtonProps> = ({
     case isAdyen(paymentSession?.provider_id):
       return (
         <AdyenPaymentButton
+          notReady={notReady}
+          cart={cart}
+          data-testid={dataTestId}
+        />
+      )
+    case isEcpay(paymentSession?.provider_id):
+      return (
+        <EcpayPaymentButton
+          notReady={notReady}
+          cart={cart}
+          data-testid={dataTestId}
+        />
+      )
+    case isCod(paymentSession?.provider_id):
+      return (
+        <CodPaymentButton
           notReady={notReady}
           cart={cart}
           data-testid={dataTestId}
@@ -165,6 +182,123 @@ const StripePaymentButton = ({
       <ErrorMessage
         error={errorMessage}
         data-testid="stripe-payment-error-message"
+      />
+    </>
+  )
+}
+
+/**
+ * ECPay: the order is NOT completed here. The browser is sent to ECPay with
+ * the signed form; ECPay's server callback turns the cart into an order.
+ */
+const EcpayPaymentButton = ({
+  cart,
+  notReady,
+  "data-testid": dataTestId,
+}: {
+  cart: HttpTypes.StoreCart
+  notReady: boolean
+  "data-testid"?: string
+}) => {
+  const [submitting, setSubmitting] = useState(false)
+  const [errorMessage, setErrorMessage] = useState<string | null>(null)
+
+  const handlePayment = async () => {
+    setSubmitting(true)
+    setErrorMessage(null)
+
+    try {
+      const { actionUrl, params } = await getEcpayRedirectForm(cart.id)
+
+      const form = document.createElement("form")
+      form.method = "POST"
+      form.action = actionUrl
+      form.acceptCharset = "UTF-8"
+      form.style.display = "none"
+
+      Object.entries(params).forEach(([name, value]) => {
+        const input = document.createElement("input")
+        input.type = "hidden"
+        input.name = name
+        input.value = value
+        form.appendChild(input)
+      })
+
+      document.body.appendChild(form)
+      form.submit()
+    } catch (err) {
+      setErrorMessage(
+        err instanceof Error ? err.message : "無法前往綠界付款頁面，請稍後再試。"
+      )
+      setSubmitting(false)
+    }
+  }
+
+  return (
+    <>
+      <Button
+        disabled={notReady}
+        isLoading={submitting}
+        onClick={handlePayment}
+        size="large"
+        data-testid={dataTestId}
+      >
+        送出訂單
+      </Button>
+      <p className="mt-3 text-small-regular text-ui-fg-subtle">
+        送出後將前往綠界（ECPay）付款頁面完成付款。
+      </p>
+      <ErrorMessage
+        error={errorMessage}
+        data-testid="ecpay-payment-error-message"
+      />
+    </>
+  )
+}
+
+/** 貨到付款: no redirect, the cart is completed directly. */
+const CodPaymentButton = ({
+  cart,
+  notReady,
+  "data-testid": dataTestId,
+}: {
+  cart: HttpTypes.StoreCart
+  notReady: boolean
+  "data-testid"?: string
+}) => {
+  const [submitting, setSubmitting] = useState(false)
+  const [errorMessage, setErrorMessage] = useState<string | null>(null)
+
+  const handlePayment = async () => {
+    setSubmitting(true)
+    setErrorMessage(null)
+
+    // Same rule as production: COD only with a CVS pickup shipping method.
+    if (!(await isCartCvsShipping(cart.id))) {
+      setErrorMessage("貨到付款僅適用超商取貨，請改選其他付款方式。")
+      setSubmitting(false)
+      return
+    }
+
+    await placeOrder()
+      .catch((err) => setErrorMessage(err.message))
+      .finally(() => setSubmitting(false))
+  }
+
+  return (
+    <>
+      <Button
+        disabled={notReady}
+        isLoading={submitting}
+        onClick={handlePayment}
+        size="large"
+        data-testid={dataTestId}
+      >
+        送出訂單
+      </Button>
+      <ErrorMessage
+        error={errorMessage}
+        data-testid="cod-payment-error-message"
       />
     </>
   )
