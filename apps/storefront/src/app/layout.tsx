@@ -1,11 +1,15 @@
 import { getBaseURL } from "@lib/util/env"
 import { Metadata } from "next"
-import { Open_Sans } from "next/font/google"
+import localFont from "next/font/local"
 import "styles/globals.css"
 
 // Matches neverland-shop.com's body font (Open Sans via OceanWP/Elementor).
-const openSans = Open_Sans({
-  subsets: ["latin"],
+// 字型檔放在 repo 裡（Google Fonts 的 latin 可變字型），不在建置時下載：
+// Coolify 主機對外網路不穩，next/font/google 抓不到字型會讓整個建置失敗。
+const openSans = localFont({
+  src: "../fonts/open-sans-latin-wght.woff2",
+  weight: "300 800",
+  style: "normal",
   variable: "--font-open-sans",
   display: "swap",
 })
