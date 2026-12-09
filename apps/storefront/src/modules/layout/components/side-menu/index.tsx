@@ -19,6 +19,14 @@ const SideMenuItems = {
   Cart: "/cart",
 }
 
+const SideMenuLabels: Record<string, string> = {
+  Home: "首頁",
+  Store: "商店",
+  Account: "我的帳號",
+  Cart: "購物車",
+  Search: "搜尋",
+}
+
 type SideMenuProps = {
   regions: HttpTypes.StoreRegion[] | null
   locales: Locale[] | null
@@ -40,7 +48,7 @@ const SideMenu = ({ regions, locales, currentLocale }: SideMenuProps) => {
                   data-testid="nav-menu-button"
                   className="relative h-full flex items-center transition-all ease-out duration-200 focus:outline-none hover:text-ui-fg-base"
                 >
-                  Menu
+                  選單
                 </Popover.Button>
               </div>
 
@@ -71,7 +79,7 @@ const SideMenu = ({ regions, locales, currentLocale }: SideMenuProps) => {
                       <button
                         data-testid="close-menu-button"
                         onClick={close}
-                        aria-label="Close menu"
+                        aria-label="關閉選單"
                       >
                         <XMark />
                       </button>
@@ -86,7 +94,7 @@ const SideMenu = ({ regions, locales, currentLocale }: SideMenuProps) => {
                               onClick={close}
                               data-testid={`${name.toLowerCase()}-link`}
                             >
-                              {name}
+                              {SideMenuLabels[name] ?? name}
                             </LocalizedClientLink>
                           </li>
                         )
@@ -131,8 +139,7 @@ const SideMenu = ({ regions, locales, currentLocale }: SideMenuProps) => {
                         />
                       </div>
                       <Text className="flex justify-between txt-compact-small">
-                        © {new Date().getFullYear()} Neverland. All rights
-                        reserved.
+                        © {new Date().getFullYear()} Neverland. 保留所有權利。
                       </Text>
                     </div>
                   </div>

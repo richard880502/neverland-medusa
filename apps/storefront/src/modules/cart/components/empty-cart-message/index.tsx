@@ -12,10 +12,10 @@ const EmptyCartMessage = () => {
         購物車
       </Heading>
       <Text className="text-base-regular mt-4 mb-6 max-w-[32rem]">
-        購物車目前是空的，透過下方連結開始選購商品吧。
+        您的購物車目前是空的。
       </Text>
       <div>
-        <InteractiveLink href="/store">前往購物</InteractiveLink>
+        <InteractiveLink href="/store">返回商店</InteractiveLink>
       </div>
     </div>
   )
