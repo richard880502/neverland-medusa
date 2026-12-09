@@ -23,7 +23,7 @@ type EditAddressProps = {
 }
 
 const EditAddress: React.FC<EditAddressProps> = ({
-  region,
+  region: _region,
   address,
   isActive = false,
 }) => {

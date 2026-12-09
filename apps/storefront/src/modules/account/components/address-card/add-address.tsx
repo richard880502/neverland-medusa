@@ -14,7 +14,7 @@ import Input from "@modules/common/components/input"
 import Modal from "@modules/common/components/modal"
 
 const AddAddress = ({
-  region,
+  region: _region,
 }: {
   region: HttpTypes.StoreRegion
   addresses: HttpTypes.StoreCustomerAddress[]

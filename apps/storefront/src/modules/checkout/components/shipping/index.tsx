@@ -118,11 +118,13 @@ const Shipping: React.FC<ShippingProps> = ({
   // 同一個分頁導轉到綠界地圖（官方限制：不可 iframe、iOS 不可開新視窗）
   const goToMap = (subType: string) => {
     const returnUrl = `${window.location.origin}${pathname}?step=delivery`
-    window.location.href = buildCvsMapUrl({
-      cartId: cart.id,
-      subType,
-      returnUrl,
-    })
+    window.location.assign(
+      buildCvsMapUrl({
+        cartId: cart.id,
+        subType,
+        returnUrl,
+      })
+    )
   }
 
   useEffect(() => {
