@@ -40,6 +40,58 @@ export function cvsStoreMatches(
   return cartCvsSelection(cart)?.logistics_sub_type === subType
 }
 
+/** 貨到付款只開放 7-11、全家（與後端 cod-payment/lib/constants.ts 一致） */
+export const COD_ALLOWED_SUB_TYPES = ["UNIMARTC2C", "FAMIC2C"]
+/** 綠界代收金額上限（與後端 COD_AMOUNT_MAX 一致） */
+export const COD_AMOUNT_MAX = 20000
+
+export type CartCvsStatus = {
+  /** 已選運送方式的超商子類型；宅配或尚未選運送方式為 null */
+  cvsSubType: string | null
+  /** 已選好「同一種超商」的門市 */
+  storeSelected: boolean
+  total: number
+}
+
+export function cvsStatusOf(
+  cart: Pick<HttpTypes.StoreCart, "metadata" | "total">,
+  option?: { metadata?: Record<string, unknown> | null } | null
+): CartCvsStatus {
+  const cvsSubType = cvsSubTypeOf(option)
+  const selection = cart.metadata?.ecpay_cvs as CvsSelection | undefined
+  return {
+    cvsSubType,
+    storeSelected:
+      !!cvsSubType &&
+      !!selection?.store_id &&
+      selection.logistics_sub_type === cvsSubType,
+    total: Number(cart.total ?? 0),
+  }
+}
+
+/** 後端 complete-cart validate hook 的同一套規則（後端才是權威） */
+export function codEligible(status: CartCvsStatus): boolean {
+  return (
+    !!status.cvsSubType &&
+    COD_ALLOWED_SUB_TYPES.includes(status.cvsSubType) &&
+    status.total >= 1 &&
+    status.total <= COD_AMOUNT_MAX
+  )
+}
+
+/**
+ * 購物車目前生效的付款 session。Medusa 建新 session 時會刪掉其他 session，
+ * 所以正常只有一個；只認 pending（付款失敗等狀態的 session 不能再拿來付），
+ * 結帳各元件與綠界轉址一律用這個函式，選到的才會是同一個。
+ */
+export function activePaymentSession(
+  cart: Pick<HttpTypes.StoreCart, "payment_collection">
+): HttpTypes.StorePaymentSession | undefined {
+  return cart.payment_collection?.payment_sessions
+    ?.filter((session) => session.status === "pending")
+    .at(-1)
+}
+
 export function buildCvsMapUrl(params: {
   cartId: string
   subType: string

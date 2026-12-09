@@ -16,9 +16,14 @@ import {
 import { initiatePaymentSession } from "@lib/data/cart"
 import {
   EcpayPaymentMethodView,
-  isCartCvsShipping,
+  getCartCvsStatus,
   listEcpayPaymentMethods,
 } from "@lib/data/ecpay"
+import {
+  activePaymentSession,
+  codEligible,
+  type CartCvsStatus,
+} from "@lib/util/ecpay-cvs"
 import { CheckCircleSolid, CreditCard } from "@medusajs/icons"
 import ErrorMessage from "@modules/checkout/components/error-message"
 import PaymentContainer, {
@@ -46,9 +51,7 @@ const Payment = ({
   cart: HttpTypes.StoreCart
   availablePaymentMethods: { id: string }[]
 }) => {
-  const activeSession = cart.payment_collection?.payment_sessions?.find(
-    (paymentSession) => paymentSession.status === "pending"
-  )
+  const activeSession = activePaymentSession(cart)
 
   // ECPay sessions are identified in the UI as `pp_ecpay_ecpay:<ChoosePayment>`.
   const activeOptionId = activeSession
@@ -58,7 +61,7 @@ const Payment = ({
     : ""
 
   const [ecpayMethods, setEcpayMethods] = useState<EcpayPaymentMethodView[]>([])
-  const [isCvsShipping, setIsCvsShipping] = useState(false)
+  const [cvsStatus, setCvsStatus] = useState<CartCvsStatus | null>(null)
 
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -85,14 +88,18 @@ const Payment = ({
     }
   }, [hasEcpay])
 
-  // Cash on delivery is only offered with an ECPay CVS pickup shipping option.
+  const storeKey = String(
+    (cart.metadata?.ecpay_cvs as { store_id?: string } | undefined)?.store_id ??
+      ""
+  )
+
+  // CVS pickup state: cash on delivery is only offered for 7-11 / FamilyMart
+  // pickup, and no payment method may continue without the pickup store.
   useEffect(() => {
-    if (!hasCod) {
-      setIsCvsShipping(false)
-      return
-    }
-    isCartCvsShipping(cart.id).then(setIsCvsShipping)
-  }, [hasCod, cart.id, shippingKey])
+    getCartCvsStatus(cart.id).then(setCvsStatus)
+  }, [cart.id, shippingKey, storeKey, cart.total])
+
+  const isCodAvailable = hasCod && !!cvsStatus && codEligible(cvsStatus)
 
   // Checkout options: every ECPay method is its own option (production order),
   // 貨到付款 only for CVS shipping, other providers pass through unchanged.
@@ -111,7 +118,7 @@ const Payment = ({
           }))
       }
       if (m.id === COD_PROVIDER_ID) {
-        return isCvsShipping
+        return isCodAvailable
           ? [{ id: m.id, description: COD_INFO.description }]
           : []
       }
@@ -165,6 +172,18 @@ const Payment = ({
       const { providerId, ecpayMethod } = parsePaymentOption(
         selectedPaymentMethod
       )
+
+      // The delivery step gates "continue" on the pickup store, but this step
+      // is reachable directly via ?step=payment, so check again (fresh).
+      const cvs = await getCartCvsStatus(cart.id)
+      if (cvs?.cvsSubType && !cvs.storeSelected) {
+        setError("請先在「運送方式」選擇超商取貨的門市，再繼續付款。")
+        return
+      }
+      if (isCod(providerId) && !(cvs && codEligible(cvs))) {
+        setError("貨到付款僅適用 7-11／全家超商取貨，請改選其他付款方式。")
+        return
+      }
 
       const checkActiveSession = activeOptionId === selectedPaymentMethod
 
