@@ -3,7 +3,13 @@ FROM mirror.gcr.io/library/node:20-bookworm-slim AS builder
 WORKDIR /app
 COPY package.json package-lock.json ./
 COPY apps/storefront/package.json apps/storefront/package.json
-RUN npm ci --include=dev
+# The Coolify VPS has flaky outbound network. Keep downloaded tarballs in a
+# BuildKit cache so a retried build resumes instead of starting over, and
+# let npm retry slow fetches instead of failing with ETIMEDOUT.
+RUN --mount=type=cache,target=/root/.npm \
+    npm ci --include=dev --prefer-offline \
+      --fetch-retries=6 --fetch-retry-mintimeout=20000 \
+      --fetch-retry-maxtimeout=120000 --fetch-timeout=600000
 
 COPY apps/storefront apps/storefront
 
