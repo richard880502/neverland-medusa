@@ -410,6 +410,86 @@ export async function updateRegion(countryCode: string, currentPath: string) {
   redirect(`/${countryCode}${currentPath}`)
 }
 
+/**
+ * 不經快取讀取購物車。綠界選店結果是後端直接寫進 cart.metadata 的，
+ * 不會觸發前台的 revalidateTag，所以從地圖頁返回後必須讀最新資料。
+ */
+export async function retrieveCartFresh(cartId: string) {
+  const headers = { ...(await getAuthHeaders()) }
+
+  return await sdk.client
+    .fetch<HttpTypes.StoreCartResponse>(`/store/carts/${cartId}`, {
+      method: "GET",
+      query: {
+        fields:
+          "*items, *region, *items.product, *items.variant, *items.thumbnail, *items.metadata, +items.total, *promotions, +shipping_methods.name, +metadata",
+      },
+      headers,
+      cache: "no-store",
+    })
+    .then(({ cart }: { cart: HttpTypes.StoreCart }) => cart)
+    .catch(() => null)
+}
+
+/**
+ * 台灣版結帳收件資料（取代 setAddresses 的西式表單）。
+ * 姓名放 first_name、last_name 空；帳單地址一律等於收件地址（比照正式站）。
+ * receive_mode = "cvs"（超商取貨）時縣市／區／地址留空，門市另存於
+ * cart.metadata.ecpay_cvs。欄位對應表見 @lib/util/taiwan-address。
+ */
+export async function setTaiwanAddresses(
+  _currentState: unknown,
+  formData: FormData
+) {
+  try {
+    const cartId = await getCartId()
+    if (!cartId) {
+      throw new Error("找不到購物車，請重新整理頁面。")
+    }
+
+    const get = (key: string) => String(formData.get(key) ?? "").trim()
+    const isCvs = get("receive_mode") === "cvs"
+
+    const name = get("shipping_address.first_name")
+    const phone = get("shipping_address.phone").replace(/[-\s]/g, "")
+    const email = get("email")
+
+    if (!name || !phone || !email) {
+      throw new Error("請填寫姓名、手機與電子郵件。")
+    }
+    if (!/^09\d{8}$/.test(phone)) {
+      throw new Error("請輸入 10 碼手機號碼，例如 0912345678。")
+    }
+
+    const address = {
+      first_name: name,
+      last_name: "",
+      phone,
+      country_code: "tw",
+      province: isCvs ? "" : get("shipping_address.province"),
+      city: isCvs ? "" : get("shipping_address.city"),
+      postal_code: isCvs ? "" : get("shipping_address.postal_code"),
+      address_1: isCvs ? "" : get("shipping_address.address_1"),
+      address_2: "",
+      company: "",
+    }
+
+    if (!isCvs && !(address.province && address.city && address.address_1)) {
+      throw new Error("請填寫完整的縣市、鄉鎮市區與地址。")
+    }
+
+    await updateCart({
+      email,
+      shipping_address: address,
+      billing_address: address,
+    })
+  } catch (e) {
+    return e instanceof Error ? e.message : String(e)
+  }
+
+  redirect(`/tw/checkout?step=delivery`)
+}
+
 export async function listCartOptions() {
   const cartId = await getCartId()
   const headers = {
