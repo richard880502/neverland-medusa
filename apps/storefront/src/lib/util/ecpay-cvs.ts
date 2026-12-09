@@ -50,11 +50,16 @@ export type CartCvsStatus = {
   cvsSubType: string | null
   /** 已選好「同一種超商」的門市 */
   storeSelected: boolean
+  /**
+   * 運送方式是宅配，但收件資料是超商取貨模式（地址空白）——客人在收件資料
+   * 改成超商取貨後還沒重選運送方式，直接用 ?step=payment 跳過來就會這樣。
+   */
+  homeAddressMissing: boolean
   total: number
 }
 
 export function cvsStatusOf(
-  cart: Pick<HttpTypes.StoreCart, "metadata" | "total">,
+  cart: Pick<HttpTypes.StoreCart, "metadata" | "total" | "shipping_address">,
   option?: { metadata?: Record<string, unknown> | null } | null
 ): CartCvsStatus {
   const cvsSubType = cvsSubTypeOf(option)
@@ -65,8 +70,23 @@ export function cvsStatusOf(
       !!cvsSubType &&
       !!selection?.store_id &&
       selection.logistics_sub_type === cvsSubType,
+    homeAddressMissing:
+      !!option &&
+      !cvsSubType &&
+      !(cart.shipping_address?.address_1 ?? "").trim(),
     total: Number(cart.total ?? 0),
   }
+}
+
+/** 運送資料不完整、不能前往付款時的提示；可以繼續則回 null */
+export function cvsBlockingMessage(status: CartCvsStatus): string | null {
+  if (status.cvsSubType && !status.storeSelected) {
+    return "請先在「運送方式」選擇超商取貨的門市，再繼續付款。"
+  }
+  if (status.homeAddressMissing) {
+    return "請重新選擇運送方式，或填寫宅配地址。"
+  }
+  return null
 }
 
 /** 後端 complete-cart validate hook 的同一套規則（後端才是權威） */

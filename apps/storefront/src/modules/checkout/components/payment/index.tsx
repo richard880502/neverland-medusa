@@ -22,6 +22,7 @@ import {
 import {
   activePaymentSession,
   codEligible,
+  cvsBlockingMessage,
   type CartCvsStatus,
 } from "@lib/util/ecpay-cvs"
 import { CheckCircleSolid, CreditCard } from "@medusajs/icons"
@@ -176,8 +177,9 @@ const Payment = ({
       // The delivery step gates "continue" on the pickup store, but this step
       // is reachable directly via ?step=payment, so check again (fresh).
       const cvs = await getCartCvsStatus(cart.id)
-      if (cvs?.cvsSubType && !cvs.storeSelected) {
-        setError("請先在「運送方式」選擇超商取貨的門市，再繼續付款。")
+      const blocking = cvs ? cvsBlockingMessage(cvs) : null
+      if (blocking) {
+        setError(blocking)
         return
       }
       if (isCod(providerId) && !(cvs && codEligible(cvs))) {

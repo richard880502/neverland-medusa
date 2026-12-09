@@ -7,6 +7,7 @@ import { getAuthHeaders } from "./cookies"
 import {
   activePaymentSession,
   codEligible,
+  cvsBlockingMessage,
   cvsStatusOf,
   type CartCvsStatus,
 } from "@lib/util/ecpay-cvs"
@@ -113,7 +114,10 @@ export async function getCartCvsStatus(
   const cart = await sdk.client
     .fetch<HttpTypes.StoreCartResponse>(`/store/carts/${cartId}`, {
       method: "GET",
-      query: { fields: "id,total,metadata,shipping_methods.shipping_option_id" },
+      query: {
+        fields:
+          "id,total,metadata,shipping_address.address_1,shipping_methods.shipping_option_id",
+      },
       headers: { ...(await getAuthHeaders()) },
       cache: "no-store",
     })
@@ -165,8 +169,9 @@ export async function getEcpayRedirectForm(
   if (!cvs) {
     return { ok: false, error: "暫時無法讀取購物車，請重新整理後再試。" }
   }
-  if (cvs.cvsSubType && !cvs.storeSelected) {
-    return { ok: false, error: "請先選擇超商取貨的門市，再送出訂單。" }
+  const blocking = cvsBlockingMessage(cvs)
+  if (blocking) {
+    return { ok: false, error: blocking }
   }
 
   const cart = await sdk.client
