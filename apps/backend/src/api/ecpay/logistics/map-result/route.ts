@@ -27,6 +27,8 @@
 import type { MedusaRequest, MedusaResponse } from "@medusajs/framework/http"
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 
+import { safeStorefrontReturnUrl } from "../../../../lib/storefront-return-url"
+import { resolveMapReturnUrl } from "../../../../modules/ecpay-logistics/lib/nonce"
 import { loadLogisticsConfig } from "../../../../modules/ecpay-logistics/lib/config"
 import { escapeHtml } from "../../../../modules/ecpay-logistics/lib/ecpay-logistics-api"
 import type { StoreSelection } from "../../../../modules/ecpay-logistics/lib/callbacks"
@@ -117,7 +119,11 @@ export const POST = async (
         .send(
           buildResultHtml(
             `門市資訊未能寫入：${result.reason ?? "未知原因"}`,
-            config.checkoutReturnUrl
+            resolveMapReturnUrl(
+              result.returnUrl,
+              config.checkoutReturnUrl,
+              safeStorefrontReturnUrl
+            )
           )
         )
       return
@@ -136,7 +142,15 @@ export const POST = async (
     res
       .set("Content-Type", "text/html; charset=utf-8")
       .send(
-        buildResultHtml("門市選擇完成，正在返回結帳頁。", config.checkoutReturnUrl, result.selection)
+        buildResultHtml(
+          "門市選擇完成，正在返回結帳頁。",
+          resolveMapReturnUrl(
+            result.returnUrl,
+            config.checkoutReturnUrl,
+            safeStorefrontReturnUrl
+          ),
+          result.selection
+        )
       )
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error)
@@ -148,6 +162,7 @@ export const POST = async (
       .send(
         buildResultHtml(
           "門市資訊處理失敗，請回到結帳頁重新選擇門市。",
+          // 例外時拿不到短碼紀錄，只能用後台預設值
           config.checkoutReturnUrl
         )
       )

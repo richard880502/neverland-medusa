@@ -35,7 +35,7 @@
 
 import { Modules } from "@medusajs/framework/utils"
 import { createStep, StepResponse } from "@medusajs/framework/workflows-sdk"
-import type { UpdateOrderDTO } from "@medusajs/framework/types"
+import type { IOrderModuleService, UpdateOrderDTO } from "@medusajs/framework/types"
 
 /**
  * 排除容易看錯／唸錯的字元：0/O、1/I/L。客服跟客人在電話或訊息裡核對
@@ -93,7 +93,7 @@ type AssignOrderCodeInput = {
 export const assignOrderCodeStep = createStep(
   "assign-order-code",
   async (input: AssignOrderCodeInput, { container }) => {
-    const orderModuleService = container.resolve(Modules.ORDER)
+    const orderModuleService = container.resolve<IOrderModuleService>(Modules.ORDER)
     const order = await orderModuleService.retrieveOrder(input.orderId, {
       select: ["id", "created_at", "metadata"],
     })

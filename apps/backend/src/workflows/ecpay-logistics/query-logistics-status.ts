@@ -27,6 +27,7 @@
  * 推進」（見 lib/status.ts 的說明），主動查詢的資料本來就該當作最新事實。
  */
 
+import type { Logger } from "@medusajs/framework/types"
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 import {
   createStep,
@@ -62,7 +63,7 @@ const queryLogisticsStatusStep = createStep(
     input: QueryLogisticsStatusInput,
     { container }
   ): Promise<StepResponse<QueryLogisticsStatusResult>> => {
-    const logger = container.resolve(ContainerRegistrationKeys.LOGGER)
+    const logger = container.resolve<Logger>(ContainerRegistrationKeys.LOGGER)
 
     if (!input.merchantTradeNo && !input.allPayLogisticsId) {
       return new StepResponse({

@@ -1,0 +1,54 @@
+name: CI
+
+# Lint for both apps on every push and PR. Uses GitHub-hosted runners (free
+# tier minutes); revisit only if usage starts approaching the monthly quota
+# on this private repo.
+#
+# Storefront typecheck is intentionally NOT run here: this monorepo mixes
+# React 18 (apps/backend's admin dashboard) and React 19 (apps/storefront),
+# which produces real `tsc --noEmit` errors unrelated to any actual bug
+# (see apps/storefront/tsconfig.json's typeRoots + the @headlessui/react
+# override in the root package.json). next.config.js already sets
+# `typescript.ignoreBuildErrors: true` for the same reason - this workflow
+# matches that existing, deliberate choice instead of adding a new gate
+# that would start CI red on day one for a known, non-blocking issue.
+
+on:
+  push:
+    branches-ignore: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  storefront-lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+        working-directory: apps/storefront
+
+  backend-lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+        working-directory: apps/backend

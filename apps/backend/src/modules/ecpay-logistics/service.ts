@@ -14,6 +14,8 @@ import {
 export interface IssueMapNonceInput {
   cartId: string
   logisticsSubType: string
+  /** 已驗證過的前台導回網址 */
+  returnUrl?: string
   ttlMs?: number
   now?: Date
 }
@@ -80,6 +82,7 @@ class EcpayLogisticsModuleService extends MedusaService({
         cart_id: input.cartId,
         logistics_sub_type: input.logisticsSubType,
         merchant_trade_no: merchantTradeNo,
+        return_url: input.returnUrl ?? null,
         expires_at: expiresAt,
         consumed_at: null,
       },
@@ -152,7 +155,7 @@ class EcpayLogisticsModuleService extends MedusaService({
   }
 
   /** 更新物流單上的「目前狀態」。要不要更新由 lib/status.ts 判斷 */
-  async updateCurrentStatus(
+  async setCurrentStatus(
     id: string,
     values: {
       rtnCode: string
@@ -188,7 +191,7 @@ class EcpayLogisticsModuleService extends MedusaService({
    * lib/status-semantics.ts 的 resolveLogisticsSemanticStage()／
    * isSemanticStageAdvance() 判斷，這裡只負責存。
    */
-  async updateSemanticStage(id: string, stage: string): Promise<void> {
+  async setSemanticStage(id: string, stage: string): Promise<void> {
     await this.updateEcpayLogisticsOrders({
       selector: { id },
       data: { semantic_stage: stage },

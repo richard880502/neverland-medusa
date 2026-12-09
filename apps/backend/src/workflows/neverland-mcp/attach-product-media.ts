@@ -1,3 +1,4 @@
+import type { IProductModuleService } from "@medusajs/framework/types"
 import { createHash } from "node:crypto"
 
 import { updateProductsWorkflow, uploadFilesWorkflow } from "@medusajs/core-flows"
@@ -62,7 +63,7 @@ const attachProductMediaStep = createStep(
   async (input: AttachProductMediaInput, { container }) => {
     const service =
       container.resolve<NeverlandMcpModuleService>(NEVERLAND_MCP)
-    const productModule = container.resolve(Modules.PRODUCT)
+    const productModule = container.resolve<IProductModuleService>(Modules.PRODUCT)
 
     const inputHash = hashInput(input.product_id, input.image_urls)
 

@@ -1,3 +1,4 @@
+import type { IOrderModuleService } from "@medusajs/framework/types"
 import { createHash } from "node:crypto"
 
 import { updateOrderWorkflow } from "@medusajs/core-flows"
@@ -44,7 +45,7 @@ const updateOrderMetadataStep = createStep(
   async (input: UpdateOrderMetadataInput, { container }) => {
     const service =
       container.resolve<NeverlandMcpModuleService>(NEVERLAND_MCP)
-    const orderModule = container.resolve(Modules.ORDER)
+    const orderModule = container.resolve<IOrderModuleService>(Modules.ORDER)
 
     const inputHash = hashInput(input.order_id, input.metadata)
 

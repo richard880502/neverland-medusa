@@ -1,0 +1,33 @@
+FROM node:20-bookworm-slim AS builder
+
+WORKDIR /app
+COPY package.json package-lock.json ./
+COPY apps/storefront/package.json apps/storefront/package.json
+RUN npm ci --include=dev
+
+COPY apps/storefront apps/storefront
+
+# NEXT_PUBLIC_* values are inlined into the client bundle at build time, so
+# they must be passed in as Docker build args (Coolify's "Build Variable?"
+# env vars are passed this way), not just set at container runtime.
+ARG NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY
+ARG NEXT_PUBLIC_MEDUSA_BACKEND_URL
+ARG NEXT_PUBLIC_DEFAULT_REGION
+ARG NEXT_PUBLIC_BASE_URL
+ENV NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY=$NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY \
+    NEXT_PUBLIC_MEDUSA_BACKEND_URL=$NEXT_PUBLIC_MEDUSA_BACKEND_URL \
+    NEXT_PUBLIC_DEFAULT_REGION=$NEXT_PUBLIC_DEFAULT_REGION \
+    NEXT_PUBLIC_BASE_URL=$NEXT_PUBLIC_BASE_URL
+
+RUN npm run build --workspace=@dtc/storefront
+
+FROM node:20-bookworm-slim AS runtime
+
+ENV NODE_ENV=production
+WORKDIR /app
+COPY --from=builder /app/node_modules ./node_modules
+COPY --from=builder /app/apps/storefront ./apps/storefront
+WORKDIR /app/apps/storefront
+
+EXPOSE 8000
+CMD ["npm", "run", "start"]

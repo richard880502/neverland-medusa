@@ -10,6 +10,7 @@
  * 之類的雜訊。
  */
 
+import type { INotificationModuleService, Logger } from "@medusajs/framework/types"
 import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils"
 import { createStep, StepResponse } from "@medusajs/framework/workflows-sdk"
 
@@ -23,7 +24,7 @@ export type SendAdminOrderAlertInput = NewOrderAlertProps
 export const sendAdminOrderAlertStep = createStep(
   "send-admin-order-alert",
   async (data: SendAdminOrderAlertInput, { container }) => {
-    const logger = container.resolve(ContainerRegistrationKeys.LOGGER)
+    const logger = container.resolve<Logger>(ContainerRegistrationKeys.LOGGER)
 
     let toEmail: string | undefined
 
@@ -46,7 +47,7 @@ export const sendAdminOrderAlertStep = createStep(
       return new StepResponse(null)
     }
 
-    const notificationModuleService = container.resolve(Modules.NOTIFICATION)
+    const notificationModuleService = container.resolve<INotificationModuleService>(Modules.NOTIFICATION)
     const notification = await notificationModuleService.createNotifications([
       {
         to: toEmail,

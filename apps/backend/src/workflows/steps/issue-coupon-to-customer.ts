@@ -1,3 +1,4 @@
+import type { IPromotionModuleService } from "@medusajs/framework/types"
 import { MedusaError, Modules } from "@medusajs/framework/utils"
 import { createStep, StepResponse } from "@medusajs/framework/workflows-sdk"
 
@@ -26,7 +27,7 @@ export type IssueCouponToCustomerStepInput = {
 export const issueCouponToCustomerStep = createStep(
   "issue-coupon-to-customer",
   async (input: IssueCouponToCustomerStepInput, { container }) => {
-    const promotionModuleService = container.resolve(Modules.PROMOTION)
+    const promotionModuleService = container.resolve<IPromotionModuleService>(Modules.PROMOTION)
     const promotions = await promotionModuleService.listPromotions(
       { id: [input.promotionId] },
       { relations: ["campaign", "application_method"] }
@@ -64,7 +65,7 @@ export const issueCouponToCustomerStep = createStep(
       )
     }
 
-    const entry = await walletService.createEntry({
+    const entry = await walletService.issueWalletEntry({
       customerId: input.customerId,
       promotionId: input.promotionId,
       code: (promotion.code ?? "").toUpperCase(),

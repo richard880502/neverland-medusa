@@ -20,7 +20,7 @@ import {
   Modules,
 } from "@medusajs/framework/utils"
 import { createStep, StepResponse } from "@medusajs/framework/workflows-sdk"
-import type { MedusaContainer } from "@medusajs/framework/types"
+import type { INotificationModuleService, IOrderModuleService, Logger, MedusaContainer } from "@medusajs/framework/types"
 
 export type RequestOrderCancellationInput = {
   orderId: string
@@ -45,7 +45,7 @@ async function notifyAdminOfCancellationRequest(
   reason: string | undefined
 ): Promise<void> {
   try {
-    const notificationModuleService = container.resolve(Modules.NOTIFICATION)
+    const notificationModuleService = container.resolve<INotificationModuleService>(Modules.NOTIFICATION)
     await notificationModuleService.createNotifications([
       {
         to: "",
@@ -61,7 +61,7 @@ async function notifyAdminOfCancellationRequest(
       },
     ])
   } catch (error) {
-    const logger = container.resolve(ContainerRegistrationKeys.LOGGER)
+    const logger = container.resolve<Logger>(ContainerRegistrationKeys.LOGGER)
     logger.warn(
       `[request-order-cancellation] 推送後台通知失敗（order ${orderId}）：` +
         `${error instanceof Error ? error.message : String(error)}`
@@ -72,7 +72,7 @@ async function notifyAdminOfCancellationRequest(
 export const requestOrderCancellationStep = createStep(
   "request-order-cancellation",
   async (input: RequestOrderCancellationInput, { container }) => {
-    const orderModuleService = container.resolve(Modules.ORDER)
+    const orderModuleService = container.resolve<IOrderModuleService>(Modules.ORDER)
     const order = await orderModuleService.retrieveOrder(input.orderId, {
       select: ["id", "status", "customer_id", "metadata"],
     })

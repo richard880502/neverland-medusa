@@ -140,6 +140,12 @@ module.exports = defineConfig({
       resolve: "./src/modules/neverland-settings",
     },
     {
+      // Next.js storefront 的 Puck 拖拉編輯器用來存首頁行銷區塊版面的
+      // JSON，取代原本只存瀏覽器 localStorage 的雛形做法。
+      // 容器解析 key 是 "neverland_page_content"（見該模組的 index.ts）。
+      resolve: "./src/modules/neverland-page-content",
+    },
+    {
       // 綠界超商取貨（C2C）物流。與金流是兩套獨立的 API：不同特店編號、
       // 不同 HashKey/HashIV、檢查碼演算法也不同（物流 MD5、金流 SHA256）。
       // 設定值從後台或 ECPAY_LOGISTICS_* 環境變數讀取，見該模組的 lib/config.ts。
@@ -194,6 +200,13 @@ module.exports = defineConfig({
               atmExpireDays: process.env.ECPAY_ATM_EXPIRE_DAYS,
               barcodeExpireDays: process.env.ECPAY_BARCODE_EXPIRE_DAYS,
             },
+          },
+          {
+            // 貨到付款（取貨付款），完整 id pp_cod_cod。只限綠界超商取貨，
+            // 檢查在 workflows/hooks/complete-cart-validate.ts。
+            resolve: "./src/modules/cod-payment",
+            id: "cod",
+            options: {},
           },
         ],
       },

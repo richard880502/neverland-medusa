@@ -22,7 +22,7 @@
  * 過），會補跑一次授權流程，而不是照樣取消一筆已經收到錢的訂單。
  */
 
-import type { MedusaContainer } from "@medusajs/framework/types"
+import type { IPaymentModuleService, Logger, MedusaContainer } from "@medusajs/framework/types"
 import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils"
 import {
   authorizePaymentSessionForOrderWorkflow,
@@ -51,8 +51,8 @@ type EcpayPaymentInfoData = {
 }
 
 export default async function expireEcpayAsyncOrdersJob(container: MedusaContainer) {
-  const logger = container.resolve(ContainerRegistrationKeys.LOGGER)
-  const paymentModule = container.resolve(Modules.PAYMENT)
+  const logger = container.resolve<Logger>(ContainerRegistrationKeys.LOGGER)
+  const paymentModule = container.resolve<IPaymentModuleService>(Modules.PAYMENT)
 
   let ecpaySettings: Record<string, unknown> = {}
   try {

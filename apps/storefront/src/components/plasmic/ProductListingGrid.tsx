@@ -1,0 +1,172 @@
+"use client"
+
+import { useState } from "react"
+import { useParams } from "next/navigation"
+import { usePlasmicQueryData } from "@plasmicapp/query"
+import { fetchProductListingPage } from "@lib/plasmic/medusa-fetch"
+import {
+  CardStyleProps,
+  FULL_BLEED,
+  INK,
+  ProductCard,
+  ProductGrid,
+  headingStyle,
+  inter,
+} from "./shared"
+
+type SortKey = "-created_at" | "created_at" | "title"
+
+const SORT_OPTIONS: { value: SortKey; label: string }[] = [
+  { value: "-created_at", label: "最新上架" },
+  { value: "created_at", label: "上架時間：舊到新" },
+  { value: "title", label: "名稱 A–Z" },
+]
+
+export type ProductListingGridProps = CardStyleProps & {
+  /**
+   * 留空的話會自動從目前網址的 /categories/[handle] 抓分類 handle；
+   * /store 這類「全部商品」頁面就讓它維持空字串。
+   */
+  categoryHandle: string
+  limit: number
+  /** 只用在沒有分類的頁面（/store）；分類頁一律顯示分類名稱。 */
+  heading: string
+  headingSize?: number
+  columns?: number
+  gap?: number
+  textColor?: string
+  showCount?: boolean
+  showSort?: boolean
+}
+
+export default function ProductListingGrid({
+  categoryHandle,
+  limit,
+  heading,
+  headingSize = 48,
+  columns = 5,
+  gap = 16,
+  textColor = INK,
+  showCount = true,
+  showSort = true,
+  ...card
+}: ProductListingGridProps) {
+  const params = useParams()
+  const urlCategory = Array.isArray(params?.category)
+    ? params.category.join("/")
+    : undefined
+  const handle = categoryHandle || urlCategory || ""
+
+  const [page, setPage] = useState(1)
+  const [sortBy, setSortBy] = useState<SortKey>("-created_at")
+  const pageSize = limit || 20
+
+  const { data, error } = usePlasmicQueryData(
+    `product-listing-${handle}-${page}-${pageSize}-${sortBy}`,
+    () => fetchProductListingPage(handle, page, pageSize, sortBy)
+  )
+
+  const totalPages = data ? Math.max(1, Math.ceil(data.count / pageSize)) : 1
+  const title = data?.categoryName || (handle ? "" : heading || "Products")
+
+  const changePage = (next: number) => {
+    setPage(next)
+    window.scrollTo({ top: 0, behavior: "smooth" })
+  }
+
+  return (
+    <div
+      className={`${inter.className} px-5 small:px-10 pt-10 small:pt-14 pb-20 box-border`}
+      style={{ ...FULL_BLEED, color: textColor }}
+    >
+      <h1 className="min-h-[1em]" style={{ ...headingStyle(headingSize), lineHeight: 1 }}>
+        {title}
+      </h1>
+
+      <div className="flex items-center justify-end gap-x-6 mt-10 small:mt-14 mb-8 min-h-[22px] text-[14px]">
+        {showCount && (
+          <span className="opacity-70">{data ? `${data.count} items` : ""}</span>
+        )}
+        {showSort && (
+          <label className="relative flex items-center gap-x-1 cursor-pointer">
+            <span>Sort</span>
+            <span className="text-[10px]">▾</span>
+            <select
+              aria-label="排序"
+              value={sortBy}
+              onChange={(e) => {
+                setSortBy(e.target.value as SortKey)
+                setPage(1)
+              }}
+              className="absolute inset-0 opacity-0 cursor-pointer"
+            >
+              {SORT_OPTIONS.map((o) => (
+                <option key={o.value} value={o.value}>
+                  {o.label}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+      </div>
+
+      {error && (
+        <div className="py-20 text-center text-[14px] opacity-70">
+          商品暫時無法載入，請重新整理頁面再試一次。
+        </div>
+      )}
+
+      {!data && !error && (
+        <ProductGrid columns={columns} gap={gap}>
+          {Array.from({ length: columns * 2 }).map((_, i) => (
+            <li key={i}>
+              <div className="w-full aspect-[4/5] bg-[#f5f5f4] animate-pulse" />
+            </li>
+          ))}
+        </ProductGrid>
+      )}
+
+      {data && data.products.length === 0 && (
+        <div className="py-20 text-center text-[14px] opacity-70">
+          目前沒有商品
+        </div>
+      )}
+
+      {data && data.products.length > 0 && (
+        <>
+          <ProductGrid columns={columns} gap={gap}>
+            {data.products.map((product) => (
+              <li key={product.id}>
+                <ProductCard product={product} {...card} />
+              </li>
+            ))}
+          </ProductGrid>
+
+          {totalPages > 1 && (
+            <div className="flex items-center justify-center gap-x-8 mt-20 text-[14px]">
+              <button
+                type="button"
+                disabled={page <= 1}
+                onClick={() => changePage(Math.max(1, page - 1))}
+                className="underline-offset-4 hover:underline disabled:opacity-25 disabled:no-underline"
+              >
+                ← Prev
+              </button>
+              <span className="opacity-70">
+                {page} / {totalPages}
+              </span>
+              <button
+                type="button"
+                disabled={page >= totalPages}
+                onClick={() => changePage(Math.min(totalPages, page + 1))}
+                className="underline-offset-4 hover:underline disabled:opacity-25 disabled:no-underline"
+              >
+                Next →
+              </button>
+            </div>
+          )}
+        </>
+      )}
+    </div>
+  )
+}

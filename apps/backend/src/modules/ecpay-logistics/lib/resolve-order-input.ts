@@ -13,6 +13,15 @@ import type { StoreSelection } from "./callbacks"
 
 export interface LogisticsOrderContext {
   storeSelection: StoreSelection | null
+  /**
+   * 訂單運送方式（出貨選項 metadata.ecpay_logistics_sub_type）的超商子類型：
+   *   - string：客人選的是超商取貨，門市必須是同一種超商
+   *   - null：客人選的是宅配等非超商方式——即使 metadata 殘留舊的選店資料
+   *     （客人先選過門市、後來改宅配，cart.metadata.ecpay_cvs 不會被清掉），
+   *     也不能建超商物流單
+   *   - undefined：查不到運送方式，沿用只看選店資料的舊行為
+   */
+  shippingSubType?: string | null
   email: string | null
   total: number | null
   shippingAddress: {
@@ -45,11 +54,32 @@ const GOODS_NAME = "Neverland 訂單"
 export function resolveLogisticsOrderInput(
   context: LogisticsOrderContext
 ): ResolveLogisticsOrderInputResult {
+  if (context.shippingSubType === null) {
+    return { status: "not_applicable" }
+  }
+
   if (!context.storeSelection) {
+    if (typeof context.shippingSubType === "string") {
+      return {
+        status: "invalid",
+        reason: `運送方式是超商取貨（${context.shippingSubType}），但訂單沒有選店資料`,
+      }
+    }
     return { status: "not_applicable" }
   }
 
   const rawSubType = context.storeSelection.logistics_sub_type
+
+  if (
+    typeof context.shippingSubType === "string" &&
+    context.shippingSubType !== rawSubType
+  ) {
+    return {
+      status: "invalid",
+      reason:
+        `所選門市的超商類型（${rawSubType}）與運送方式（${context.shippingSubType}）不一致`,
+    }
+  }
 
   if (!C2C_SUB_TYPES.includes(rawSubType as C2cSubType)) {
     return {

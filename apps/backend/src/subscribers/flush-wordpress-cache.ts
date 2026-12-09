@@ -1,3 +1,4 @@
+import type { Logger } from "@medusajs/framework/types"
 import type { SubscriberArgs, SubscriberConfig } from "@medusajs/framework"
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 
@@ -26,7 +27,7 @@ import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 export default async function flushWordPressCacheHandler({
   container,
 }: SubscriberArgs<unknown>) {
-  const logger = container.resolve(ContainerRegistrationKeys.LOGGER)
+  const logger = container.resolve<Logger>(ContainerRegistrationKeys.LOGGER)
 
   const siteUrl = process.env.WORDPRESS_SITE_URL
   const secret = process.env.NEVERLAND_CACHE_FLUSH_SECRET

@@ -8,6 +8,7 @@
  * 跟 send-password-reset-email.ts 同一個模式,不需要查資料庫。
  */
 
+import { buildVerifyEmailLink } from "../lib/customer-links"
 import {
   createWorkflow,
   transform,
@@ -27,9 +28,7 @@ export const sendVerificationEmailWorkflow = createWorkflow(
     // 同 send-password-reset-email.ts 的說明：URL 組字串運算要包進
     // transform()，不能直接在 workflow constructor 裡算。
     const verifyUrl = transform({ code }, (data) => {
-      return `${process.env.WORDPRESS_SITE_URL ?? ""}/verify-email/?code=${encodeURIComponent(
-        data.code
-      )}`
+      return buildVerifyEmailLink(data.code)
     })
 
     const notification = sendNotificationStep([

@@ -1,3 +1,4 @@
+import type { Logger } from "@medusajs/framework/types"
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 import {
   createStep,
@@ -62,7 +63,7 @@ export interface RecordStatusNotificationResult {
 const recordStatusNotificationStep = createStep(
   "record-status-notification",
   async (input: RecordStatusNotificationInput, { container }) => {
-    const logger = container.resolve(ContainerRegistrationKeys.LOGGER)
+    const logger = container.resolve<Logger>(ContainerRegistrationKeys.LOGGER)
     const service =
       container.resolve<EcpayLogisticsModuleService>(ECPAY_LOGISTICS)
 
@@ -143,7 +144,7 @@ const recordStatusNotificationStep = createStep(
     )
 
     if (advanced) {
-      await service.updateCurrentStatus(order.id as string, {
+      await service.setCurrentStatus(order.id as string, {
         rtnCode: input.rtnCode,
         rtnMsg: input.rtnMsg,
         updateStatusDate: input.updateStatusDate,
@@ -168,7 +169,7 @@ const recordStatusNotificationStep = createStep(
           | null) ?? null
 
       if (isSemanticStageAdvance(currentStage, semanticStage)) {
-        await service.updateSemanticStage(order.id as string, semanticStage)
+        await service.setSemanticStage(order.id as string, semanticStage)
 
         const alreadyNotified = Boolean(order.shipped_email_sent_at)
         const orderId = order.order_id as string | null

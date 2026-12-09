@@ -1,3 +1,4 @@
+import type { Logger } from "@medusajs/framework/types"
 import { ContainerRegistrationKeys, MedusaError } from "@medusajs/framework/utils"
 import {
   createStep,
@@ -58,7 +59,7 @@ export interface CreateEcpayLogisticsOrderResult {
 const createLogisticsOrderStep = createStep(
   "create-logistics-order",
   async (input: CreateEcpayLogisticsOrderInput, { container }) => {
-    const logger = container.resolve(ContainerRegistrationKeys.LOGGER)
+    const logger = container.resolve<Logger>(ContainerRegistrationKeys.LOGGER)
     const { config, missing } = await loadLogisticsConfig(container)
 
     if (missing.length) {

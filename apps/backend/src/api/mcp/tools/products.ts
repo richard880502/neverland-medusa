@@ -1,3 +1,4 @@
+import type { IProductModuleService, ISalesChannelModuleService } from "@medusajs/framework/types"
 import { Modules } from "@medusajs/framework/utils"
 
 import { getProductInventoryWorkflow } from "../../../workflows/neverland-mcp/get-product-inventory"
@@ -19,7 +20,7 @@ export const productTools: McpToolDefinition[] = [
       },
     },
     handler: async (args, { container }) => {
-      const productModule = container.resolve(Modules.PRODUCT)
+      const productModule = container.resolve<IProductModuleService>(Modules.PRODUCT)
 
       const filters: Record<string, unknown> = {}
       if (args.q) {
@@ -53,7 +54,7 @@ export const productTools: McpToolDefinition[] = [
       required: ["product_id"],
     },
     handler: async (args, { container }) => {
-      const productModule = container.resolve(Modules.PRODUCT)
+      const productModule = container.resolve<IProductModuleService>(Modules.PRODUCT)
       const product = await productModule.retrieveProduct(args.product_id as string, {
         relations: ["options", "variants", "categories", "collection"],
       })
@@ -71,7 +72,7 @@ export const productTools: McpToolDefinition[] = [
       required: ["product_id"],
     },
     handler: async (args, { container }) => {
-      const productModule = container.resolve(Modules.PRODUCT)
+      const productModule = container.resolve<IProductModuleService>(Modules.PRODUCT)
       return productModule.listProductVariants({
         product_id: args.product_id as string,
       })
@@ -115,7 +116,7 @@ export const productTools: McpToolDefinition[] = [
     annotations: { readOnlyHint: true },
     inputSchema: { type: "object", properties: {} },
     handler: async (_args, { container }) => {
-      const productModule = container.resolve(Modules.PRODUCT)
+      const productModule = container.resolve<IProductModuleService>(Modules.PRODUCT)
       return productModule.listProductCollections({})
     },
   },
@@ -125,7 +126,7 @@ export const productTools: McpToolDefinition[] = [
     annotations: { readOnlyHint: true },
     inputSchema: { type: "object", properties: {} },
     handler: async (_args, { container }) => {
-      const productModule = container.resolve(Modules.PRODUCT)
+      const productModule = container.resolve<IProductModuleService>(Modules.PRODUCT)
       return productModule.listProductCategories({})
     },
   },
@@ -135,7 +136,7 @@ export const productTools: McpToolDefinition[] = [
     annotations: { readOnlyHint: true },
     inputSchema: { type: "object", properties: {} },
     handler: async (_args, { container }) => {
-      const salesChannelModule = container.resolve(Modules.SALES_CHANNEL)
+      const salesChannelModule = container.resolve<ISalesChannelModuleService>(Modules.SALES_CHANNEL)
       return salesChannelModule.listSalesChannels({})
     },
   },

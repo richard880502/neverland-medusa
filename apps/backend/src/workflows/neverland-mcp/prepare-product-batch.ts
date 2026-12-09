@@ -1,4 +1,5 @@
 import { Modules } from "@medusajs/framework/utils"
+import type { IProductModuleService, ISalesChannelModuleService, IStoreModuleService } from "@medusajs/framework/types"
 import {
   createStep,
   createWorkflow,
@@ -28,9 +29,9 @@ export type PrepareProductBatchResult = ProductBatchValidationResult & {
 const prepareProductBatchStep = createStep(
   "prepare-product-batch",
   async (input: PrepareProductBatchInput, { container }) => {
-    const productModule = container.resolve(Modules.PRODUCT)
-    const storeModule = container.resolve(Modules.STORE)
-    const salesChannelModule = container.resolve(Modules.SALES_CHANNEL)
+    const productModule = container.resolve<IProductModuleService>(Modules.PRODUCT)
+    const storeModule = container.resolve<IStoreModuleService>(Modules.STORE)
+    const salesChannelModule = container.resolve<ISalesChannelModuleService>(Modules.SALES_CHANNEL)
 
     const updateIds = input.items
       .filter((item) => item.action === "update" && item.id)
@@ -61,7 +62,7 @@ const prepareProductBatchStep = createStep(
           : Promise.resolve([]),
       ])
 
-    const allowedCurrencyCodes = new Set(
+    const allowedCurrencyCodes = new Set<string>(
       (stores[0]?.supported_currencies ?? []).map((c) => c.currency_code)
     )
 

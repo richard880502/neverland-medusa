@@ -1,0 +1,115 @@
+import { Metadata } from "next"
+import type { Data } from "@puckeditor/core"
+import { Render, resolveAllData } from "@puckeditor/core/rsc"
+
+import {
+  puckConfig,
+  DEFAULT_HOME_DATA,
+  type PuckComponents,
+} from "@lib/puck/config"
+import { listRegions } from "@lib/data/regions"
+import { toJsonLd } from "@lib/util/product-structured-data"
+import { getSiteOrigin, listCountryCodes, STORE_NAME } from "@lib/util/site"
+import { buildRegionsReturnPolicies } from "@lib/util/store-policies"
+import { PLASMIC } from "@lib/plasmic/plasmic-init"
+import PlasmicClientRoot from "../../../components/plasmic/PlasmicClientRoot"
+
+export const dynamic = "force-static"
+export const revalidate = 60
+
+export async function generateMetadata(props: {
+  params: Promise<{ countryCode: string }>
+}): Promise<Metadata> {
+  const { countryCode } = await props.params
+  const [origin, regions] = await Promise.all([getSiteOrigin(), listRegions()])
+
+  return {
+    title: STORE_NAME,
+    description: "Neverland",
+    alternates: {
+      canonical: `${origin}/${countryCode}`,
+      languages: {
+        ...Object.fromEntries(
+          listCountryCodes(regions).map((code) => [
+            `en-${code.toUpperCase()}`,
+            `${origin}/${code}`,
+          ])
+        ),
+        "x-default": origin,
+      },
+    },
+  }
+}
+
+export default async function Home(props: {
+  params: Promise<{ countryCode: string }>
+}) {
+  const { countryCode } = await props.params
+
+  const [origin, regions] = await Promise.all([getSiteOrigin(), listRegions()])
+  const homeUrl = `${origin}/${countryCode}`
+  const returnPolicies = buildRegionsReturnPolicies(regions)
+  const structuredData = [
+    {
+      "@context": "https://schema.org",
+      "@type": "Organization",
+      name: STORE_NAME,
+      url: origin,
+      ...(returnPolicies.length
+        ? { hasMerchantReturnPolicy: returnPolicies }
+        : {}),
+    },
+    {
+      "@context": "https://schema.org",
+      "@type": "WebSite",
+      name: STORE_NAME,
+      url: homeUrl,
+      potentialAction: {
+        "@type": "SearchAction",
+        target: {
+          "@type": "EntryPoint",
+          urlTemplate: `${homeUrl}/search?q={search_term_string}`,
+        },
+        "query-input": "required name=search_term_string",
+      },
+    },
+  ]
+
+  // The homepage body is designed visually in Plasmic Studio and served
+  // through the Plasmic Loader API. Falls back to the legacy Puck-based
+  // DEFAULT_HOME_DATA if the Plasmic project is unreachable, so the
+  // homepage never goes fully blank.
+  const plasmicData = await PLASMIC.maybeFetchComponentData("/")
+
+  if (plasmicData) {
+    const pageMeta = plasmicData.entryCompMetas[0]
+    return (
+      <>
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: toJsonLd(structuredData) }}
+        />
+        <PlasmicClientRoot
+          prefetchedData={plasmicData}
+          componentName={pageMeta.displayName}
+        />
+      </>
+    )
+  }
+
+  type HomeData = Data<PuckComponents>
+  const resolvedData = await resolveAllData<PuckComponents>(
+    DEFAULT_HOME_DATA as unknown as HomeData,
+    puckConfig
+  )
+
+  return (
+    <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: toJsonLd(structuredData) }}
+      />
+      <Render config={puckConfig} data={resolvedData} />
+    </>
+  )
+}

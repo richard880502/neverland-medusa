@@ -25,6 +25,7 @@
  * 補一道身分確認，不能跳過。
  */
 
+import type { IAuthModuleService, ICustomerModuleService, Logger } from "@medusajs/framework/types"
 import { ContainerRegistrationKeys, MedusaError, Modules } from "@medusajs/framework/utils"
 import { createStep, StepResponse } from "@medusajs/framework/workflows-sdk"
 
@@ -37,12 +38,12 @@ export type ChangeCustomerPasswordInput = {
 export const changeCustomerPasswordStep = createStep(
   "change-customer-password",
   async (input: ChangeCustomerPasswordInput, { container }) => {
-    const customerModuleService = container.resolve(Modules.CUSTOMER)
+    const customerModuleService = container.resolve<ICustomerModuleService>(Modules.CUSTOMER)
     const customer = await customerModuleService.retrieveCustomer(input.customerId, {
       select: ["id", "email"],
     })
 
-    const authModuleService = container.resolve(Modules.AUTH)
+    const authModuleService = container.resolve<IAuthModuleService>(Modules.AUTH)
 
     const authResult = await authModuleService.authenticate("emailpass", {
       body: { email: customer.email, password: input.currentPassword },
@@ -58,7 +59,7 @@ export const changeCustomerPasswordStep = createStep(
     })
 
     if (!updateResult.success) {
-      const logger = container.resolve(ContainerRegistrationKeys.LOGGER)
+      const logger = container.resolve<Logger>(ContainerRegistrationKeys.LOGGER)
       logger.error(
         `[change-customer-password] 更新密碼失敗：customer=${input.customerId}｜` +
           `原因=${updateResult.error ?? "未知"}`

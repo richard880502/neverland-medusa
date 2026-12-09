@@ -32,7 +32,7 @@ class NeverlandCouponWalletModuleService extends MedusaService({
     return rows[0] ?? null
   }
 
-  async createEntry(
+  async issueWalletEntry(
     input: CreateWalletEntryInput
   ): Promise<Record<string, unknown>> {
     const created = await this.createCouponWalletEntries([

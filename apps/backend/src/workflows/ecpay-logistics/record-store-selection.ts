@@ -1,3 +1,4 @@
+import type { ICartModuleService } from "@medusajs/framework/types"
 import { Modules } from "@medusajs/framework/utils"
 import {
   createStep,
@@ -25,6 +26,8 @@ export interface RecordStoreSelectionResult {
   reason?: string
   cartId?: string
   selection?: StoreSelection
+  /** 這組短碼當初記下的前台導回網址（找得到短碼時才有） */
+  returnUrl?: string | null
 }
 
 interface CompensationData {
@@ -73,6 +76,8 @@ const recordStoreSelectionStep = createStep(
       return new StepResponse<RecordStoreSelectionResult, CompensationData>({
         ok: false,
         reason: check.usable ? "選店識別碼無效" : reasons[check.reason],
+        // 過期或已使用的短碼仍帶得出導回網址，讓客人回到原本的前台重選
+        returnUrl: record?.return_url ?? null,
       })
     }
 
@@ -88,7 +93,7 @@ const recordStoreSelectionStep = createStep(
         parsed.selection.logistics_sub_type || record.logistics_sub_type,
     }
 
-    const cartModule = container.resolve(Modules.CART)
+    const cartModule = container.resolve<ICartModuleService>(Modules.CART)
     const cart = await cartModule.retrieveCart(record.cart_id, {
       select: ["id", "metadata"],
     })
@@ -118,6 +123,7 @@ const recordStoreSelectionStep = createStep(
         ok: true,
         cartId: record.cart_id,
         selection,
+        returnUrl: record.return_url ?? null,
         reason: subTypeMismatch
           ? `綠界回傳的物流子類型（${parsed.selection.logistics_sub_type}）與選店時（${record.logistics_sub_type}）不同`
           : undefined,
@@ -132,7 +138,7 @@ const recordStoreSelectionStep = createStep(
 
     const service =
       container.resolve<EcpayLogisticsModuleService>(ECPAY_LOGISTICS)
-    const cartModule = container.resolve(Modules.CART)
+    const cartModule = container.resolve<ICartModuleService>(Modules.CART)
 
     await cartModule.updateCarts(compensation.cartId, {
       metadata: compensation.previousMetadata ?? {},

@@ -1,3 +1,4 @@
+import type { IPromotionModuleService } from "@medusajs/framework/types"
 import { MedusaError, Modules } from "@medusajs/framework/utils"
 import { createStep, StepResponse } from "@medusajs/framework/workflows-sdk"
 
@@ -11,7 +12,7 @@ import { createStep, StepResponse } from "@medusajs/framework/workflows-sdk"
 export const resolvePromotionIdByCodeStep = createStep(
   "resolve-promotion-id-by-code",
   async (input: { code: string }, { container }) => {
-    const promotionModuleService = container.resolve(Modules.PROMOTION)
+    const promotionModuleService = container.resolve<IPromotionModuleService>(Modules.PROMOTION)
     const promotions = await promotionModuleService.listPromotions({
       code: [input.code.toUpperCase()],
     })

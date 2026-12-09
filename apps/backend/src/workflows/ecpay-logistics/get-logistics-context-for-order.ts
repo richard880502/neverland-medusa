@@ -1,3 +1,7 @@
+import type {
+  IFulfillmentModuleService,
+  IOrderModuleService,
+} from "@medusajs/framework/types"
 import { Modules } from "@medusajs/framework/utils"
 import {
   createStep,
@@ -28,6 +32,8 @@ export type GetLogisticsContextForOrderResult = {
   alreadyCreatedId: string | null
   /** 選店資料；null 代表這不是超商取貨訂單（例如郵局宅配），呼叫端應靜默略過 */
   storeSelection: StoreSelection | null
+  /** 見 LogisticsOrderContext.shippingSubType（resolve-order-input.ts） */
+  shippingSubType?: string | null
   email: string | null
   total: number | null
   shippingAddress: LogisticsShippingAddress | null
@@ -82,11 +88,18 @@ const getLogisticsContextForOrderStep = createStep(
       })
     }
 
-    const orderModule = container.resolve(Modules.ORDER)
+    const orderModule = container.resolve<IOrderModuleService>(Modules.ORDER)
     const order = await orderModule.retrieveOrder(input.orderId, {
       select: ["id", "email", "total", "metadata"],
-      relations: ["shipping_address"],
+      relations: ["shipping_address", "shipping_methods"],
     })
+
+    const shippingSubType = await resolveShippingSubType(
+      container.resolve<IFulfillmentModuleService>(Modules.FULFILLMENT),
+      (order.shipping_methods ?? []) as Array<{
+        shipping_option_id?: string | null
+      }>
+    )
 
     const metadata = (order.metadata ?? {}) as Record<string, unknown>
     const storeSelection =
@@ -100,6 +113,7 @@ const getLogisticsContextForOrderStep = createStep(
     return new StepResponse<GetLogisticsContextForOrderResult>({
       alreadyCreatedId: null,
       storeSelection,
+      shippingSubType,
       email: order.email ?? null,
       // TWD 沒有小數位，order.total 本來就是整數金額，不需要像部分貨幣那樣做
       // 分／元轉換——這裡沿用專案裡其他地方對 order.total 的既有假設。
@@ -114,6 +128,38 @@ const getLogisticsContextForOrderStep = createStep(
     })
   }
 )
+
+/**
+ * 訂單運送方式對應的超商子類型（出貨選項 metadata.ecpay_logistics_sub_type）。
+ * 有運送方式但都不是超商 -> null；查不到運送方式／出貨選項 -> undefined。
+ */
+async function resolveShippingSubType(
+  fulfillmentModule: IFulfillmentModuleService,
+  methods: Array<{ shipping_option_id?: string | null }>
+): Promise<string | null | undefined> {
+  const optionIds = methods
+    .map((method) => method.shipping_option_id)
+    .filter((id): id is string => !!id)
+
+  if (!optionIds.length) {
+    return undefined
+  }
+
+  const options = await fulfillmentModule.listShippingOptions(
+    { id: optionIds },
+    { select: ["id", "metadata"], withDeleted: true }
+  )
+
+  if (!options.length) {
+    return undefined
+  }
+
+  const subType = options
+    .map((option) => option.metadata?.ecpay_logistics_sub_type)
+    .find((value): value is string => typeof value === "string" && value !== "")
+
+  return subType ?? null
+}
 
 export const getEcpayLogisticsContextForOrderWorkflow = createWorkflow(
   "get-ecpay-logistics-context-for-order",

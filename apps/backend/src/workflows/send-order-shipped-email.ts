@@ -32,6 +32,7 @@
  * 不要混著點名 items 底下的個別欄位，一律用 `items.*`。
  */
 
+import { buildTrackOrderLink } from "../lib/customer-links"
 import { createWorkflow, transform, when, WorkflowResponse } from "@medusajs/framework/workflows-sdk"
 import { useQueryGraphStep } from "@medusajs/medusa/core-flows"
 
@@ -100,7 +101,7 @@ export const sendOrderShippedEmailWorkflow = createWorkflow(
         customerName: customerName || null,
         trackingNumbers,
         trackOrderUrl: order.email
-          ? `${process.env.WORDPRESS_SITE_URL ?? ""}/track-order/?nvmd_order_code=${encodeURIComponent(String(orderCode))}&nvmd_order_email=${encodeURIComponent(order.email)}`
+          ? buildTrackOrderLink(String(orderCode), order.email)
           : "",
       }
     })

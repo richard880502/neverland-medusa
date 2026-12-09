@@ -1,3 +1,4 @@
+import type { ICustomerModuleService } from "@medusajs/framework/types"
 import { Modules } from "@medusajs/framework/utils"
 import {
   createStep,
@@ -14,7 +15,7 @@ export type AssignDefaultCustomerGroupInput = {
 const assignDefaultCustomerGroupStep = createStep(
   "assign-default-customer-group",
   async (input: AssignDefaultCustomerGroupInput, { container }) => {
-    const customerModule = container.resolve(Modules.CUSTOMER)
+    const customerModule = container.resolve<ICustomerModuleService>(Modules.CUSTOMER)
     const customer = await customerModule.retrieveCustomer(input.customerId, {
       relations: ["groups"],
     })

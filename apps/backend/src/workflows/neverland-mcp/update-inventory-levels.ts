@@ -5,6 +5,10 @@ import {
   updateInventoryLevelsWorkflow,
 } from "@medusajs/core-flows"
 import { MedusaError, Modules } from "@medusajs/framework/utils"
+import type {
+  IInventoryService,
+  InventoryLevelDTO,
+} from "@medusajs/framework/types"
 import {
   createStep,
   createWorkflow,
@@ -57,7 +61,9 @@ const updateInventoryLevelsStep = createStep(
   async (input: UpdateInventoryLevelsInput, { container }) => {
     const service =
       container.resolve<NeverlandMcpModuleService>(NEVERLAND_MCP)
-    const inventoryModule = container.resolve(Modules.INVENTORY)
+    const inventoryModule = container.resolve<IInventoryService>(
+      Modules.INVENTORY
+    )
 
     const inputHash = hashInput(input.updates)
 
@@ -142,7 +148,7 @@ const updateInventoryLevelsStep = createStep(
 
     const existingLevelKey = (inventoryItemId: string, locationId: string) =>
       `${inventoryItemId}:${locationId}`
-    const existingLevelsByKey = new Map(
+    const existingLevelsByKey = new Map<string, InventoryLevelDTO>(
       existingLevels.map((level) => [
         existingLevelKey(level.inventory_item_id, level.location_id),
         level,
