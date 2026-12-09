@@ -78,6 +78,7 @@ import {
 } from "./lib/ecpay-aio"
 import { doAction } from "./lib/do-action"
 import { resolvePaymentSessionStatus } from "./lib/payment-session-data"
+import { resolveReturnUrls } from "./lib/return-urls"
 import {
   getEcpayRuntimeConfig,
   type EcpayRuntimeConfig,
@@ -273,7 +274,22 @@ class EcpayPaymentProviderService extends AbstractPaymentProvider<EcpayProviderO
    * 回傳的 `data` 會被存進 payment session，前台再讀出來 render 成表單。
    */
   async initiatePayment(input: InitiatePaymentInput): Promise<InitiatePaymentOutput> {
-    const options = this.resolveOptions()
+    const baseOptions = this.resolveOptions()
+
+    // 前台可在 session data 帶自己的 order_result_url / client_back_url
+    // （限白名單來源，見 lib/return-urls.ts），沒帶或不合格就用設定值。
+    const returnUrls = resolveReturnUrls(
+      input.data as Record<string, unknown> | undefined,
+      {
+        orderResultUrl: baseOptions.orderResultUrl,
+        clientBackUrl: baseOptions.clientBackUrl,
+      }
+    )
+    const options: EcpayOptions = {
+      ...baseOptions,
+      orderResultUrl: returnUrls.orderResultUrl,
+      clientBackUrl: returnUrls.clientBackUrl,
+    }
     this.assertConfigured(options)
 
     const merchantTradeNo = generateMerchantTradeNo()
@@ -344,6 +360,7 @@ class EcpayPaymentProviderService extends AbstractPaymentProvider<EcpayProviderO
         //   2. 前台結帳完成頁要靠它知道該不該顯示繳費資訊
         payment_method: paymentMethod,
         is_async: isAsyncPaymentMethod(paymentMethod),
+        ...returnUrls.accepted,
       },
     }
   }

@@ -8,14 +8,19 @@ import OnboardingCta from "@modules/order/components/onboarding-cta"
 import OrderDetails from "@modules/order/components/order-details"
 import ShippingDetails from "@modules/order/components/shipping-details"
 import PaymentDetails from "@modules/order/components/payment-details"
+import EcpayPaymentInfo from "@modules/order/components/ecpay-payment-info"
+import type { EcpayOrderSummary } from "@lib/data/ecpay"
 import { HttpTypes } from "@medusajs/types"
 
 type OrderCompletedTemplateProps = {
   order: HttpTypes.StoreOrder
+  /** ECPay summary (payment number for ATM / CVS / barcode), when available */
+  ecpay?: EcpayOrderSummary | null
 }
 
 export default async function OrderCompletedTemplate({
   order,
+  ecpay,
 }: OrderCompletedTemplateProps) {
   const cookies = await nextCookies()
 
@@ -34,9 +39,14 @@ export default async function OrderCompletedTemplate({
             className="flex flex-col gap-y-3 text-ink text-3xl mb-4"
           >
             <span>感謝您的訂購！</span>
-            <span>訂單已成立。</span>
+            <span>
+              {ecpay?.payment_status === "awaiting"
+                ? "訂單已成立，等待付款。"
+                : "訂單已成立。"}
+            </span>
           </Heading>
           <OrderDetails order={order} />
+          {ecpay && <EcpayPaymentInfo ecpay={ecpay} />}
           <Heading level="h2" className="flex flex-row text-3xl-regular text-ink">
             訂單摘要
           </Heading>
