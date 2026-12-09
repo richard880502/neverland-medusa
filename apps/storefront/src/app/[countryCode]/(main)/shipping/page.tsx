@@ -51,11 +51,6 @@ export default async function ShippingPage(props: {
         <li>超商條碼</li>
         <li>選擇超商取貨可使用取貨付款（貨到付款）</li>
       </ul>
-      <h2 className="text-large-semi mt-4">出貨</h2>
-      <ul className="list-disc pl-5">
-        <li>現貨商品於付款完成後 1–3 個工作天內出貨</li>
-        <li>預購商品依商品頁標示時間出貨</li>
-      </ul>
     </PolicyPage>
   )
 }

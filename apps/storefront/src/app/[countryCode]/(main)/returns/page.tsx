@@ -74,7 +74,13 @@ export default async function ReturnsPage() {
           請務必在購買銀飾前檢查尺寸，尺寸可能因測量不同而存在誤差，0.5-1公分屬正常。
         </li>
       </ul>
-      <p>有任何問題歡迎聯絡我們的官方信箱。</p>
+      <p>
+        有任何問題歡迎聯絡我們的官方信箱{" "}
+        <a className="underline" href="mailto:neverland1332@gmail.com">
+          neverland1332@gmail.com
+        </a>
+        。
+      </p>
     </PolicyPage>
   )
 }

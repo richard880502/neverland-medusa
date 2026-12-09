@@ -1,6 +1,7 @@
 import { Metadata } from "next"
 
 import { STORE_NAME } from "@lib/util/site"
+import LocalizedClientLink from "@modules/common/components/localized-client-link"
 import { PolicyPage } from "@modules/policies/templates"
 
 export const dynamic = "force-static"
@@ -26,7 +27,9 @@ export default function TermsPage() {
       </p>
       <p>
         詳細退換貨辦法請參閱
-        <a href="returns">退換貨政策</a>
+        <LocalizedClientLink className="underline" href="/returns">
+          退換貨政策
+        </LocalizedClientLink>
         。
       </p>
     </PolicyPage>
