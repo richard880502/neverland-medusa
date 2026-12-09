@@ -17,7 +17,7 @@ export default function Footer() {
               rel="noreferrer"
               className="hover:text-ui-fg-base text-ui-fg-subtle txt-small uppercase"
             >
-              Neverland
+              NEVERLAND
             </a>
             <span className="text-ui-fg-subtle txt-small">統一編號 60343390</span>
           </div>
@@ -51,6 +51,14 @@ export default function Footer() {
                   隱私權政策
                 </LocalizedClientLink>
               </li>
+              <li>
+                <LocalizedClientLink
+                  className="hover:text-ui-fg-base"
+                  href="/terms"
+                >
+                  購物須知
+                </LocalizedClientLink>
+              </li>
             </ul>
           </div>
 
@@ -72,7 +80,7 @@ export default function Footer() {
         </div>
         <div className="flex w-full mb-16 justify-between text-ui-fg-muted">
           <Text className="txt-compact-small">
-            © {new Date().getFullYear()} Neverland. All rights reserved.
+            © {new Date().getFullYear()} Neverland. 版權所有。
           </Text>
         </div>
       </div>

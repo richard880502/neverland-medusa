@@ -20,40 +20,38 @@ const Register = ({ setCurrentView }: Props) => {
       className="max-w-sm flex flex-col items-center"
       data-testid="register-page"
     >
-      <h1 className="text-large-semi uppercase mb-6">
-        Become a Neverland Member
-      </h1>
+      <h1 className="text-large-semi uppercase mb-6">註冊會員</h1>
       <p className="text-center text-base-regular text-ui-fg-base mb-4">
-        Create your Neverland Member profile, and get access to an enhanced
-        shopping experience.
+        建立你的 Neverland 會員帳號，享有更完整的購物體驗。
       </p>
       {message?.state === "verification_required" && (
         <div
           className="w-full mb-4 text-center text-base-regular text-ui-fg-base bg-ui-bg-subtle border border-ui-border-base rounded-rounded p-4"
           data-testid="register-verification-message"
         >
-          We sent a verification link to <strong>{message.email}</strong>.
-          Please check your inbox to verify your email, then sign in.
+          我們已將驗證連結傳送至
+          <strong>{message.email}</strong>
+          。請檢查你的收件匣以驗證電子郵件，然後登入。
         </div>
       )}
       <form className="w-full flex flex-col" action={formAction}>
         <div className="flex flex-col w-full gap-y-2">
           <Input
-            label="First name"
+            label="名字"
             name="first_name"
             required
             autoComplete="given-name"
             data-testid="first-name-input"
           />
           <Input
-            label="Last name"
+            label="姓氏"
             name="last_name"
             required
             autoComplete="family-name"
             data-testid="last-name-input"
           />
           <Input
-            label="Email"
+            label="電子郵件"
             name="email"
             required
             type="email"
@@ -61,14 +59,14 @@ const Register = ({ setCurrentView }: Props) => {
             data-testid="email-input"
           />
           <Input
-            label="Phone"
+            label="手機"
             name="phone"
             type="tel"
             autoComplete="tel"
             data-testid="phone-input"
           />
           <Input
-            label="Password"
+            label="密碼"
             name="password"
             required
             type="password"
@@ -81,35 +79,27 @@ const Register = ({ setCurrentView }: Props) => {
           data-testid="register-error"
         />
         <span className="text-center text-ui-fg-base text-small-regular mt-6">
-          By creating an account, you agree to Neverland&apos;s{" "}
+          我們會使用你的個人資料來支援你在本網站中的使用體驗、管理你的帳號存取權，以及用於
           <LocalizedClientLink
             href="/content/privacy-policy"
             className="underline"
           >
-            Privacy Policy
-          </LocalizedClientLink>{" "}
-          and{" "}
-          <LocalizedClientLink
-            href="/content/terms-of-use"
-            className="underline"
-          >
-            Terms of Use
+            隱私權政策
           </LocalizedClientLink>
-          .
+          中說明的其他用途。
         </span>
         <SubmitButton className="w-full mt-6" data-testid="register-button">
-          Join
+          註冊
         </SubmitButton>
       </form>
       <span className="text-center text-ui-fg-base text-small-regular mt-6">
-        Already a member?{" "}
+        已經有帳號？{" "}
         <button
           onClick={() => setCurrentView(LOGIN_VIEW.SIGN_IN)}
           className="underline"
         >
-          Sign in
+          登入
         </button>
-        .
       </span>
     </div>
   )

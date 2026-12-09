@@ -23,7 +23,7 @@ const ItemsTemplate = ({ cart }: ItemsTemplateProps) => {
             <Table.HeaderCell></Table.HeaderCell>
             <Table.HeaderCell>數量</Table.HeaderCell>
             <Table.HeaderCell className="hidden small:table-cell">
-              單價
+              價格
             </Table.HeaderCell>
             <Table.HeaderCell className="!pr-0 text-right">
               小計
