@@ -9,6 +9,7 @@ import ProductInfo from "@modules/products/templates/product-info"
 import SkeletonRelatedProducts from "@modules/skeletons/templates/skeleton-related-products"
 import { notFound } from "next/navigation"
 import { HttpTypes } from "@medusajs/types"
+import { sanitizeHtml } from "@lib/util/sanitize-html"
 
 type ProductTemplateProps = {
   product: HttpTypes.StoreProduct
@@ -41,7 +42,14 @@ const ProductTemplate: React.FC<ProductTemplateProps> = ({
         </div>
       </div>
       <div className="content-container">
-        <ProductTabs product={product} />
+        <ProductTabs
+          product={product}
+          descriptionHtml={sanitizeHtml(
+            typeof product.metadata?.description_html === "string"
+              ? product.metadata.description_html
+              : null
+          )}
+        />
       </div>
       <div
         className="content-container my-16 small:my-[70px]"

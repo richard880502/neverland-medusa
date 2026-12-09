@@ -5,6 +5,7 @@ import { getCategoryByHandle } from "@lib/data/categories"
 import CategoryTemplate from "@modules/categories/templates"
 import { SortOptions } from "@modules/store/components/refinement-list/sort-products"
 import { parseOptionValueIds } from "@lib/util/product-option-filters"
+import { getSiteOrigin } from "@lib/util/site"
 import { PLASMIC } from "@lib/plasmic/plasmic-init"
 import PlasmicClientRoot from "../../../../../components/plasmic/PlasmicClientRoot"
 
@@ -24,15 +25,16 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
   try {
     const productCategory = await getCategoryByHandle(params.category)
 
+    const origin = await getSiteOrigin()
     const title = productCategory.name + " | Neverland"
 
     const description = productCategory.description ?? `${title} category.`
 
     return {
-      title: `${title} | Neverland`,
+      title,
       description,
       alternates: {
-        canonical: `${params.category.join("/")}`,
+        canonical: `${origin}/${params.countryCode}/categories/${params.category.join("/")}`,
       },
     }
   } catch {
