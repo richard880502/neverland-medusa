@@ -81,8 +81,10 @@ completeCartWorkflow.hooks.validate(async ({ cart }, { container }) => {
       })
     : { data: [] as Array<{ id: string; metadata?: Record<string, unknown> | null }> }
 
-  const subTypeById = new Map(
-    options.map((option: { id: string; metadata?: Record<string, unknown> | null }) => [
+  const subTypeById = new Map<string, string | undefined>(
+    (
+      options as Array<{ id: string; metadata?: Record<string, unknown> | null }>
+    ).map((option) => [
       option.id,
       option.metadata?.ecpay_logistics_sub_type as string | undefined,
     ])
