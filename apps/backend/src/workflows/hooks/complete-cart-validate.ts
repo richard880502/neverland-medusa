@@ -7,6 +7,7 @@
  */
 
 import { completeCartWorkflow } from "@medusajs/medusa/core-flows"
+import type { RemoteQueryFunction } from "@medusajs/framework/types"
 import { ContainerRegistrationKeys, MedusaError } from "@medusajs/framework/utils"
 
 import { CART_METADATA_KEY } from "../../modules/ecpay-logistics/lib/callbacks"
@@ -14,7 +15,9 @@ import { COD_PROVIDER_ID } from "../../modules/cod-payment/lib/constants"
 import { evaluateCodEligibility } from "../../modules/cod-payment/lib/cod-rules"
 
 completeCartWorkflow.hooks.validate(async ({ cart }, { container }) => {
-  const query = container.resolve(ContainerRegistrationKeys.QUERY)
+  const query = container.resolve<RemoteQueryFunction>(
+    ContainerRegistrationKeys.QUERY
+  )
 
   const { data: carts } = await query.graph({
     entity: "cart",

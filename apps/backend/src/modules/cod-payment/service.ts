@@ -25,24 +25,31 @@ import type {
   DeletePaymentOutput,
   GetPaymentStatusInput,
   GetPaymentStatusOutput,
-  InitiatePaymentInput,
-  InitiatePaymentOutput,
-  ProviderWebhookPayload,
-  RefundPaymentInput,
-  RefundPaymentOutput,
   RetrievePaymentInput,
   RetrievePaymentOutput,
-  UpdatePaymentInput,
-  UpdatePaymentOutput,
-  WebhookActionResult,
 } from "@medusajs/framework/types"
 
-class CodPaymentProviderService extends AbstractPaymentProvider<
-  Record<string, unknown>
-> {
+type CodOptions = Record<string, unknown>
+
+/**
+ * 有 amount（BigNumberInput）的輸入／輸出型別直接從基底類別取，不從
+ * @medusajs/framework/types 匯入：node_modules 裡 @medusajs/types 有兩份
+ * （utils 用的根目錄版本與 framework 內嵌版本），各自的 BigNumberInput 不相容，
+ * 匯入 framework/types 的版本會讓 override 型別對不上。
+ */
+type Base = AbstractPaymentProvider<CodOptions>
+type In<K extends keyof Base> = Base[K] extends (input: infer I) => unknown ? I : never
+type Out<K extends keyof Base> = Base[K] extends (...args: never[]) => infer R ? R : never
+
+class CodPaymentProviderService extends AbstractPaymentProvider<CodOptions> {
   static identifier = "cod"
 
-  async initiatePayment(input: InitiatePaymentInput): Promise<InitiatePaymentOutput> {
+  // 基底類別的 constructor 是 protected，ModuleProvider 需要 public 的
+  constructor(container: Record<string, unknown>, options: CodOptions = {}) {
+    super(container, options)
+  }
+
+  async initiatePayment(input: In<"initiatePayment">): Out<"initiatePayment"> {
     return {
       id: `cod_${randomUUID()}`,
       status: "pending",
@@ -75,7 +82,7 @@ class CodPaymentProviderService extends AbstractPaymentProvider<
     return { data: input.data ?? {} }
   }
 
-  async updatePayment(input: UpdatePaymentInput): Promise<UpdatePaymentOutput> {
+  async updatePayment(input: In<"updatePayment">): Out<"updatePayment"> {
     return { data: { ...(input.data ?? {}), payment_method: "cod" } }
   }
 
@@ -88,13 +95,13 @@ class CodPaymentProviderService extends AbstractPaymentProvider<
   }
 
   /** 錢是綠界代收後撥款，退款由人工處理；這裡只記錄 Medusa 端的狀態。 */
-  async refundPayment(input: RefundPaymentInput): Promise<RefundPaymentOutput> {
+  async refundPayment(input: In<"refundPayment">): Out<"refundPayment"> {
     return { data: input.data ?? {} }
   }
 
   async getWebhookActionAndData(
-    _payload: ProviderWebhookPayload["payload"]
-  ): Promise<WebhookActionResult> {
+    _payload: In<"getWebhookActionAndData">
+  ): Out<"getWebhookActionAndData"> {
     return { action: "not_supported" }
   }
 }
