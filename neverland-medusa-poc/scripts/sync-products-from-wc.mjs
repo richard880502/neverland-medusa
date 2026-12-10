@@ -94,7 +94,7 @@ const meta = (k, id = "p.ID") =>
 function loadWooCommerce() {
   const products = wcQuery(`
     SELECT JSON_OBJECT('id', p.ID, 'status', p.post_status, 'title', p.post_title, 'slug', p.post_name,
-      'content', p.post_content, 'excerpt', p.post_excerpt,
+      'content', p.post_content, 'excerpt', p.post_excerpt, 'menu_order', p.menu_order,
       'price', ${meta("_price")}, 'regular', ${meta("_regular_price")}, 'sale', ${meta("_sale_price")},
       'manage_stock', ${meta("_manage_stock")}, 'stock', ${meta("_stock")}, 'stock_status', ${meta("_stock_status")},
       'thumb', ${meta("_thumbnail_id")}, 'gallery', ${meta("_product_image_gallery")},
@@ -127,7 +127,12 @@ function loadWooCommerce() {
     if (!varsByParent.has(v.parent)) varsByParent.set(v.parent, []);
     varsByParent.get(v.parent).push(v);
   }
-  return products.map((p) => buildWcProduct(p, varsByParent.get(p.id) || [], fileById, termName, labelOf));
+  const built = products.map((p) => buildWcProduct(p, varsByParent.get(p.id) || [], fileById, termName, labelOf));
+  // 正式站分類頁「預設排序」＝ menu_order 再依標題；前台用 metadata.wc_menu_order 照這個順序排
+  const ranked = built.filter((p) => p.status === "publish")
+    .sort((a, b) => a.menuOrder - b.menuOrder || a.title.localeCompare(b.title));
+  ranked.forEach((p, i) => { p.menuRank = i; });
+  return built;
 }
 
 const SIZE_RE = /^(XXS|XS|S|M|L|XL|XXL|XXXL|\dXL|F)$/i;
@@ -196,6 +201,7 @@ function buildWcProduct(p, vars, fileById, termName, labelOf) {
   return {
     id: String(p.id), status: p.status, title: p.title.trim(), slug,
     html: p.content || p.excerpt || "", categories: p.categories || [], images,
+    excerpt: (p.excerpt || "").trim(), menuOrder: Number(p.menu_order) || 0, menuRank: null,
     options: optionOrder.map((l) => ({ title: l, values: [...optionValues.get(l)] })),
     variants,
   };
@@ -287,6 +293,10 @@ function makePlan(wc, medusa) {
     if (squash(m.metadata?.description_html) !== squash(previewHtml(p.html))) changes.html = p.html;
     // 前台要把正式站舊網址 /product/<wp_slug>/ 轉到新商品頁，靠這個欄位對應
     if ((m.metadata?.wp_slug || "") !== p.slug) changes.slug = p.slug;
+    // 商品頁標題下的短說明、分類頁預設排序
+    // 比對純文字：之前從 Store API 寫進去的是包了 <p> 的 HTML，資料庫原文沒有
+    if (squash(htmlToText(m.metadata?.short_description_html || "")) !== squash(htmlToText(p.excerpt))) changes.excerpt = p.excerpt;
+    if (p.menuRank !== null && m.metadata?.wc_menu_order !== p.menuRank) changes.menuRank = p.menuRank;
     if (Object.keys(changes).length) plan.content.push({ p, m, changes });
     planStock(p, m);
   }
@@ -411,7 +421,10 @@ async function createFromWc(p) {
     categories,
     thumbnail: urls[0],
     images: urls.map((url) => ({ url })),
-    metadata: { wc_post_id: Number(p.id), wp_slug: p.slug, source: "woocommerce-sync", description_html: await rehostHtml(p.html) },
+    metadata: {
+      wc_post_id: Number(p.id), wp_slug: p.slug, source: "woocommerce-sync", description_html: await rehostHtml(p.html),
+      short_description_html: p.excerpt, ...(p.menuRank !== null ? { wc_menu_order: p.menuRank } : {}),
+    },
     options,
     variants,
   });
@@ -491,7 +504,7 @@ async function main() {
     `[${p.id}] ${p.title}：刪除 ${m.handle}（${m.variants.map((v) => v.title).join("、")}）後照正式站重建 ${p.variants.length} 個規格`);
   show("retire", plan.retire, ({ p, m }) => `[${p.id}] ${p.title}（正式站 ${p.status}）→ ${m.handle} 改成 draft`);
   show("content", plan.content, ({ p, changes }) =>
-    `[${p.id}] ${p.title}：${[changes.title !== undefined && "標題", changes.html !== undefined && "說明", changes.slug !== undefined && "舊網址代稱"].filter(Boolean).join("＋")}`);
+    `[${p.id}] ${p.title}：${[changes.title !== undefined && "標題", changes.html !== undefined && "說明", changes.slug !== undefined && "舊網址代稱", changes.excerpt !== undefined && "短說明", changes.menuRank !== undefined && "排序"].filter(Boolean).join("＋")}`);
   show("stock", plan.stock, ({ p, mv, want, have }) =>
     `${p.title} / ${mv.title}：${have ?? "不限量"} → ${want ?? "不限量"}`);
   {
@@ -545,6 +558,8 @@ async function main() {
             ...(m.metadata || {}),
             ...(changes.html !== undefined ? { description_html: await rehostHtml(changes.html) } : {}),
             ...(changes.slug !== undefined ? { wp_slug: changes.slug } : {}),
+            ...(changes.excerpt !== undefined ? { short_description_html: changes.excerpt } : {}),
+            ...(changes.menuRank !== undefined ? { wc_menu_order: changes.menuRank } : {}),
           },
         }));
   // 新建／重建的商品一律套用正式站庫存設定（不然 manage_inventory 的規格庫存是 0）
