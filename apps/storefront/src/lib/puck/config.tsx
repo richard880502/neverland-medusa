@@ -4,6 +4,7 @@ import { HttpTypes } from "@medusajs/types"
 import HeroCarousel, {
   type HeroSlide,
 } from "@modules/home/components/hero-carousel"
+import { legacyImageUrl } from "@lib/util/legacy-image-url"
 
 // Plain REST fetch (not the shared `sdk` in @lib/config, which wraps every
 // request with a server-only locale header read from cookies()) used from
@@ -349,7 +350,7 @@ export const puckConfig: Config<{
             <div className="max-w-[1200px] mx-auto mb-8">
               <a href={bannerHref}>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={bannerImage} alt="" className="w-full block" />
+                <img src={legacyImageUrl(bannerImage)} alt="" className="w-full block" />
               </a>
             </div>
           )}
@@ -438,7 +439,7 @@ export const puckConfig: Config<{
               >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
-                  src={tile.image}
+                  src={legacyImageUrl(tile.image)}
                   alt=""
                   className="w-full aspect-[4/5] object-cover block transition-opacity duration-[250ms] group-hover:opacity-[0.82]"
                 />
@@ -522,7 +523,7 @@ export const puckConfig: Config<{
               >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
-                  src={bannerImage}
+                  src={legacyImageUrl(bannerImage)}
                   alt=""
                   className="block w-full aspect-[4/5] object-cover transition-opacity duration-[250ms] group-hover:opacity-[0.84]"
                 />

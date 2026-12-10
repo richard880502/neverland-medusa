@@ -18,6 +18,7 @@ import {
   inter,
   useCountryPrefix,
 } from "./shared"
+import { legacyImageUrl } from "@lib/util/legacy-image-url"
 
 // ---- Announcement bar ----
 
@@ -148,7 +149,7 @@ export function HeroSection({
             >
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
-                src={slide.image}
+                src={legacyImageUrl(slide.image)}
                 alt={slide.title ?? ""}
                 className="absolute inset-0 w-full h-full object-cover"
               />
@@ -288,7 +289,7 @@ export function NewArrivalsSection({
       {bannerImage && (
         <a href={link(bannerHref)} className="block mb-10">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={bannerImage} alt="" className="w-full block" />
+          <img src={legacyImageUrl(bannerImage)} alt="" className="w-full block" />
         </a>
       )}
       {!!products?.length && (
@@ -360,7 +361,7 @@ export function ShopCategoriesCarousel({
           >
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
-              src={tile.image}
+              src={legacyImageUrl(tile.image)}
               alt={tile.label}
               loading="lazy"
               className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.03]"
@@ -433,7 +434,7 @@ export function BrandFocusSection({
           >
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
-              src={bannerImage}
+              src={legacyImageUrl(bannerImage)}
               alt=""
               loading="lazy"
               className="block w-full aspect-[4/5] small:aspect-[1/1.1] object-cover transition-transform duration-700 ease-out group-hover:scale-[1.02]"
