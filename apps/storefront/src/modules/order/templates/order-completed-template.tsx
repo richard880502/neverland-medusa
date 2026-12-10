@@ -8,6 +8,7 @@ import OnboardingCta from "@modules/order/components/onboarding-cta"
 import OrderDetails from "@modules/order/components/order-details"
 import ShippingDetails from "@modules/order/components/shipping-details"
 import PaymentDetails from "@modules/order/components/payment-details"
+import BankTransferInfo from "@modules/order/components/bank-transfer-info"
 import EcpayPaymentInfo from "@modules/order/components/ecpay-payment-info"
 import type { EcpayOrderSummary } from "@lib/data/ecpay"
 import { HttpTypes } from "@medusajs/types"
@@ -47,6 +48,7 @@ export default async function OrderCompletedTemplate({
           </Heading>
           <OrderDetails order={order} />
           {ecpay && <EcpayPaymentInfo ecpay={ecpay} />}
+          <BankTransferInfo order={order} />
           <Heading level="h2" className="flex flex-row text-3xl-regular text-ink">
             訂單摘要
           </Heading>

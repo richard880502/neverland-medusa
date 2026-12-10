@@ -1,6 +1,6 @@
 "use client"
 
-import { isAdyen, isCod, isEcpay, isManual, isStripeLike } from "@lib/constants"
+import { isAdyen, isBankTransfer, isCod, isEcpay, isManual, isStripeLike } from "@lib/constants"
 import { placeOrder } from "@lib/data/cart"
 import { getCartCvsStatus, getEcpayRedirectForm } from "@lib/data/ecpay"
 import { activePaymentSession, codEligible } from "@lib/util/ecpay-cvs"
@@ -62,6 +62,13 @@ const PaymentButton: React.FC<PaymentButtonProps> = ({
         <CodPaymentButton
           notReady={notReady}
           cart={cart}
+          data-testid={dataTestId}
+        />
+      )
+    case isBankTransfer(paymentSession?.provider_id):
+      return (
+        <BankTransferPaymentButton
+          notReady={notReady}
           data-testid={dataTestId}
         />
       )
@@ -318,6 +325,48 @@ const CodPaymentButton = ({
       <ErrorMessage
         error={errorMessage}
         data-testid="cod-payment-error-message"
+      />
+    </>
+  )
+}
+
+/** 銀行轉帳: no redirect, the cart is completed directly; the customer transfers afterwards. */
+const BankTransferPaymentButton = ({
+  notReady,
+  "data-testid": dataTestId,
+}: {
+  notReady: boolean
+  "data-testid"?: string
+}) => {
+  const [submitting, setSubmitting] = useState(false)
+  const [errorMessage, setErrorMessage] = useState<string | null>(null)
+
+  const handlePayment = async () => {
+    setSubmitting(true)
+    setErrorMessage(null)
+
+    await placeOrder()
+      .catch((err) => setErrorMessage(err.message))
+      .finally(() => setSubmitting(false))
+  }
+
+  return (
+    <>
+      <Button
+        disabled={notReady}
+        isLoading={submitting}
+        onClick={handlePayment}
+        size="large"
+        data-testid={dataTestId}
+      >
+        送出訂單
+      </Button>
+      <p className="mt-3 text-small-regular text-ui-fg-subtle">
+        送出訂單後會顯示匯款資訊，確認收到款項後我們才會出貨。
+      </p>
+      <ErrorMessage
+        error={errorMessage}
+        data-testid="bank-transfer-payment-error-message"
       />
     </>
   )

@@ -61,6 +61,7 @@ const adyenInfo = {
  */
 export const ECPAY_PROVIDER_ID = "pp_ecpay_ecpay"
 export const COD_PROVIDER_ID = "pp_cod_cod"
+export const BANK_TRANSFER_PROVIDER_ID = "pp_bank-transfer_bank-transfer"
 
 export type EcpayChoosePayment = "Credit" | "ATM" | "CVS" | "BARCODE"
 
@@ -95,6 +96,12 @@ export const COD_INFO = {
   description: "僅適用超商取貨，取貨時於店內付款。",
 }
 
+export const BANK_TRANSFER_INFO = {
+  title: "銀行轉帳",
+  // 後端還沒回傳匯款說明（或連不上）時結帳頁顯示的備援文字
+  description: "下單後請依訂單頁與信件上的匯款資訊轉帳，我們確認收到款項後才會出貨。",
+}
+
 export const ecpayOptionId = (method: string) =>
   `${ECPAY_PROVIDER_ID}:${method}`
 
@@ -109,6 +116,9 @@ export const isEcpay = (providerId?: string | null) =>
 
 export const isCod = (providerId?: string | null) =>
   !!providerId?.startsWith(COD_PROVIDER_ID)
+
+export const isBankTransfer = (providerId?: string | null) =>
+  !!providerId?.startsWith(BANK_TRANSFER_PROVIDER_ID)
 
 export const getPaymentInfo = (providerId?: string) => {
   if (!providerId) {
@@ -127,6 +137,10 @@ export const getPaymentInfo = (providerId?: string) => {
 
   if (isCod(providerId)) {
     return { title: COD_INFO.title, icon: <CreditCard /> }
+  }
+
+  if (isBankTransfer(providerId)) {
+    return { title: BANK_TRANSFER_INFO.title, icon: <CreditCard /> }
   }
 
   if (isMedusaPayments(providerId)) {

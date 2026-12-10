@@ -513,6 +513,42 @@ export const SETTINGS_SCHEMA: SettingGroup[] = [
     ],
   },
   {
+    key: "bank_transfer",
+    label: "銀行轉帳",
+    description:
+      "客人選「銀行轉帳」下單後，訂單完成頁與訂單確認信會顯示這裡的匯款資訊。" +
+      "戶名、銀行、帳號三項都填了才會顯示匯款資訊區塊。收款後請到訂單的付款按 Capture。",
+    fields: [
+      {
+        key: "account_name",
+        label: "戶名",
+        type: "text",
+        required: true,
+      },
+      {
+        key: "bank_name",
+        label: "銀行（含代碼）",
+        type: "text",
+        placeholder: "中國信託（822）",
+        required: true,
+      },
+      {
+        key: "account_number",
+        label: "帳號",
+        type: "text",
+        required: true,
+      },
+      {
+        key: "instructions",
+        label: "匯款說明",
+        type: "text",
+        description:
+          "結帳頁與訂單完成頁顯示的說明文字，可換行。留空會使用預設說明" +
+          "（感謝您的訂單…／有任何問題請私訊官方 Instagram 或官方信箱）。",
+      },
+    ],
+  },
+  {
     key: "erp",
     label: "ERP 整合",
     description:

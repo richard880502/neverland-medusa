@@ -1,6 +1,8 @@
 "use client"
 import { RadioGroup } from "@headlessui/react"
 import {
+  BANK_TRANSFER_INFO,
+  BANK_TRANSFER_PROVIDER_ID,
   COD_INFO,
   COD_PROVIDER_ID,
   ECPAY_METHOD_INFO,
@@ -14,6 +16,7 @@ import {
   parsePaymentOption,
 } from "@lib/constants"
 import { initiatePaymentSession } from "@lib/data/cart"
+import { getBankTransferInfo } from "@lib/data/bank-transfer"
 import {
   EcpayPaymentMethodView,
   getCartCvsStatus,
@@ -62,6 +65,9 @@ const Payment = ({
     : ""
 
   const [ecpayMethods, setEcpayMethods] = useState<EcpayPaymentMethodView[]>([])
+  const [bankTransferInstructions, setBankTransferInstructions] = useState<
+    string | null
+  >(null)
   const [cvsStatus, setCvsStatus] = useState<CartCvsStatus | null>(null)
 
   const [isLoading, setIsLoading] = useState(false)
@@ -79,6 +85,9 @@ const Payment = ({
 
   const hasEcpay = availablePaymentMethods.some((m) => isEcpay(m.id))
   const hasCod = availablePaymentMethods.some((m) => isCod(m.id))
+  const hasBankTransfer = availablePaymentMethods.some(
+    (m) => m.id === BANK_TRANSFER_PROVIDER_ID
+  )
   const shippingKey = (cart.shipping_methods ?? [])
     .map((m) => m.shipping_option_id)
     .join(",")
@@ -88,6 +97,15 @@ const Payment = ({
       listEcpayPaymentMethods().then(setEcpayMethods)
     }
   }, [hasEcpay])
+
+  // 銀行轉帳的說明文字由後端設定提供
+  useEffect(() => {
+    if (hasBankTransfer) {
+      getBankTransferInfo().then((info) =>
+        setBankTransferInstructions(info?.instructions ?? null)
+      )
+    }
+  }, [hasBankTransfer])
 
   const storeKey = String(
     (cart.metadata?.ecpay_cvs as { store_id?: string } | undefined)?.store_id ??
@@ -122,6 +140,15 @@ const Payment = ({
         return isCodAvailable
           ? [{ id: m.id, description: COD_INFO.description }]
           : []
+      }
+      if (m.id === BANK_TRANSFER_PROVIDER_ID) {
+        return [
+          {
+            id: m.id,
+            description:
+              bankTransferInstructions || BANK_TRANSFER_INFO.description,
+          },
+        ]
       }
       // 「測試付款」不收錢；只有明確開啟時才顯示（後端在正式站也會擋）。
       if (isManual(m.id) && !TEST_PAYMENT_ENABLED) {
