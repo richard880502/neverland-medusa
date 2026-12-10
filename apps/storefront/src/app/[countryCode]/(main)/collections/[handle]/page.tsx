@@ -5,6 +5,7 @@ import { getCollectionByHandle } from "@lib/data/collections"
 import CollectionTemplate from "@modules/collections/templates"
 import { SortOptions } from "@modules/store/components/refinement-list/sort-products"
 import { parseOptionValueIds } from "@lib/util/product-option-filters"
+import { decodeParam } from "@lib/util/decode-param"
 
 type Props = {
   params: Promise<{ handle: string; countryCode: string }>
@@ -19,7 +20,7 @@ type Props = {
 
 export async function generateMetadata(props: Props): Promise<Metadata> {
   const params = await props.params
-  const collection = await getCollectionByHandle(params.handle)
+  const collection = await getCollectionByHandle(decodeParam(params.handle))
 
   if (!collection) {
     notFound()
@@ -39,9 +40,9 @@ export default async function CollectionPage(props: Props) {
   const { sortBy, page } = searchParams
   const optionValueIds = parseOptionValueIds(searchParams)
 
-  const collection = await getCollectionByHandle(params.handle).then(
-    (collection) => collection,
-  )
+  const collection = await getCollectionByHandle(
+    decodeParam(params.handle)
+  ).then((collection) => collection)
 
   if (!collection) {
     notFound()
