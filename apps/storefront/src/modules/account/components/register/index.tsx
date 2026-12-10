@@ -123,7 +123,7 @@ const Register = (_props: Props) => {
         </span>
         <SubmitButton
           data-testid="register-button"
-          className="mt-2 inline-flex h-[43px] w-auto items-center justify-center rounded-none bg-[#53565a] px-5 text-[12px] font-semibold text-white hover:bg-[#333] disabled:bg-[#aaaaaa]"
+          className="mt-2 inline-flex h-[43px] w-auto items-center justify-center rounded-rounded bg-[#53565a] px-5 text-[12px] font-semibold text-white hover:bg-[#333] disabled:bg-[#aaaaaa]"
         >
           註冊
         </SubmitButton>
