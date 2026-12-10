@@ -130,7 +130,7 @@ export const PLASMIC_REGISTRY: PlasmicRegistration[] = [
           type: "string",
           displayName: "Logo 圖片網址",
           defaultValue:
-            "https://staging-media.neverland-shop.com/neverland-products-staging/cropped-Logo-1-01M9ER0Q5HA6GT31Q71TAZTY4Y.jpg",
+            "https://staging-media.neverland-shop.com/neverland-products-staging/neverland-logo-white-01M9EX6CEW37KK5WX8RK2Z98T8.png",
         },
         logoHeight: num("Logo 高度", 65),
         background: {

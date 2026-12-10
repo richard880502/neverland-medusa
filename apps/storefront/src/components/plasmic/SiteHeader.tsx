@@ -35,6 +35,19 @@ export type SiteHeaderProps = {
   showBorder?: boolean
 }
 
+/** 白字透明底的 Logo，從正式站白底黑字的 cropped-Logo-1.jpg 轉出來 */
+export const WHITE_LOGO =
+  "https://staging-media.neverland-shop.com/neverland-products-staging/neverland-logo-white-01M9EX6CEW37KK5WX8RK2Z98T8.png"
+
+/**
+ * 正式站把白底黑字的 JPG 用 CSS 遮罩挖成白字；那招要求圖片主機開跨網域讀取，
+ * 我們的圖片主機沒開，所以改用預先轉好的白字 PNG。Plasmic 裡還存著舊 JPG
+ * （正式站或 Medusa 的網址）時自動換成 WHITE_LOGO。
+ */
+function headerLogoUrl(url: string) {
+  return /cropped-Logo-1[-.]/.test(url) ? WHITE_LOGO : legacyImageUrl(url)
+}
+
 const DEFAULT_BG =
   "linear-gradient(rgba(0,0,0,0.62), rgba(0,0,0,0.28) 65%, rgba(0,0,0,0)), #ffffff"
 
@@ -122,7 +135,7 @@ const ENTRY_STYLE: CSSProperties = {
   textTransform: "none",
 }
 
-// 下拉選單：第一層用 group（滑到項目或選單都保持開）， deeper 用 peer，
+// 下拉選單：第一層用 group、第二層用 group/sub（滑到項目或選單都保持開），
 // 避免上層項目被 hover 時子選單也一起展開。可遞迴到任何深度。
 function MenuPanel({
   items,
@@ -296,16 +309,17 @@ export default function SiteHeader({
         >
           <a
             href={link("/")}
-            className="flex items-center hover:opacity-80"
+            className="relative flex items-center hover:opacity-80"
             data-testid="nav-store-link"
           >
             {logoImage ? (
+              // 頁首底色是深色漸層，Logo 要用白字透明底的 PNG（WHITE_LOGO）。
               // eslint-disable-next-line @next/next/no-img-element
               <img
-                src={legacyImageUrl(logoImage)}
+                src={headerLogoUrl(logoImage)}
                 alt="Neverland"
                 className="h-[40px] w-auto small:h-[var(--logo-h)]"
-                style={{ "--logo-h": `${logoHeight}px`, filter: "invert(1)" } as CSSProperties}
+                style={{ "--logo-h": `${logoHeight}px` } as CSSProperties}
               />
             ) : (
               <span style={{ fontSize: 22, fontWeight: 900, color: "inherit" }}>NEVERLAND</span>
