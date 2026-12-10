@@ -36,9 +36,41 @@ export default function PrivacyPage() {
       <p>
         我們限制個人資料的存取權限，並依法監督受託服務商處理個人資料。您前往其他網站時，請參閱該網站的隱私權政策。
       </p>
-      <h2 className="text-large-semi mt-4">四、Cookie 的使用</h2>
+      <h2 className="text-large-semi mt-4">四、Cookie 與類似技術</h2>
       <p>
-        本網站使用 Cookie 協助完成會員驗證、維持登入狀態及保留購物車。您可以透過瀏覽器設定刪除或封鎖 Cookie。封鎖後，登入或購物車等功能可能無法正常使用。
+        本網站使用 Cookie 協助完成會員驗證、維持登入狀態及保留購物車。我們也會在瀏覽器儲存已送出購買事件的訂單識別碼，以減少同一筆訂單重複計入。
+      </p>
+      <p>
+        本網站也使用以下分析及廣告工具。這些工具可能設定或讀取 Cookie，或透過像素標籤等技術收集頁面網址、裝置與瀏覽器資訊、瀏覽器識別碼及網站互動事件。資料會依各工具的用途傳送給對應的服務商。
+      </p>
+      <ul className="list-disc pl-5 space-y-2">
+        <li>
+          <strong>Google Analytics 4（GA4）</strong>：統計網站流量及使用情形，例如頁面瀏覽、商品瀏覽、加入購物車、開始結帳和訂單成立。
+        </li>
+        <li>
+          <strong>Google Ads</strong>：衡量廣告帶來的購買轉換與成效。依 Google 帳戶及廣告設定，相關資料也可能用於個人化廣告。
+        </li>
+        <li>
+          <strong>Meta Pixel</strong>：將頁面瀏覽、加入購物車、結帳及購買等事件傳送給 Meta，用於衡量 Facebook 和 Instagram 廣告成效及最佳化投放。依廣告及個人設定，相關資料也可能用於再行銷。
+        </li>
+        <li>
+          <strong>Hotjar（Contentsquare）</strong>：分析訪客如何使用頁面，例如點擊、捲動及瀏覽操作。這些互動可用於產生熱圖或操作紀錄，協助改善網站版面與使用體驗。
+        </li>
+      </ul>
+      <p>
+        您可透過瀏覽器設定刪除 Cookie、清除網站儲存資料，或限制第三方 Cookie。封鎖維持網站功能所需的 Cookie，可能影響登入或購物車。各服務的資料處理與選項，請參閱{" "}
+        <a className="underline" href="https://policies.google.com/technologies/partner-sites?hl=zh-TW">
+          Google 資料使用說明
+        </a>
+        {"、"}
+        <a className="underline" href="https://www.facebook.com/privacy/policies/cookies/">
+          Meta Cookie 政策
+        </a>
+        {"、"}
+        <a className="underline" href="https://contentsquare.com/privacy-center/">
+          Contentsquare 隱私權中心
+        </a>
+        。
       </p>
       <h2 className="text-large-semi mt-4">五、您的權利與聯絡方式</h2>
       <p>
