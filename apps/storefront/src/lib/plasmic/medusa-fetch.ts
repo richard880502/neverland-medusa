@@ -180,6 +180,30 @@ export async function fetchLatestProducts(
   return fetchProducts(`order=-created_at&limit=${limit}&offset=${offset}`)
 }
 
+/**
+ * 商品頁的相關商品：同分類優先，無分類時退回最新商品。
+ * 多抓 1 筆再剔除自身，避免剔除後不足 limit 筆。
+ */
+export async function fetchRelatedProducts(
+  productId: string,
+  categoryIds: string[],
+  limit: number
+): Promise<MedusaPlasmicProduct[]> {
+  const parts = [`limit=${limit + 1}`, "is_giftcard=false"]
+
+  if (categoryIds.length > 0) {
+    for (const id of categoryIds) {
+      parts.push(`category_id[]=${encodeURIComponent(id)}`)
+    }
+  } else {
+    parts.push("order=-created_at")
+  }
+
+  const products = await fetchProducts(parts.join("&"))
+
+  return products.filter((p) => p.id !== productId).slice(0, limit)
+}
+
 export type MedusaPlasmicProductPage = {
   products: MedusaPlasmicProduct[]
   count: number
