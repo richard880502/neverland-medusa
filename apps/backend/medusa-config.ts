@@ -208,6 +208,14 @@ module.exports = defineConfig({
             id: "cod",
             options: {},
           },
+          {
+            // 銀行轉帳，完整 id pp_bank-transfer_bank-transfer。不限物流方式；
+            // 訂單成立後由店務確認款項再手動 Capture。帳號資料在後台設定
+            // 的 bank_transfer 群組，不在這裡。
+            resolve: "./src/modules/bank-transfer-payment",
+            id: "bank-transfer",
+            options: {},
+          },
         ],
       },
     },

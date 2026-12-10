@@ -72,6 +72,15 @@ export interface OrderPlacedEmailProps {
   trackOrderUrl?: string
   /** 貨到付款訂單：顯示「取貨付款」說明（workflows/send-order-confirmation.ts 偵測） */
   isCashOnDelivery?: boolean
+  /** 銀行轉帳訂單：匯款資訊與等待收款說明（workflows/send-order-confirmation.ts 組裝）；其他付款方式為 null */
+  bankTransfer?: {
+    account_name: string
+    bank_name: string
+    account_number: string
+    instructions: string
+    notice: string
+    configured: boolean
+  } | null
 }
 
 function formatAmount(amount: number | string | undefined, currencyCode: string): string {
@@ -106,7 +115,12 @@ function formatAddress(address?: OrderPlacedEmailAddress | null): string | null 
   return [name, line, address.phone].filter(Boolean).join(" ・ ")
 }
 
-export function orderPlacedEmail({ order, trackOrderUrl, isCashOnDelivery }: OrderPlacedEmailProps) {
+export function orderPlacedEmail({
+  order,
+  trackOrderUrl,
+  isCashOnDelivery,
+  bankTransfer,
+}: OrderPlacedEmailProps) {
   const items = order.items ?? []
   const customerName = [order.customer?.first_name, order.customer?.last_name]
     .filter(Boolean)
@@ -141,6 +155,11 @@ export function orderPlacedEmail({ order, trackOrderUrl, isCashOnDelivery }: Ord
                 付款方式：<strong>取貨付款</strong>
                 ，請於超商取貨時向店員支付{" "}
                 {formatAmount(order.total, order.currency_code)}
+              </Text>
+            )}
+            {bankTransfer && (
+              <Text style={orderInfoText}>
+                付款方式：<strong>銀行轉帳</strong>（確認收到款項後出貨）
               </Text>
             )}
             {shippingAddressLine && (
@@ -197,6 +216,33 @@ export function orderPlacedEmail({ order, trackOrderUrl, isCashOnDelivery }: Ord
 
           <Hr style={hr} />
 
+          {bankTransfer && (
+            <>
+              <Section style={orderInfoBox}>
+                <Text style={orderInfoText}>
+                  <strong>匯款資訊</strong>
+                </Text>
+                {bankTransfer.configured ? (
+                  <>
+                    <Text style={orderInfoText}>戶名：{bankTransfer.account_name}</Text>
+                    <Text style={orderInfoText}>銀行：{bankTransfer.bank_name}</Text>
+                    <Text style={orderInfoText}>帳號：{bankTransfer.account_number}</Text>
+                  </>
+                ) : (
+                  <Text style={orderInfoText}>
+                    匯款帳號將由客服另行通知，請留意信箱。
+                  </Text>
+                )}
+                <Text style={orderInfoText}>
+                  應匯金額：<strong>{formatAmount(order.total, order.currency_code)}</strong>
+                </Text>
+                <MultilineText text={bankTransfer.instructions} style={orderInfoText} />
+              </Section>
+              <MultilineText text={bankTransfer.notice} style={paragraph} />
+              <Hr style={hr} />
+            </>
+          )}
+
           {trackOrderUrl && (
             <Button style={trackOrderButton} href={trackOrderUrl}>
               查詢訂單狀態
@@ -209,6 +255,27 @@ export function orderPlacedEmail({ order, trackOrderUrl, isCashOnDelivery }: Ord
         </Container>
       </Body>
     </Html>
+  )
+}
+
+/** 把含換行的純文字轉成一行一個 <br /> */
+function MultilineText({
+  text,
+  style,
+}: {
+  text: string
+  style: React.CSSProperties
+}) {
+  const lines = text.split(/\r?\n/)
+  return (
+    <Text style={style}>
+      {lines.map((line, i) => (
+        <React.Fragment key={i}>
+          {i > 0 && <br />}
+          {line}
+        </React.Fragment>
+      ))}
+    </Text>
   )
 }
 

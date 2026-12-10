@@ -23,6 +23,12 @@ import {
 import { useQueryGraphStep } from "@medusajs/medusa/core-flows"
 
 import { isCodOrder } from "../modules/cod-payment/lib/is-cod-order"
+import { isBankTransferOrder } from "../modules/bank-transfer-payment/lib/is-bank-transfer-order"
+import {
+  getBankTransferInfo,
+  type BankTransferInfo,
+} from "../modules/bank-transfer-payment/lib/get-bank-transfer-info"
+import { BANK_TRANSFER_ORDER_NOTICE } from "../modules/bank-transfer-payment/lib/constants"
 import { sendNotificationStep } from "./steps/send-notification"
 
 // 貨到付款（pp_cod_cod）訂單的信要寫「取貨付款」，不是付款說明
@@ -30,6 +36,21 @@ const detectCodOrderStep = createStep(
   "detect-cod-order-for-confirmation",
   async (input: { id: string }, { container }) =>
     new StepResponse(await isCodOrder(container, input.id))
+)
+
+// 銀行轉帳訂單的信要附匯款資訊（戶名／銀行／帳號）與等待收款的說明；
+// 不是銀行轉帳就回 null
+const loadBankTransferStep = createStep(
+  "load-bank-transfer",
+  async (input: { id: string }, { container }) => {
+    if (!(await isBankTransferOrder(container, input.id))) {
+      return new StepResponse<
+        (BankTransferInfo & { notice: string }) | null
+      >(null)
+    }
+    const info = await getBankTransferInfo(container)
+    return new StepResponse({ ...info, notice: BANK_TRANSFER_ORDER_NOTICE })
+  }
 )
 
 type WorkflowInput = {
@@ -64,6 +85,7 @@ export const sendOrderConfirmationWorkflow = createWorkflow(
     })
 
     const isCashOnDelivery = detectCodOrderStep({ id })
+    const bankTransfer = loadBankTransferStep({ id })
 
     // 訪客訂單查詢頁（[medusa_order_status]，2026-09-08 新增）的網址組合邏輯
     // 集中在這裡，不要直接寫在下面 sendNotificationStep 呼叫裡——跟
@@ -96,6 +118,7 @@ export const sendOrderConfirmationWorkflow = createWorkflow(
               order: emailData.order,
               trackOrderUrl: emailData.trackOrderUrl,
               isCashOnDelivery,
+              bankTransfer,
             },
           },
         ])
