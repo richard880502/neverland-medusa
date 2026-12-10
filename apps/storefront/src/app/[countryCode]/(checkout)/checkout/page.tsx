@@ -6,17 +6,21 @@ import CheckoutSummary from "@modules/checkout/templates/checkout-summary"
 import TrackBeginCheckout from "@modules/tracking/components/track-begin-checkout"
 import { lineItemToTrackItem } from "@lib/tracking/items"
 import { Metadata } from "next"
-import { notFound } from "next/navigation"
+import { redirect } from "next/navigation"
 
 export const metadata: Metadata = {
   title: "結帳 - Neverland",
 }
 
-export default async function Checkout() {
+export default async function Checkout(props: {
+  params: Promise<{ countryCode: string }>
+}) {
+  const { countryCode } = await props.params
   const cart = await retrieveCart()
 
-  if (!cart) {
-    return notFound()
+  // 照 WooCommerce：沒有購物車或購物車是空的，結帳頁導回購物車（舊網址 /checkout/ 也會走到這裡）
+  if (!cart || !cart.items?.length) {
+    redirect(`/${countryCode}/cart`)
   }
 
   const customer = await retrieveCustomer()
