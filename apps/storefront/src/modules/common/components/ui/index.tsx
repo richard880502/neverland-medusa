@@ -82,11 +82,11 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
         ref={ref}
         disabled={disabled || isLoading}
         className={clsx(
-          "inline-flex gap-2 items-center justify-center font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50",
-          variant === "primary" && "rounded-none bg-ink text-white hover:bg-[#13aff0]",
+          "inline-flex gap-2 items-center justify-center rounded-rounded font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50",
+          variant === "primary" && "bg-ink text-white hover:bg-[#13aff0]",
           variant === "secondary" &&
-            "rounded-md bg-white text-black border border-gray-200 hover:bg-gray-50",
-          variant === "transparent" && "rounded-md bg-transparent hover:bg-gray-100",
+            "bg-white text-black border border-gray-200 hover:bg-gray-50",
+          variant === "transparent" && "bg-transparent hover:bg-gray-100",
           size === "small" && "h-8 px-3 text-sm",
           size === "medium" && "h-10 px-4",
           size === "large" && "h-12 px-6 text-lg",
@@ -178,7 +178,7 @@ export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(
       <button
         ref={ref}
         className={clsx(
-          "inline-flex items-center justify-center rounded-md p-2 hover:bg-gray-100 transition-colors focus-visible:outline-none focus-visible:ring-2",
+          "inline-flex items-center justify-center rounded-rounded p-2 hover:bg-gray-100 transition-colors focus-visible:outline-none focus-visible:ring-2",
           className
         )}
         {...props}

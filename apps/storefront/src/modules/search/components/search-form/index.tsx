@@ -31,7 +31,7 @@ const SearchForm = ({ countryCode, defaultValue, className }: SearchFormProps) =
     />
     <button
       type="submit"
-      className="h-10 px-5 bg-[#53565a] text-white text-[12px] font-semibold hover:bg-[#333]"
+      className="h-10 rounded-rounded px-5 bg-[#53565a] text-white text-[12px] font-semibold hover:bg-[#333]"
     >
       搜尋
     </button>

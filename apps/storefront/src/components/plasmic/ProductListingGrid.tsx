@@ -123,7 +123,6 @@ export default function ProductListingGrid({
     width: 34,
     height: 34,
     border: "1px solid #e6e6e6",
-    borderRadius: 0,
     fontSize: 13,
     lineHeight: "32px",
     background: active ? "#333" : "#ffffff",
@@ -268,6 +267,7 @@ export default function ProductListingGrid({
               <button
                 type="button"
                 aria-label="上一頁"
+                className="rounded-rounded"
                 disabled={currentPage <= 1}
                 onClick={() => changePage(currentPage - 1)}
                 style={{
@@ -291,6 +291,7 @@ export default function ProductListingGrid({
                   <button
                     key={item}
                     type="button"
+                    className="rounded-rounded"
                     onClick={() => changePage(item)}
                     style={{ ...pageButtonStyle(item === currentPage), cursor: "pointer" }}
                   >
@@ -301,6 +302,7 @@ export default function ProductListingGrid({
               <button
                 type="button"
                 aria-label="下一頁"
+                className="rounded-rounded"
                 disabled={currentPage >= totalPages}
                 onClick={() => changePage(currentPage + 1)}
                 style={{

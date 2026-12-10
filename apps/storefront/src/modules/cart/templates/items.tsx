@@ -100,7 +100,7 @@ const ItemsTemplate = ({ cart }: ItemsTemplateProps) => {
           <button
             type="submit"
             disabled={isApplying || code.trim() === ""}
-            className="h-[34px] bg-[#53565a] px-5 text-[12px] font-semibold text-white hover:bg-[#333] disabled:bg-[#aaaaaa]"
+            className="h-[34px] rounded-rounded bg-[#53565a] px-5 text-[12px] font-semibold text-white hover:bg-[#333] disabled:bg-[#aaaaaa]"
             data-testid="coupon-apply-button"
           >
             使用折價券

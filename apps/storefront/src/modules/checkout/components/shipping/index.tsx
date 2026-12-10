@@ -244,7 +244,7 @@ const Shipping: React.FC<ShippingProps> = ({
                           value={option.id}
                           data-testid="delivery-option-radio"
                           className={clx(
-                            "flex items-center justify-between text-small-regular cursor-pointer py-4 border rounded-none px-8 mb-2 hover:shadow-borders-interactive-with-active",
+                            "flex items-center justify-between text-small-regular cursor-pointer py-4 border rounded-rounded px-8 mb-2 hover:shadow-borders-interactive-with-active",
                             { "border-ui-border-interactive": isChosen }
                           )}
                         >

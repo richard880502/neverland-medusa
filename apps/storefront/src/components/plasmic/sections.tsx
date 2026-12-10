@@ -174,7 +174,7 @@ export function HeroSection({
                   )}
                   {label && (
                     <span
-                      className="px-11 py-4 text-[12px] font-semibold uppercase tracking-[0.16em]"
+                      className="rounded-rounded px-11 py-4 text-[12px] font-semibold uppercase tracking-[0.16em]"
                       style={{
                         background: buttonBackground,
                         color: buttonTextColor,
