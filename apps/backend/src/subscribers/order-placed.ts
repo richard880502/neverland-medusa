@@ -1,4 +1,9 @@
-import type { IPaymentModuleService, Logger, RemoteQueryFunction } from "@medusajs/framework/types"
+import type {
+  INotificationModuleService,
+  IPaymentModuleService,
+  Logger,
+  RemoteQueryFunction,
+} from "@medusajs/framework/types"
 import type { SubscriberArgs, SubscriberConfig } from "@medusajs/framework"
 import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils"
 
@@ -46,9 +51,34 @@ export default async function orderPlacedHandler({
 
   // 兩封信（訂單確認／請完成付款）都要顯示對外編號，在分流之前先確保
   // 訂單已經有這組編號。
-  await assignOrderCodeWorkflow(container).run({
+  const { result: orderCode } = await assignOrderCodeWorkflow(container).run({
     input: { id: data.id },
   })
+
+  // 先寫入後台鈴鐺，避免管理員郵件的 SMTP 連線拖延站內通知。
+  try {
+    const notifications = container.resolve<INotificationModuleService>(Modules.NOTIFICATION)
+    await notifications.createNotifications({
+      to: "",
+      channel: "feed",
+      template: "admin-ui",
+      trigger_type: "order.placed",
+      resource_id: data.id,
+      resource_type: "order",
+      idempotency_key: `new-order-feed:${data.id}`,
+      data: {
+        title: "新訂單成立",
+        description: `訂單 ${orderCode} 已成立，可用此編號在後台訂單列表搜尋。`,
+      },
+    })
+  } catch (error) {
+    const logger = container.resolve<Logger>(ContainerRegistrationKeys.LOGGER)
+    logger.warn(
+      `[order-placed] 推送新訂單後台通知失敗（order ${data.id}）：${
+        error instanceof Error ? error.message : String(error)
+      }`
+    )
+  }
 
   const { data: orderPaymentCollections } = await query.graph({
     entity: "order_payment_collection",
