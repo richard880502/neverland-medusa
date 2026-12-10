@@ -17,13 +17,6 @@ export type AccountPopoverProps = {
   link: (href: string) => string
 }
 
-/** 登入 action 的回傳狀態 */
-type LoginState =
-  | null
-  | { state: "error"; error: string }
-  | { state: "verification_required"; email: string }
-  | { state: "success" }
-
 /** 送出按鈕：用 useFormStatus 顯示 pending */
 function SubmitButton() {
   const { pending } = useFormStatus()
@@ -45,7 +38,7 @@ export default function AccountPopover(props: AccountPopoverProps) {
 
   // undefined = 載入中、null = 未登入
   const [summary, setSummary] = useState<AccountSummary | null | undefined>(
-    undefined,
+    undefined
   )
   const [reloadKey, setReloadKey] = useState(0)
   const [signingOut, setSigningOut] = useState(false)

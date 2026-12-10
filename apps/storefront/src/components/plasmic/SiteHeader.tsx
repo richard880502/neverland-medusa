@@ -2,8 +2,10 @@
 
 import { useEffect, useState } from "react"
 import type { CSSProperties } from "react"
+import type React from "react"
 import { usePathname } from "next/navigation"
 import CartDropdown from "@modules/layout/components/cart-dropdown"
+import AccountPopover from "./AccountPopover"
 import { FULL_BLEED, inter, useCountryPrefix } from "./shared"
 import { legacyImageUrl } from "@lib/util/legacy-image-url"
 
@@ -116,8 +118,26 @@ export const DEFAULT_MENU: HeaderMenuItem[] = [
   { label: "ACCOUNT", href: "/account" },
 ]
 
+/** 選單裡連到會員頁的項目改成打開浮動視窗（Plasmic 選單資料裡的 href 是 /account） */
+function isAccountItem(item: HeaderMenuItem) {
+  return item.href.replace(/\/+$/, "") === "/account" && !item.children?.length
+}
+
+/** 按住 Ctrl／Cmd／Shift 或中鍵時照原本連結開新分頁，不打開視窗 */
+function isPlainClick(e: React.MouseEvent) {
+  return e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey
+}
+
 const SearchIcon = ({ size = 16 }: { size?: number }) => (
-  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+  <svg
+    width={size}
+    height={size}
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    aria-hidden
+  >
     <circle cx="11" cy="11" r="7" />
     <path d="m20 20-3.5-3.5" strokeLinecap="round" />
   </svg>
@@ -174,25 +194,41 @@ function MenuPanel({
           ? "absolute hidden group-hover:block group-focus-within:block"
           : "absolute hidden group-hover/sub:block group-focus-within/sub:block"
       }
-      style={{ ...PANEL_STYLE, top: level === 0 ? "100%" : -3, left: level === 0 ? 0 : "100%" }}
+      style={{
+        ...PANEL_STYLE,
+        top: level === 0 ? "100%" : -3,
+        left: level === 0 ? 0 : "100%",
+      }}
     >
       {items.map((item, i) => {
         const kids = item.children ?? []
         return (
-          <li key={i} className={kids.length > 0 ? "relative group/sub" : undefined}>
+          <li
+            key={i}
+            className={kids.length > 0 ? "relative group/sub" : undefined}
+          >
             <a
               href={link(item.href)}
               className="block no-underline hover:bg-[#f7f7f7]"
-              style={{ ...ENTRY_STYLE, borderBottom: i === items.length - 1 ? undefined : "1px solid #f1f1f1" }}
+              style={{
+                ...ENTRY_STYLE,
+                borderBottom:
+                  i === items.length - 1 ? undefined : "1px solid #f1f1f1",
+              }}
             >
               {item.label}
               {item.sublabel ? (
-                <span className="block" style={{ fontSize: 12, color: "#777", marginTop: 8 }}>
+                <span
+                  className="block"
+                  style={{ fontSize: 12, color: "#777", marginTop: 8 }}
+                >
                   {item.sublabel}
                 </span>
               ) : null}
             </a>
-            {kids.length > 0 ? <MenuPanel items={kids} level={level + 1} link={link} /> : null}
+            {kids.length > 0 ? (
+              <MenuPanel items={kids} level={level + 1} link={link} />
+            ) : null}
           </li>
         )
       })}
@@ -208,6 +244,7 @@ function MobileMenuList({
   openLabels,
   onToggle,
   onNavigate,
+  onAccount,
 }: {
   items: HeaderMenuItem[]
   depth: number
@@ -215,6 +252,7 @@ function MobileMenuList({
   openLabels: string[]
   onToggle: (label: string) => void
   onNavigate: () => void
+  onAccount: () => void
 }) {
   return (
     <ul>
@@ -225,11 +263,20 @@ function MobileMenuList({
           <li key={i} style={{ paddingLeft: depth * 16 }}>
             <div
               className="flex items-center justify-between"
-              style={depth === 0 ? { borderBottom: "1px solid #eee" } : undefined}
+              style={
+                depth === 0 ? { borderBottom: "1px solid #eee" } : undefined
+              }
             >
               <a
                 href={link(item.href)}
-                onClick={onNavigate}
+                onClick={(e) => {
+                  if (isAccountItem(item) && isPlainClick(e)) {
+                    e.preventDefault()
+                    onAccount()
+                    return
+                  }
+                  onNavigate()
+                }}
                 className="block flex-1 uppercase"
                 style={{
                   padding: depth === 0 ? "12px 0" : "10px 0",
@@ -260,6 +307,7 @@ function MobileMenuList({
                 openLabels={openLabels}
                 onToggle={onToggle}
                 onNavigate={onNavigate}
+                onAccount={onAccount}
               />
             ) : null}
           </li>
@@ -308,15 +356,22 @@ export default function SiteHeader({
   const logoSrc = inner
     ? legacyImageUrl(innerLogoImage)
     : logoImage
-      ? headerLogoUrl(logoImage)
-      : undefined
+    ? headerLogoUrl(logoImage)
+    : undefined
   const logoH = inner && scrolled ? innerScrolledLogoHeight : logoHeight
   const [menuOpen, setMenuOpen] = useState(false)
   const [openLabels, setOpenLabels] = useState<string[]>([])
+  // 會員浮動視窗：桌機掛在 ACCOUNT 項目下，手機從底部滑出（各自一個，避免手機版被隱藏的選單擋住）
+  const [accountOpen, setAccountOpen] = useState<"desktop" | "mobile" | null>(
+    null
+  )
+  const closeAccount = () => setAccountOpen(null)
 
   // menu 是空陣列時退回舊的 navLinks
   const items: HeaderMenuItem[] =
-    menu.length > 0 ? menu : navLinks.map((l) => ({ label: l.label, href: l.href }))
+    menu.length > 0
+      ? menu
+      : navLinks.map((l) => ({ label: l.label, href: l.href }))
 
   const closeMenu = () => {
     setMenuOpen(false)
@@ -348,7 +403,8 @@ export default function SiteHeader({
           background: barBackground,
           color: barColor,
           borderBottom: showBorder ? "1px solid rgba(0,0,0,0.08)" : undefined,
-          boxShadow: inner && scrolled ? "0 2px 6px rgba(0,0,0,0.08)" : undefined,
+          boxShadow:
+            inner && scrolled ? "0 2px 6px rgba(0,0,0,0.08)" : undefined,
         }}
       >
         <div
@@ -370,7 +426,9 @@ export default function SiteHeader({
                 style={{ "--logo-h": `${logoH}px` } as CSSProperties}
               />
             ) : (
-              <span style={{ fontSize: 22, fontWeight: 900, color: "inherit" }}>NEVERLAND</span>
+              <span style={{ fontSize: 22, fontWeight: 900, color: "inherit" }}>
+                NEVERLAND
+              </span>
             )}
           </a>
 
@@ -378,10 +436,27 @@ export default function SiteHeader({
             <ul className="hidden small:flex items-center">
               {items.map((item, i) => {
                 const kids = item.children ?? []
+                const account = isAccountItem(item)
                 return (
                   <li key={i} className="group relative">
                     <a
                       href={link(item.href)}
+                      onClick={
+                        account
+                          ? (e) => {
+                              if (!isPlainClick(e)) return
+                              e.preventDefault()
+                              setAccountOpen((v) =>
+                                v === "desktop" ? null : "desktop"
+                              )
+                            }
+                          : undefined
+                      }
+                      aria-haspopup={account ? "dialog" : undefined}
+                      aria-expanded={
+                        account ? accountOpen === "desktop" : undefined
+                      }
+                      data-testid={account ? "nav-account-button" : undefined}
                       className="flex items-center uppercase no-underline transition-opacity hover:opacity-70"
                       style={{
                         fontSize: navFontSize,
@@ -394,7 +469,16 @@ export default function SiteHeader({
                       {item.label}
                       {kids.length > 0 ? <ChevronDown /> : null}
                     </a>
-                    {kids.length > 0 ? <MenuPanel items={kids} level={0} link={link} /> : null}
+                    {kids.length > 0 ? (
+                      <MenuPanel items={kids} level={0} link={link} />
+                    ) : null}
+                    {account ? (
+                      <AccountPopover
+                        open={accountOpen === "desktop"}
+                        onClose={closeAccount}
+                        link={link}
+                      />
+                    ) : null}
                   </li>
                 )
               })}
@@ -428,7 +512,11 @@ export default function SiteHeader({
         {menuOpen && (
           <div
             className="small:hidden absolute inset-x-0 top-full z-50 shadow-lg"
-            style={{ background: "#fff", color: "#222", padding: "8px 20px 16px" }}
+            style={{
+              background: "#fff",
+              color: "#222",
+              padding: "8px 20px 16px",
+            }}
           >
             <MobileMenuList
               items={items}
@@ -437,10 +525,16 @@ export default function SiteHeader({
               openLabels={openLabels}
               onToggle={(label) =>
                 setOpenLabels((cur) =>
-                  cur.includes(label) ? cur.filter((l) => l !== label) : [...cur, label]
+                  cur.includes(label)
+                    ? cur.filter((l) => l !== label)
+                    : [...cur, label]
                 )
               }
               onNavigate={closeMenu}
+              onAccount={() => {
+                closeMenu()
+                setAccountOpen("mobile")
+              }}
             />
             <a
               href={link("/search")}
@@ -453,6 +547,13 @@ export default function SiteHeader({
           </div>
         )}
       </header>
+      <div className="small:hidden">
+        <AccountPopover
+          open={accountOpen === "mobile"}
+          onClose={closeAccount}
+          link={link}
+        />
+      </div>
     </div>
   )
 }

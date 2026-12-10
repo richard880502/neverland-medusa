@@ -68,6 +68,30 @@ export const retrieveCustomer =
       .catch(() => null)
   }
 
+export type AccountSummary = { name: string; email: string }
+
+/**
+ * 頁首會員浮動視窗用：只回傳顯示需要的姓名與 Email，沒登入回 null。
+ * 頁首是 client component，不能直接讀 httpOnly 的登入 cookie。
+ */
+export async function getAccountSummary(): Promise<AccountSummary | null> {
+  const customer = await retrieveCustomer().catch(() => null)
+  if (!customer) return null
+  return {
+    name: `${customer.last_name ?? ""}${customer.first_name ?? ""}`.trim(),
+    email: customer.email,
+  }
+}
+
+/** 浮動視窗的登出：跟 signout 一樣清掉登入與購物車，但不導頁（由視窗自己重新整理） */
+export async function signoutInPlace(): Promise<void> {
+  await sdk.auth.logout().catch(() => undefined)
+  await removeAuthToken()
+  revalidateTag(await getCacheTag("customers"), { expire: 0 })
+  await removeCartId()
+  revalidateTag(await getCacheTag("carts"), { expire: 0 })
+}
+
 export const updateCustomer = async (body: HttpTypes.StoreUpdateCustomer) => {
   const headers = {
     ...(await getAuthHeaders()),
