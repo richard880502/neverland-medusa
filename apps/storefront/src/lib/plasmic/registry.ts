@@ -12,6 +12,7 @@ import {
   ProductTitlePriceBlock,
 } from "../../components/plasmic/product/ProductBlocks"
 import RelatedProductsBlock from "../../components/plasmic/product/RelatedProductsBlock"
+import ProductPageLayout from "../../components/plasmic/product/ProductPageLayout"
 import {
   AnnouncementBar,
   HeroSection,
@@ -444,6 +445,25 @@ export const PLASMIC_REGISTRY: PlasmicRegistration[] = [
             "只影響 Studio 畫布要預覽哪個商品（商品網址最後一段）；正式網站會自動換成顧客正在看的商品",
         },
         children: { type: "slot" },
+      },
+    },
+  },
+  {
+    component: ProductPageLayout,
+    meta: {
+      name: "ProductPageLayout",
+      displayName: "商品頁版面（左圖右文）",
+      importPath: "../../components/plasmic/product/ProductPageLayout",
+      props: {
+        gallery: { type: "slot", displayName: "左欄（圖片）" },
+        summary: { type: "slot", displayName: "右欄（標題、規格…）" },
+        below: { type: "slot", displayName: "下方（描述、相關商品）" },
+        maxWidth: num("內容最大寬度", 1040),
+        galleryWidth: num("左欄寬度（桌機）", 468),
+        summaryWidth: num("右欄寬度（桌機）", 416),
+        paddingTop: num("上方留白", 50),
+        paddingBottom: num("下方留白", 80),
+        belowGap: num("下方區塊間距", 60),
       },
     },
   },
