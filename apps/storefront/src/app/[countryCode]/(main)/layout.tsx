@@ -6,6 +6,7 @@ import { getBaseURL } from "@lib/util/env"
 import CartMismatchBanner from "@modules/layout/components/cart-mismatch-banner"
 import Footer from "@modules/layout/templates/footer"
 import Nav from "@modules/layout/templates/nav"
+import Tracking from "@modules/tracking/components/tracking"
 import { PLASMIC } from "@lib/plasmic/plasmic-init"
 import PlasmicClientRoot from "../../../components/plasmic/PlasmicClientRoot"
 import HeaderShell from "../../../components/plasmic/HeaderShell"
@@ -28,6 +29,7 @@ export default async function PageLayout(props: { children: React.ReactNode }) {
 
   return (
     <>
+      <Tracking />
       {headerData ? (
         <HeaderShell>
           <PlasmicClientRoot prefetchedData={headerData} componentName="Header" />

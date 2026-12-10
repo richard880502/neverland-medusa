@@ -11,6 +11,8 @@ import PaymentDetails from "@modules/order/components/payment-details"
 import EcpayPaymentInfo from "@modules/order/components/ecpay-payment-info"
 import type { EcpayOrderSummary } from "@lib/data/ecpay"
 import { HttpTypes } from "@medusajs/types"
+import TrackPurchase from "@modules/tracking/components/track-purchase"
+import { orderToPurchaseData } from "@lib/tracking/items"
 
 type OrderCompletedTemplateProps = {
   order: HttpTypes.StoreOrder
@@ -29,6 +31,7 @@ export default async function OrderCompletedTemplate({
   return (
     <div className="py-6 min-h-[calc(100vh-64px)]">
       <div className="content-container flex flex-col justify-center items-center gap-y-10 max-w-4xl h-full w-full">
+        <TrackPurchase data={orderToPurchaseData(order)} />
         {isOnboarding && <OnboardingCta orderId={order.id} />}
         <div
           className="flex flex-col gap-4 max-w-4xl h-full bg-white w-full py-10"

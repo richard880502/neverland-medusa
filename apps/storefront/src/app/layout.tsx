@@ -1,4 +1,8 @@
 import { getBaseURL } from "@lib/util/env"
+import {
+  FACEBOOK_DOMAIN_VERIFICATION,
+  GOOGLE_SITE_VERIFICATION,
+} from "@lib/tracking/config"
 import { Metadata } from "next"
 import localFont from "next/font/local"
 import "styles/globals.css"
@@ -16,6 +20,11 @@ const openSans = localFont({
 
 export const metadata: Metadata = {
   metadataBase: new URL(getBaseURL()),
+  // 網站擁有權驗證（跟正式站相同）
+  verification: {
+    google: GOOGLE_SITE_VERIFICATION,
+    other: { "facebook-domain-verification": FACEBOOK_DOMAIN_VERIFICATION },
+  },
 }
 
 export default function RootLayout(props: { children: React.ReactNode }) {
