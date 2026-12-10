@@ -66,3 +66,23 @@ export function isCvsAddress(
 ): boolean {
   return !!address && !(address.address_1 ?? "").trim()
 }
+
+/**
+ * 外島（連江 209–212、澎湖 880–885、金門 890–894／896、綠島／蘭嶼 951–952）。
+ * 外島的郵局宅配一律 NT$220、不適用滿額免運。這裡只用來顯示提示；
+ * 實際可選的運送選項與運費一律由後端依同一份郵遞區號規則決定
+ * （apps/backend/src/lib/outlying-island.ts），兩邊清單要一致。
+ */
+const OUTLYING_ISLAND_POSTAL_CODES = new Set([
+  "209", "210", "211", "212",
+  "880", "881", "882", "883", "884", "885",
+  "890", "891", "892", "893", "894", "896",
+  "951", "952",
+])
+
+export function isOutlyingIslandPostalCode(
+  postalCode?: string | null
+): boolean {
+  const digits = String(postalCode ?? "").replace(/\D/g, "")
+  return digits.length >= 3 && OUTLYING_ISLAND_POSTAL_CODES.has(digits.slice(0, 3))
+}
