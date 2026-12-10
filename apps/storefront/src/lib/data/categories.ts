@@ -1,6 +1,7 @@
 import { sdk } from "@lib/config"
 import { HttpTypes } from "@medusajs/types"
 import { getCacheOptions } from "./cookies"
+import { decodeHandleSegments } from "@lib/util/decode-handle"
 
 export const listCategories = async (query?: Record<string, unknown>) => {
   const next = {
@@ -27,7 +28,7 @@ export const listCategories = async (query?: Record<string, unknown>) => {
 }
 
 export const getCategoryByHandle = async (categoryHandle: string[]) => {
-  const handle = `${categoryHandle.join("/")}`
+  const handle = decodeHandleSegments(categoryHandle).join("/")
 
   const next = {
     ...(await getCacheOptions("categories")),
@@ -38,7 +39,7 @@ export const getCategoryByHandle = async (categoryHandle: string[]) => {
       `/store/product-categories`,
       {
         query: {
-          fields: "*category_children, *products",
+          fields: "*category_children, *products, +metadata",
           handle,
         },
         next,

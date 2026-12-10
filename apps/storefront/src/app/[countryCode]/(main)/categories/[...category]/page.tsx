@@ -26,7 +26,12 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
     const productCategory = await getCategoryByHandle(params.category)
 
     const origin = await getSiteOrigin()
-    const title = productCategory.name + " | Neverland"
+    // 正式站分類頁的 <title> 就是頁面大標（存在 metadata.page_title）
+    const pageTitle = productCategory.metadata?.page_title
+    const title =
+      typeof pageTitle === "string" && pageTitle
+        ? pageTitle
+        : productCategory.name + " | Neverland"
 
     const description = productCategory.description ?? `${title} category.`
 
