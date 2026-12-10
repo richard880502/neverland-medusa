@@ -18,7 +18,13 @@ COPY apps/backend apps/backend
 RUN NODE_ENV=development npm run build --workspace=@dtc/backend
 
 WORKDIR /app/apps/backend/.medusa/server
-RUN npm install --omit=dev
+# Same cache and retries as npm ci above: almost every package is already in
+# the cache from that step, so this rarely needs the network. Without them a
+# slow registry left this step hanging for 10+ minutes (2026-12-10).
+RUN --mount=type=cache,target=/root/.npm \
+    npm install --omit=dev --prefer-offline \
+      --fetch-retries=6 --fetch-retry-mintimeout=20000 \
+      --fetch-retry-maxtimeout=120000 --fetch-timeout=600000
 
 FROM mirror.gcr.io/library/node:20-bookworm-slim AS runtime
 
