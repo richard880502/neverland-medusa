@@ -159,6 +159,21 @@ export const PLASMIC_REGISTRY: PlasmicRegistration[] = [
           "https://staging-media.neverland-shop.com/neverland-products-staging/cropped-Logo-1-01M9ER0Q5HA6GT31Q71TAZTY4Y.jpg"
         ),
         innerScrolledLogoHeight: num("其他頁往下捲時 Logo 高度", 28),
+        iconOrder: {
+          type: "choice",
+          displayName: "右側項目順序（桌機）",
+          description:
+            "ACCOUNT、購物車、搜尋的排列順序。ACCOUNT 的文字沿用選單裡網址是 /account 的項目；手機版不受影響",
+          options: [
+            { value: "account-cart-search", label: "ACCOUNT → 購物車 → 搜尋" },
+            { value: "account-search-cart", label: "ACCOUNT → 搜尋 → 購物車" },
+            { value: "cart-account-search", label: "購物車 → ACCOUNT → 搜尋" },
+            { value: "cart-search-account", label: "購物車 → 搜尋 → ACCOUNT" },
+            { value: "search-account-cart", label: "搜尋 → ACCOUNT → 購物車" },
+            { value: "search-cart-account", label: "搜尋 → 購物車 → ACCOUNT" },
+          ],
+          defaultValue: "account-cart-search",
+        },
       },
     },
   },
