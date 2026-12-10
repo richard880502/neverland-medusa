@@ -1,12 +1,20 @@
 "use client"
 
 import { useState } from "react"
+import type { CSSProperties } from "react"
 import CartDropdown from "@modules/layout/components/cart-dropdown"
-import { AnnouncementBar } from "./sections"
-import { FULL_BLEED, INK, inter, useCountryPrefix } from "./shared"
+import { FULL_BLEED, inter, useCountryPrefix } from "./shared"
 import { legacyImageUrl } from "@lib/util/legacy-image-url"
 
 export type HeaderLink = { label: string; href: string }
+
+export type HeaderMenuItem = {
+  label: string
+  /** 下拉選單裡 label 下方的第二行小字，例如「上衣」 */
+  sublabel?: string
+  href: string
+  children?: HeaderMenuItem[]
+}
 
 export type SiteHeaderProps = {
   showAnnouncement?: boolean
@@ -14,7 +22,10 @@ export type SiteHeaderProps = {
   announcementBackground?: string
   announcementTextColor?: string
   announcementFontSize?: number
+  /** 保留給舊的 Plasmic 資料；公告改成靜態列後不再使用 */
   announcementSpeedSeconds?: number
+  menu?: HeaderMenuItem[]
+  /** 舊資料，只有 menu 是空陣列時才用 */
   navLinks?: HeaderLink[]
   navFontSize?: number
   logoImage?: string
@@ -24,82 +35,269 @@ export type SiteHeaderProps = {
   showBorder?: boolean
 }
 
-const SearchIcon = () => (
-  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+const DEFAULT_BG =
+  "linear-gradient(rgba(0,0,0,0.62), rgba(0,0,0,0.28) 65%, rgba(0,0,0,0)), #ffffff"
+
+export const DEFAULT_MENU: HeaderMenuItem[] = [
+  { label: "SALE", href: "/categories/期間sale" },
+  {
+    label: "SHOP ALL",
+    href: "/store",
+    children: [
+      { label: "TOPS", sublabel: "上衣", href: "/categories/top" },
+      { label: "BOTTOMS", sublabel: "下身", href: "/categories/bottoms" },
+      { label: "ACCESSORIES", href: "/categories/accessory" },
+      { label: "OUTERWEAR", href: "/categories/outerwears" },
+      { label: "OTHERS", href: "/categories/nl-others" },
+    ],
+  },
+  {
+    label: "NEVERLAND",
+    href: "/categories/neverland",
+    children: [
+      { label: "NL – ALL", href: "/categories/neverland" },
+      { label: "NL – TOPS", href: "/categories/nl-top" },
+      { label: "NL – BOTTOMS", href: "/categories/nl-bottoms" },
+      { label: "NL – OUTERWEAR", href: "/categories/nl-outerwears" },
+      { label: "NL – ACCESSORIES", href: "/categories/nl-accessory" },
+      { label: "NL – OTHERS", href: "/categories/nl-others" },
+    ],
+  },
+  {
+    label: "SELECT",
+    href: "/categories/select",
+    children: [
+      {
+        label: "Shao",
+        href: "/categories/shao",
+        children: [
+          { label: "SHAO – ALL", href: "/categories/shao" },
+          { label: "SHAO – BOTTOMS", href: "/categories/shao-bottoms" },
+          { label: "SHAO – OUTERWEAR", href: "/categories/shao-outerwears" },
+        ],
+      },
+    ],
+  },
+  { label: "CONTACT", href: "/contact" },
+  { label: "ACCOUNT", href: "/account" },
+]
+
+const SearchIcon = ({ size = 16 }: { size?: number }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
     <circle cx="11" cy="11" r="7" />
     <path d="m20 20-3.5-3.5" strokeLinecap="round" />
   </svg>
 )
 
-const AccountIcon = () => (
-  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
-    <circle cx="12" cy="8" r="4" />
-    <path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7" strokeLinecap="round" />
+const ChevronDown = () => (
+  <svg
+    width="10"
+    height="10"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2.5"
+    style={{ marginLeft: 6 }}
+    aria-hidden
+  >
+    <path d="m6 9 6 6 6-6" strokeLinecap="round" strokeLinejoin="round" />
   </svg>
 )
+
+const PANEL_STYLE: CSSProperties = {
+  width: 161,
+  background: "#fff",
+  borderTop: "3px solid #e5e5e5",
+  boxShadow: "0 8px 22px rgba(0,0,0,0.08)",
+  zIndex: 50,
+}
+
+const ENTRY_STYLE: CSSProperties = {
+  padding: "12px 15px",
+  fontSize: 12,
+  fontFamily: '"Open Sans", Arial, sans-serif',
+  color: "#333",
+  letterSpacing: "0.24px",
+  lineHeight: 1.2,
+  textTransform: "none",
+}
+
+// 下拉選單：第一層用 group（滑到項目或選單都保持開）， deeper 用 peer，
+// 避免上層項目被 hover 時子選單也一起展開。可遞迴到任何深度。
+function MenuPanel({
+  items,
+  level,
+  link,
+}: {
+  items: HeaderMenuItem[]
+  level: number
+  link: (href: string) => string
+}) {
+  return (
+    <ul
+      className={
+        level === 0
+          ? "absolute hidden group-hover:block group-focus-within:block"
+          : "absolute hidden peer-hover:block peer-focus-within:block hover:block"
+      }
+      style={{ ...PANEL_STYLE, top: level === 0 ? "100%" : -3, left: level === 0 ? 0 : "100%" }}
+    >
+      {items.map((item, i) => {
+        const kids = item.children ?? []
+        return (
+          <li key={i} className={kids.length > 0 ? "relative" : undefined}>
+            <a
+              href={link(item.href)}
+              className={
+                kids.length > 0
+                  ? "peer block no-underline hover:bg-[#f7f7f7]"
+                  : "block no-underline hover:bg-[#f7f7f7]"
+              }
+              style={{ ...ENTRY_STYLE, borderBottom: i === items.length - 1 ? undefined : "1px solid #f1f1f1" }}
+            >
+              {item.label}
+              {item.sublabel ? (
+                <span className="block" style={{ fontSize: 12, color: "#777", marginTop: 8 }}>
+                  {item.sublabel}
+                </span>
+              ) : null}
+            </a>
+            {kids.length > 0 ? <MenuPanel items={kids} level={level + 1} link={link} /> : null}
+          </li>
+        )
+      })}
+    </ul>
+  )
+}
+
+// 手機選單樹：同一時間只展開一個項目， deeper 再往內缩排
+function MobileMenuList({
+  items,
+  depth,
+  link,
+  openLabel,
+  onToggle,
+  onNavigate,
+}: {
+  items: HeaderMenuItem[]
+  depth: number
+  link: (href: string) => string
+  openLabel: string | null
+  onToggle: (label: string) => void
+  onNavigate: () => void
+}) {
+  return (
+    <ul>
+      {items.map((item, i) => {
+        const kids = item.children ?? []
+        const open = openLabel === item.label
+        return (
+          <li key={i} style={{ paddingLeft: depth * 16 }}>
+            <div
+              className="flex items-center justify-between"
+              style={depth === 0 ? { borderBottom: "1px solid #eee" } : undefined}
+            >
+              <a
+                href={link(item.href)}
+                onClick={onNavigate}
+                className="block flex-1 uppercase"
+                style={{
+                  padding: depth === 0 ? "12px 0" : "10px 0",
+                  fontSize: depth === 0 ? 14 : 13,
+                  color: depth === 0 ? "#222" : "#555",
+                }}
+              >
+                {item.label}
+              </a>
+              {kids.length > 0 ? (
+                <button
+                  type="button"
+                  aria-label={item.label}
+                  aria-expanded={open}
+                  onClick={() => onToggle(item.label)}
+                  className="px-2 py-2 text-[16px] leading-none"
+                  style={{ color: "#555" }}
+                >
+                  {open ? "−" : "+"}
+                </button>
+              ) : null}
+            </div>
+            {kids.length > 0 && open ? (
+              <MobileMenuList
+                items={kids}
+                depth={depth + 1}
+                link={link}
+                openLabel={openLabel}
+                onToggle={onToggle}
+                onNavigate={onNavigate}
+              />
+            ) : null}
+          </li>
+        )
+      })}
+    </ul>
+  )
+}
 
 export default function SiteHeader({
   showAnnouncement = true,
   announcementText = "購買 NEVERLAND 商品送吊飾",
-  announcementBackground = "#000000",
+  announcementBackground = "#4e3c2f",
   announcementTextColor = "#ffffff",
-  announcementFontSize = 14,
-  announcementSpeedSeconds = 30,
+  announcementFontSize = 12,
+  menu = DEFAULT_MENU,
   navLinks = [],
-  navFontSize = 16,
+  navFontSize = 13,
   logoImage,
-  logoHeight = 30,
-  background = "#ffffff",
-  textColor = INK,
+  logoHeight = 65,
+  background = DEFAULT_BG,
+  textColor = "#ffffff",
   showBorder = false,
 }: SiteHeaderProps) {
   const link = useCountryPrefix()
   const [menuOpen, setMenuOpen] = useState(false)
+  const [openLabel, setOpenLabel] = useState<string | null>(null)
+
+  // menu 是空陣列時退回舊的 navLinks
+  const items: HeaderMenuItem[] =
+    menu.length > 0 ? menu : navLinks.map((l) => ({ label: l.label, href: l.href }))
+
+  const closeMenu = () => {
+    setMenuOpen(false)
+    setOpenLabel(null)
+  }
 
   return (
     <div className={inter.className} style={FULL_BLEED}>
       {showAnnouncement && announcementText && (
-        <AnnouncementBar
-          text={announcementText}
-          background={announcementBackground}
-          textColor={announcementTextColor}
-          fontSize={announcementFontSize}
-          speedSeconds={announcementSpeedSeconds}
-        />
+        <div
+          className="flex items-center justify-center text-center"
+          style={{
+            height: 31,
+            background: announcementBackground,
+            color: announcementTextColor,
+            fontSize: announcementFontSize,
+            fontFamily: '"Open Sans", Arial, sans-serif',
+          }}
+        >
+          {announcementText}
+        </div>
       )}
       <header
         className="relative"
         style={{
-          background,
+          ...FULL_BLEED,
+          fontFamily: "Arial, sans-serif",
+          height: 65,
+          background: background ?? DEFAULT_BG,
           color: textColor,
           borderBottom: showBorder ? "1px solid rgba(0,0,0,0.08)" : undefined,
         }}
       >
-        <nav className="h-[54px] px-5 small:px-10 flex items-center justify-between">
-          <div className="flex-1 basis-0 flex items-center">
-            <button
-              type="button"
-              aria-label="選單"
-              aria-expanded={menuOpen}
-              onClick={() => setMenuOpen((v) => !v)}
-              className="small:hidden -ml-1 p-1 text-[20px] leading-none"
-            >
-              {menuOpen ? "✕" : "☰"}
-            </button>
-            <ul
-              className="hidden small:flex items-center gap-x-5 font-medium uppercase"
-              style={{ fontSize: navFontSize }}
-            >
-              {navLinks.map((item, i) => (
-                <li key={i}>
-                  <a href={link(item.href)} className="hover:opacity-60 transition-opacity">
-                    {item.label}
-                  </a>
-                </li>
-              ))}
-            </ul>
-          </div>
-
+        <div
+          className="mx-auto flex h-full w-full items-center justify-between px-5 small:px-0"
+          style={{ maxWidth: 1200 }}
+        >
           <a
             href={link("/")}
             className="flex items-center hover:opacity-80"
@@ -107,37 +305,94 @@ export default function SiteHeader({
           >
             {logoImage ? (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={legacyImageUrl(logoImage)} alt="Neverland" style={{ height: logoHeight, width: "auto" }} />
+              <img
+                src={legacyImageUrl(logoImage)}
+                alt="Neverland"
+                className="h-[40px] w-auto small:h-[var(--logo-h)]"
+                style={{ "--logo-h": `${logoHeight}px`, filter: "invert(1)" } as CSSProperties}
+              />
             ) : (
-              <span className="text-[22px] font-black tracking-[-0.02em]">NEVERLAND</span>
+              <span style={{ fontSize: 22, fontWeight: 900, color: "inherit" }}>NEVERLAND</span>
             )}
           </a>
 
-          <div className="flex-1 basis-0 flex items-center justify-end gap-x-5 text-[14px]">
-            <a href={link("/search")} aria-label="搜尋" className="hover:opacity-60" data-testid="nav-search-button">
-              <SearchIcon />
-            </a>
-            <a href={link("/account")} aria-label="會員" className="hidden small:block hover:opacity-60" data-testid="nav-account-link">
-              <AccountIcon />
-            </a>
-            <CartDropdown />
+          <div className="hidden small:flex items-center">
+            <ul className="flex items-center">
+              {items.map((item, i) => {
+                const kids = item.children ?? []
+                return (
+                  <li key={i} className="group relative">
+                    <a
+                      href={link(item.href)}
+                      className="flex items-center uppercase no-underline transition-opacity hover:opacity-70"
+                      style={{
+                        fontSize: navFontSize,
+                        letterSpacing: "0.325px",
+                        padding: "0 24px",
+                        lineHeight: "48px",
+                        color: "inherit",
+                      }}
+                    >
+                      {item.label}
+                      {kids.length > 0 ? <ChevronDown /> : null}
+                    </a>
+                    {kids.length > 0 ? <MenuPanel items={kids} level={0} link={link} /> : null}
+                  </li>
+                )
+              })}
+            </ul>
+            <div className="flex items-center px-3">
+              <CartDropdown variant="icon" />
+            </div>
+            <div className="flex items-center px-3">
+              <a
+                href={link("/search")}
+                aria-label="搜尋"
+                data-testid="nav-search-button"
+                className="flex items-center hover:opacity-70"
+              >
+                <SearchIcon size={16} />
+              </a>
+            </div>
           </div>
-        </nav>
+
+          <div className="flex items-center gap-x-4 small:hidden">
+            <CartDropdown variant="icon" />
+            <button
+              type="button"
+              aria-label="選單"
+              aria-expanded={menuOpen}
+              onClick={() => setMenuOpen((v) => !v)}
+              className="leading-none"
+              style={{ fontSize: 22, color: "inherit" }}
+            >
+              {menuOpen ? "✕" : "☰"}
+            </button>
+          </div>
+        </div>
 
         {menuOpen && (
-          <ul
-            className="small:hidden absolute inset-x-0 top-full z-50 px-5 py-4 flex flex-col gap-y-4 text-[16px] font-medium uppercase shadow-lg"
-            style={{ background }}
+          <div
+            className="small:hidden absolute inset-x-0 top-full z-50 shadow-lg"
+            style={{ background: "#fff", color: "#222", padding: "8px 20px 16px" }}
           >
-            {navLinks.map((item, i) => (
-              <li key={i}>
-                <a href={link(item.href)}>{item.label}</a>
-              </li>
-            ))}
-            <li>
-              <a href={link("/account")}>Account</a>
-            </li>
-          </ul>
+            <MobileMenuList
+              items={items}
+              depth={0}
+              link={link}
+              openLabel={openLabel}
+              onToggle={(label) => setOpenLabel((cur) => (cur === label ? null : label))}
+              onNavigate={closeMenu}
+            />
+            <a
+              href={link("/search")}
+              onClick={closeMenu}
+              className="block uppercase"
+              style={{ padding: "12px 0", fontSize: 14, color: "#222" }}
+            >
+              搜尋
+            </a>
+          </div>
         )}
       </header>
     </div>

@@ -1,5 +1,6 @@
 import { HttpTypes } from "@medusajs/types"
 import { getProductPrice } from "@lib/util/get-product-price"
+import { convertToLocale } from "@lib/util/money"
 
 // Client-side fetch helpers for Plasmic code components (rendered in the
 // Studio canvas and in the published site's browser bundle), mirroring
@@ -10,12 +11,21 @@ const BACKEND_URL =
 const PUBLISHABLE_KEY = process.env.NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY || ""
 const STORE_HEADERS = { "x-publishable-api-key": PUBLISHABLE_KEY }
 
+type VariantWithCalculatedPrice = HttpTypes.StoreProductVariant & {
+  calculated_price?: {
+    calculated_amount: number
+    currency_code: string
+  }
+}
+
 export type MedusaPlasmicProduct = {
   id: string
   title: string
   handle: string
   thumbnail: string | null
   price: string | null
+  /** 最高價變體，僅在嚴格高於最低價時才有值（用於價格區間） */
+  priceMax: string | null
   originalPrice: string | null
 }
 
@@ -42,12 +52,39 @@ function toPlasmicProduct(
   product: HttpTypes.StoreProduct
 ): MedusaPlasmicProduct {
   const cheapest = getProductPrice({ product }).cheapestPrice
+
+  // 忽略沒有計算價的變體，取最貴者
+  const priced = (product.variants ?? []) as VariantWithCalculatedPrice[]
+  const priciest = priced.reduce<VariantWithCalculatedPrice | null>(
+    (acc, variant) => {
+      if (!acc) {
+        return variant
+      }
+      return (variant.calculated_price?.calculated_amount ?? 0) >
+        (acc.calculated_price?.calculated_amount ?? 0)
+        ? variant
+        : acc
+    },
+    null
+  )
+
+  const maxAmount = priciest?.calculated_price?.calculated_amount
+  const maxCurrency = priciest?.calculated_price?.currency_code
+  const priceMax =
+    typeof maxAmount === "number" &&
+    maxCurrency &&
+    typeof cheapest?.calculated_price_number === "number" &&
+    maxAmount > cheapest.calculated_price_number
+      ? convertToLocale({ amount: maxAmount, currency_code: maxCurrency })
+      : null
+
   return {
     id: product.id!,
     title: product.title!,
     handle: product.handle!,
     thumbnail: product.thumbnail ?? null,
     price: cheapest?.calculated_price ?? null,
+    priceMax,
     originalPrice:
       cheapest?.price_type === "sale" ? cheapest.original_price : null,
   }
@@ -89,9 +126,10 @@ export async function fetchCategoryProducts(
 }
 
 export async function fetchLatestProducts(
-  limit = 4
+  limit = 4,
+  offset = 0
 ): Promise<MedusaPlasmicProduct[]> {
-  return fetchProducts(`order=-created_at&limit=${limit}`)
+  return fetchProducts(`order=-created_at&limit=${limit}&offset=${offset}`)
 }
 
 export type MedusaPlasmicProductPage = {
