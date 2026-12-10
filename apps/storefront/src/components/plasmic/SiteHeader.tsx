@@ -1,7 +1,8 @@
 "use client"
 
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import type { CSSProperties } from "react"
+import { usePathname } from "next/navigation"
 import CartDropdown from "@modules/layout/components/cart-dropdown"
 import { FULL_BLEED, inter, useCountryPrefix } from "./shared"
 import { legacyImageUrl } from "@lib/util/legacy-image-url"
@@ -33,6 +34,13 @@ export type SiteHeaderProps = {
   background?: string
   textColor?: string
   showBorder?: boolean
+  /** 首頁以外的頁面（商品、分類、購物車…）：正式站是白底深色字 */
+  innerBackground?: string
+  innerTextColor?: string
+  /** 首頁以外用的深色 Logo（白底黑字） */
+  innerLogoImage?: string
+  /** 首頁以外往下捲時 Logo 縮到的高度 */
+  innerScrolledLogoHeight?: number
 }
 
 /** 白字透明底的 Logo，從正式站白底黑字的 cropped-Logo-1.jpg 轉出來 */
@@ -46,6 +54,19 @@ export const WHITE_LOGO =
  */
 function headerLogoUrl(url: string) {
   return /cropped-Logo-1[-.]/.test(url) ? WHITE_LOGO : legacyImageUrl(url)
+}
+
+/** 白底黑字的原始 Logo，首頁以外的白色頁首用 */
+export const DARK_LOGO =
+  "https://staging-media.neverland-shop.com/neverland-products-staging/cropped-Logo-1-01M9ER0Q5HA6GT31Q71TAZTY4Y.jpg"
+
+/**
+ * 正式站只有首頁的頁首是深色漸層＋白字；其他頁是白底深色字，
+ * 而且往下捲時整個頁首固定在上方、Logo 縮小。網址是 /tw 這種只有國家代碼的
+ * 才算首頁；Plasmic Studio 的 /plasmic-host 也當首頁看。
+ */
+export function isInnerPage(pathname: string | null) {
+  return /^\/[a-z]{2}\/./.test(pathname ?? "")
 }
 
 const DEFAULT_BG =
@@ -262,8 +283,34 @@ export default function SiteHeader({
   background = DEFAULT_BG,
   textColor = "#ffffff",
   showBorder = false,
+  innerBackground = "#ffffff",
+  innerTextColor = "#303030",
+  innerLogoImage = DARK_LOGO,
+  innerScrolledLogoHeight = 28,
 }: SiteHeaderProps) {
   const link = useCountryPrefix()
+  const inner = isInnerPage(usePathname())
+  const [scrolled, setScrolled] = useState(false)
+
+  useEffect(() => {
+    if (!inner) {
+      setScrolled(false)
+      return
+    }
+    const onScroll = () => setScrolled(window.scrollY > 0)
+    onScroll()
+    window.addEventListener("scroll", onScroll, { passive: true })
+    return () => window.removeEventListener("scroll", onScroll)
+  }, [inner])
+
+  const barBackground = inner ? innerBackground : background ?? DEFAULT_BG
+  const barColor = inner ? innerTextColor : textColor
+  const logoSrc = inner
+    ? legacyImageUrl(innerLogoImage)
+    : logoImage
+      ? headerLogoUrl(logoImage)
+      : undefined
+  const logoH = inner && scrolled ? innerScrolledLogoHeight : logoHeight
   const [menuOpen, setMenuOpen] = useState(false)
   const [openLabels, setOpenLabels] = useState<string[]>([])
 
@@ -298,9 +345,10 @@ export default function SiteHeader({
           ...FULL_BLEED,
           fontFamily: "Arial, sans-serif",
           height: 65,
-          background: background ?? DEFAULT_BG,
-          color: textColor,
+          background: barBackground,
+          color: barColor,
           borderBottom: showBorder ? "1px solid rgba(0,0,0,0.08)" : undefined,
+          boxShadow: inner && scrolled ? "0 2px 6px rgba(0,0,0,0.08)" : undefined,
         }}
       >
         <div
@@ -312,14 +360,14 @@ export default function SiteHeader({
             className="relative flex items-center hover:opacity-80"
             data-testid="nav-store-link"
           >
-            {logoImage ? (
-              // 頁首底色是深色漸層，Logo 要用白字透明底的 PNG（WHITE_LOGO）。
+            {logoSrc ? (
+              // 首頁是深色漸層，用白字透明底的 PNG（WHITE_LOGO）；其他頁白底用黑字原圖。
               // eslint-disable-next-line @next/next/no-img-element
               <img
-                src={headerLogoUrl(logoImage)}
+                src={logoSrc}
                 alt="Neverland"
-                className="h-[40px] w-auto small:h-[var(--logo-h)]"
-                style={{ "--logo-h": `${logoHeight}px` } as CSSProperties}
+                className="h-[40px] w-auto small:h-[var(--logo-h)] transition-[height] duration-200"
+                style={{ "--logo-h": `${logoH}px` } as CSSProperties}
               />
             ) : (
               <span style={{ fontSize: 22, fontWeight: 900, color: "inherit" }}>NEVERLAND</span>

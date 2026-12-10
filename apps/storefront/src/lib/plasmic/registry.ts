@@ -140,6 +140,13 @@ export const PLASMIC_REGISTRY: PlasmicRegistration[] = [
         },
         textColor: color("頁首文字顏色", "#ffffff"),
         showBorder: bool("顯示底線", false),
+        innerBackground: color("其他頁頁首背景", "#ffffff"),
+        innerTextColor: color("其他頁頁首文字顏色", "#303030"),
+        innerLogoImage: text(
+          "其他頁 Logo 圖片網址",
+          "https://staging-media.neverland-shop.com/neverland-products-staging/cropped-Logo-1-01M9ER0Q5HA6GT31Q71TAZTY4Y.jpg"
+        ),
+        innerScrolledLogoHeight: num("其他頁往下捲時 Logo 高度", 28),
       },
     },
   },
