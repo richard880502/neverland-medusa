@@ -3,7 +3,6 @@
 import { Table, Text, clx } from "@modules/common/components/ui"
 import { updateLineItem } from "@lib/data/cart"
 import { HttpTypes } from "@medusajs/types"
-import CartItemSelect from "@modules/cart/components/cart-item-select"
 import ErrorMessage from "@modules/checkout/components/error-message"
 import DeleteButton from "@modules/common/components/delete-button"
 import LineItemOptions from "@modules/common/components/line-item-options"
@@ -44,14 +43,41 @@ const Item = ({ item, type = "full", currencyCode }: ItemProps) => {
   const maxQtyFromInventory = 10
   const maxQuantity = item.variant?.manage_inventory ? 10 : maxQtyFromInventory
 
+  const isPreview = type === "preview"
+
   return (
-    <Table.Row className="w-full" data-testid="product-row">
-      <Table.Cell className="!pl-0 p-4 w-24">
+    <Table.Row
+      className={clx("w-full", {
+        // 行動版卡片、桌面版表格列
+        "flex flex-wrap items-center border-b border-[#e6e6e6] py-4 text-[13px] small:table-row small:h-[88px] small:py-0":
+          !isPreview,
+      })}
+      data-testid="product-row"
+    >
+      {!isPreview && (
+        <Table.Cell className="order-6 w-[40px] !p-0 align-middle small:order-none small:table-cell small:!pl-0">
+          <DeleteButton
+            id={item.id}
+            data-testid="product-delete-button"
+            className="justify-start [&>button]:h-[22px] [&>button]:w-[22px] [&>button]:justify-center [&>button]:rounded-full [&>button]:border [&>button]:border-[#ccc] [&>button]:text-[#999] [&>button]:hover:text-[#333] [&_svg]:hidden"
+          >
+            <span className="text-[13px] leading-none">×</span>
+          </DeleteButton>
+        </Table.Cell>
+      )}
+
+      <Table.Cell
+        className={clx("align-middle", {
+          "!pl-0 p-4 w-24": isPreview,
+          "order-1 w-[56px] shrink-0 !p-0 small:order-none small:table-cell small:w-[80px]":
+            !isPreview,
+        })}
+      >
         <LocalizedClientLink
           href={`/products/${item.product_handle}`}
           className={clx("flex", {
-            "w-16": type === "preview",
-            "small:w-24 w-12": type === "full",
+            "w-16": isPreview,
+            "w-[56px] shrink-0": !isPreview,
           })}
         >
           <Thumbnail
@@ -62,65 +88,105 @@ const Item = ({ item, type = "full", currencyCode }: ItemProps) => {
         </LocalizedClientLink>
       </Table.Cell>
 
-      <Table.Cell className="text-left">
-        <Text
-          className="txt-medium-plus text-ui-fg-base"
-          data-testid="product-title"
-        >
-          {item.product_title}
-        </Text>
-        <LineItemOptions variant={item.variant} data-testid="product-variant" />
+      <Table.Cell
+        className={clx("text-left", {
+          "order-2 min-w-0 flex-1 !p-0 pl-3 small:order-none small:table-cell small:pl-4":
+            !isPreview,
+        })}
+      >
+        {isPreview ? (
+          <>
+            <Text
+              className="txt-medium-plus text-ui-fg-base"
+              data-testid="product-title"
+            >
+              {item.product_title}
+            </Text>
+            <LineItemOptions
+              variant={item.variant}
+              data-testid="product-variant"
+            />
+          </>
+        ) : (
+          <div className="flex flex-wrap items-baseline gap-x-1 text-[13px] leading-[1.4]">
+            <span data-testid="product-title" className="text-[#333]">
+              <LocalizedClientLink
+                href={`/products/${item.product_handle}`}
+                className="text-[#333] hover:text-black"
+              >
+                {item.product_title}
+              </LocalizedClientLink>
+            </span>
+            {item.variant?.title && (
+              <span className="text-[#606060]">–</span>
+            )}
+            <LineItemOptions
+              variant={item.variant}
+              data-testid="product-variant"
+            />
+          </div>
+        )}
       </Table.Cell>
 
-      {type === "full" && (
-        <Table.Cell>
-          <div className="flex gap-2 items-center w-28">
-            <DeleteButton id={item.id} data-testid="product-delete-button" />
-            <CartItemSelect
-              value={item.quantity}
-              onChange={(value) => changeQuantity(parseInt(value.target.value))}
-              className="w-14 h-10 p-4"
+      {!isPreview && (
+        <Table.Cell className="order-3 w-full !p-0 pl-[68px] align-middle small:order-none small:table-cell small:w-[110px] small:pl-4">
+          <span className="text-[13px] text-[#4e3c2f] [&_span]:text-[#4e3c2f]">
+            <LineItemUnitPrice
+              item={item}
+              style="tight"
+              currencyCode={currencyCode}
+            />
+          </span>
+        </Table.Cell>
+      )}
+
+      {!isPreview && (
+        <Table.Cell className="order-4 w-[92px] !p-0 align-middle small:order-none small:table-cell small:w-[120px]">
+          <div className="flex items-center gap-2">
+            <div
+              className="flex h-[30px] w-[92px] items-center border border-[#e6e6e6]"
               data-testid="product-select-button"
             >
-              {/* TODO: Update this with the v2 way of managing inventory */}
-              {Array.from(
-                {
-                  length: Math.min(maxQuantity, 10),
-                },
-                (_, i) => (
-                  <option value={i + 1} key={i}>
-                    {i + 1}
-                  </option>
-                )
-              )}
-
-              <option value={1} key={1}>
-                1
-              </option>
-            </CartItemSelect>
+              <button
+                type="button"
+                aria-label="減少數量"
+                disabled={item.quantity <= 1 || updating}
+                onClick={() => changeQuantity(item.quantity - 1)}
+                className="h-full w-[30px] text-[16px] leading-none text-[#606060] hover:text-[#333] disabled:text-[#aaaaaa]"
+              >
+                −
+              </button>
+              <span className="flex-1 text-center text-[13px] text-[#202020]">
+                {item.quantity}
+              </span>
+              <button
+                type="button"
+                aria-label="增加數量"
+                disabled={item.quantity >= maxQuantity || updating}
+                onClick={() => changeQuantity(item.quantity + 1)}
+                className="h-full w-[30px] text-[16px] leading-none text-[#606060] hover:text-[#333] disabled:text-[#aaaaaa]"
+              >
+                ＋
+              </button>
+            </div>
             {updating && <Spinner />}
           </div>
           <ErrorMessage error={error} data-testid="product-error-message" />
         </Table.Cell>
       )}
 
-      {type === "full" && (
-        <Table.Cell className="hidden small:table-cell">
-          <LineItemUnitPrice
-            item={item}
-            style="tight"
-            currencyCode={currencyCode}
-          />
-        </Table.Cell>
-      )}
-
-      <Table.Cell className="!pr-0">
+      <Table.Cell
+        className={clx("!pr-0 text-right", {
+          "order-5 ml-auto !p-0 align-middle small:order-none small:table-cell small:ml-0":
+            !isPreview,
+        })}
+      >
         <span
-          className={clx("!pr-0", {
-            "flex flex-col items-end h-full justify-center": type === "preview",
+          className={clx({
+            "flex flex-col items-end h-full justify-center": isPreview,
           })}
         >
-          {type === "preview" && (
+          {isPreview && (
             <span className="flex gap-x-1 ">
               <Text className="text-ui-fg-muted">{item.quantity}x </Text>
               <LineItemUnitPrice
