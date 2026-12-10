@@ -4,6 +4,7 @@ import { useState } from "react"
 import { useParams } from "next/navigation"
 import { usePlasmicQueryData } from "@plasmicapp/query"
 import { fetchProductListingPage } from "@lib/plasmic/medusa-fetch"
+import { decodeHandleSegments } from "@lib/util/decode-handle"
 import {
   CardStyleProps,
   FULL_BLEED,
@@ -52,8 +53,9 @@ export default function ProductListingGrid({
   ...card
 }: ProductListingGridProps) {
   const params = useParams()
+  // 中文分類網址（例如「期間sale」）拿到的是編碼過的字串，要先解開
   const urlCategory = Array.isArray(params?.category)
-    ? params.category.join("/")
+    ? decodeHandleSegments(params.category).join("/")
     : undefined
   const handle = categoryHandle || urlCategory || ""
 
