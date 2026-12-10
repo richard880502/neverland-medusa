@@ -26,7 +26,10 @@ const ProductTabs = ({ product, descriptionHtml }: ProductTabsProps) => {
   const options = (product.options ?? []).filter(
     (option) => (option.values?.length ?? 0) > 0
   )
-  const hasDescription = Boolean(descriptionHtml || product.description)
+  // 說明的文字部分已經在右欄（商品介紹）顯示，沒有 description_html 時右欄也會
+  // 顯示 product.description，所以分頁只放 buildDescriptionHtml 拆出來的後半段，
+  // 是空的就不顯示「描述」分頁，避免同一段文字出現兩次。
+  const hasDescription = Boolean(descriptionHtml?.trim())
   const hasAdditionalInfo = options.length > 0
 
   const [activeTab, setActiveTab] = useState<string>(
@@ -80,17 +83,11 @@ const ProductTabs = ({ product, descriptionHtml }: ProductTabsProps) => {
           aria-labelledby="tab-description"
           className="mt-[30px]"
         >
-          {descriptionHtml ? (
-            <div
-              className={DESCRIPTION_CLASSES}
-              data-testid="product-description-html"
-              dangerouslySetInnerHTML={{ __html: descriptionHtml }}
-            />
-          ) : (
-            <p className="text-center whitespace-pre-line text-[14px] leading-[1.8] text-[#202020]">
-              {product.description}
-            </p>
-          )}
+          <div
+            className={DESCRIPTION_CLASSES}
+            data-testid="product-description-html"
+            dangerouslySetInnerHTML={{ __html: descriptionHtml as string }}
+          />
         </div>
       )}
 
