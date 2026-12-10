@@ -13,9 +13,17 @@ type CartTotalsProps = {
     shipping_subtotal?: number | null
     discount_subtotal?: number | null
   }
+  // 無運費方式時顯示的提示文字
+  shippingNote?: string
+  // 總計列額外樣式
+  totalClassName?: string
 }
 
-const CartTotals: React.FC<CartTotalsProps> = ({ totals }) => {
+const CartTotals: React.FC<CartTotalsProps> = ({
+  totals,
+  shippingNote,
+  totalClassName,
+}) => {
   const {
     currency_code,
     total,
@@ -37,7 +45,11 @@ const CartTotals: React.FC<CartTotalsProps> = ({ totals }) => {
         <div className="flex items-center justify-between">
           <span>運費</span>
           <span data-testid="cart-shipping" data-value={shipping_subtotal || 0}>
-            {convertToLocale({ amount: shipping_subtotal ?? 0, currency_code })}
+            {shippingNote ??
+              convertToLocale({
+                amount: shipping_subtotal ?? 0,
+                currency_code,
+              })}
           </span>
         </div>
         {!!discount_subtotal && (
@@ -56,15 +68,22 @@ const CartTotals: React.FC<CartTotalsProps> = ({ totals }) => {
             </span>
           </div>
         )}
-        <div className="flex justify-between">
-          <span className="flex gap-x-1 items-center ">稅金</span>
-          <span data-testid="cart-taxes" data-value={tax_total || 0}>
-            {convertToLocale({ amount: tax_total ?? 0, currency_code })}
-          </span>
-        </div>
+        {/* 台灣價格已含稅，稅金為 0 時不顯示 */}
+        {!!tax_total && (
+          <div className="flex justify-between">
+            <span className="flex gap-x-1 items-center ">稅金</span>
+            <span data-testid="cart-taxes" data-value={tax_total || 0}>
+              {convertToLocale({ amount: tax_total ?? 0, currency_code })}
+            </span>
+          </div>
+        )}
       </div>
       <div className="h-px w-full border-b border-gray-200 my-4" />
-      <div className="flex items-center justify-between text-ink mb-2 txt-medium ">
+      <div
+        className={`flex items-center justify-between text-ink mb-2 txt-medium ${
+          totalClassName ?? ""
+        }`}
+      >
         <span>總計</span>
         <span
           className="txt-xlarge-plus"

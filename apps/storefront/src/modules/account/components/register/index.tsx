@@ -12,8 +12,9 @@ type Props = {
   setCurrentView?: (view: LOGIN_VIEW) => void
 }
 
+// 欄位間距改由外層 wrapper 控制，避免 label 與 input 為同層兄弟節點時被 globals.css 的浮動標籤規則縮小
 const inputClass =
-  "mb-4 h-10 w-full rounded-none border border-[#e6e6e6] bg-white px-3 text-[14px] text-[#202020] focus:outline-none"
+  "h-10 w-full rounded-none border border-[#e6e6e6] bg-white px-3 text-[14px] text-[#202020] focus:outline-none"
 const labelClass = "mb-1.5 block text-[13px] font-semibold text-[#333]"
 
 const Register = (_props: Props) => {
@@ -38,63 +39,74 @@ const Register = (_props: Props) => {
         </div>
       )}
       <form className="w-full flex flex-col" action={formAction}>
-        <label htmlFor="first_name" className={labelClass}>
-          名字<span className="text-[#d0021b]">*</span>
-        </label>
-        <input
-          id="first_name"
-          name="first_name"
-          required
-          autoComplete="given-name"
-          data-testid="first-name-input"
-          className={inputClass}
-        />
-        <label htmlFor="last_name" className={labelClass}>
-          姓氏<span className="text-[#d0021b]">*</span>
-        </label>
-        <input
-          id="last_name"
-          name="last_name"
-          required
-          autoComplete="family-name"
-          data-testid="last-name-input"
-          className={inputClass}
-        />
-        <label htmlFor="email" className={labelClass}>
-          電子郵件地址<span className="text-[#d0021b]">*</span>
-        </label>
-        <input
-          id="email"
-          name="email"
-          required
-          type="email"
-          autoComplete="email"
-          data-testid="email-input"
-          className={inputClass}
-        />
-        <label htmlFor="phone" className={labelClass}>
-          手機
-        </label>
-        <input
-          id="phone"
-          name="phone"
-          type="tel"
-          autoComplete="tel"
-          data-testid="phone-input"
-          className={inputClass}
-        />
-        <label htmlFor="password" className={labelClass}>
-          密碼<span className="text-[#d0021b]">*</span>
-        </label>
-        <input
-          id="password"
-          name="password"
-          required
-          type="password"
-          autoComplete="new-password"
-          data-testid="password-input"
-          className={inputClass}
-        />
+        {/* 每個 label 與其 input 各自包一層 div，避免同頁其他表單造成 id 重複與標籤被縮小 */}
+        <div className="mb-4">
+          <label htmlFor="register-first_name" className={labelClass}>
+            名字<span className="text-[#d0021b]">*</span>
+          </label>
+          <input
+            id="register-first_name"
+            name="first_name"
+            required
+            autoComplete="given-name"
+            data-testid="first-name-input"
+            className={inputClass}
+          />
+        </div>
+        <div className="mb-4">
+          <label htmlFor="register-last_name" className={labelClass}>
+            姓氏<span className="text-[#d0021b]">*</span>
+          </label>
+          <input
+            id="register-last_name"
+            name="last_name"
+            required
+            autoComplete="family-name"
+            data-testid="last-name-input"
+            className={inputClass}
+          />
+        </div>
+        <div className="mb-4">
+          <label htmlFor="register-email" className={labelClass}>
+            電子郵件地址<span className="text-[#d0021b]">*</span>
+          </label>
+          <input
+            id="register-email"
+            name="email"
+            required
+            type="email"
+            autoComplete="email"
+            data-testid="email-input"
+            className={inputClass}
+          />
+        </div>
+        <div className="mb-4">
+          <label htmlFor="register-phone" className={labelClass}>
+            手機
+          </label>
+          <input
+            id="register-phone"
+            name="phone"
+            type="tel"
+            autoComplete="tel"
+            data-testid="phone-input"
+            className={inputClass}
+          />
+        </div>
+        <div className="mb-4">
+          <label htmlFor="register-password" className={labelClass}>
+            密碼<span className="text-[#d0021b]">*</span>
+          </label>
+          <input
+            id="register-password"
+            name="password"
+            required
+            type="password"
+            autoComplete="new-password"
+            data-testid="password-input"
+            className={inputClass}
+          />
+        </div>
         <ErrorMessage
           error={message?.state === "error" ? message.error : null}
           data-testid="register-error"

@@ -10,8 +10,9 @@ type Props = {
   setCurrentView?: (view: LOGIN_VIEW) => void
 }
 
+// 欄位間距改由外層 wrapper 控制，避免 label 與 input 為同層兄弟節點時被 globals.css 的浮動標籤規則縮小
 const inputClass =
-  "mb-4 h-10 w-full rounded-none border border-[#e6e6e6] bg-white px-3 text-[14px] text-[#202020] focus:outline-none"
+  "h-10 w-full rounded-none border border-[#e6e6e6] bg-white px-3 text-[14px] text-[#202020] focus:outline-none"
 const labelClass = "mb-1.5 block text-[13px] font-semibold text-[#333]"
 
 const Login = (_props: Props) => {
@@ -36,31 +37,36 @@ const Login = (_props: Props) => {
         </div>
       )}
       <form className="w-full" action={formAction}>
-        <label htmlFor="email" className={labelClass}>
-          電子郵件地址<span className="text-[#d0021b]">*</span>
-        </label>
-        <input
-          id="email"
-          name="email"
-          type="email"
-          title="請輸入有效的電子郵件地址。"
-          autoComplete="email"
-          required
-          data-testid="email-input"
-          className={inputClass}
-        />
-        <label htmlFor="password" className={labelClass}>
-          密碼<span className="text-[#d0021b]">*</span>
-        </label>
-        <input
-          id="password"
-          name="password"
-          type="password"
-          autoComplete="current-password"
-          required
-          data-testid="password-input"
-          className={inputClass}
-        />
+        {/* 每個 label 與其 input 各自包一層 div，避免同頁其他表單造成 id 重複與標籤被縮小 */}
+        <div className="mb-4">
+          <label htmlFor="login-email" className={labelClass}>
+            電子郵件地址<span className="text-[#d0021b]">*</span>
+          </label>
+          <input
+            id="login-email"
+            name="email"
+            type="email"
+            title="請輸入有效的電子郵件地址。"
+            autoComplete="email"
+            required
+            data-testid="email-input"
+            className={inputClass}
+          />
+        </div>
+        <div className="mb-4">
+          <label htmlFor="login-password" className={labelClass}>
+            密碼<span className="text-[#d0021b]">*</span>
+          </label>
+          <input
+            id="login-password"
+            name="password"
+            type="password"
+            autoComplete="current-password"
+            required
+            data-testid="password-input"
+            className={inputClass}
+          />
+        </div>
         <ErrorMessage
           error={message?.state === "error" ? message.error : null}
           data-testid="login-error-message"
