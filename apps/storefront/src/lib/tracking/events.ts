@@ -1,4 +1,5 @@
 import {
+  GA4_MEASUREMENT_ID,
   GOOGLE_ADS_PURCHASE_SEND_TO,
   TRACKING_CURRENCY,
 } from "./config"
@@ -46,12 +47,19 @@ const toGaItem = (item: TrackItem) => ({
 
 const pushEcommerce = (
   event: string,
-  ecommerce: Record<string, unknown>
+  ecommerce: Record<string, unknown> & { value: number },
+  analyticsValue = ecommerce.value
 ) => {
   const layer = (window.dataLayer ??= [])
   // GA4 建議：先清掉前一次的 ecommerce 物件，避免資料殘留
   layer.push({ ecommerce: null })
   layer.push({ event, ecommerce })
+  // 已發佈的 GTM 容器負責頁面瀏覽。電商事件直接送到 GA4 串流。
+  window.gtag?.("event", event, {
+    ...ecommerce,
+    value: analyticsValue,
+    send_to: GA4_MEASUREMENT_ID,
+  })
 }
 
 const fb = (
@@ -65,9 +73,6 @@ const fb = (
   else if (params) window.fbq(type, name, params)
   else window.fbq(type, name)
 }
-
-const sum = (items: TrackItem[]) =>
-  items.reduce((total, item) => total + item.price * item.quantity, 0)
 
 const fbContents = (items: TrackItem[]) =>
   items.map((item) => ({
@@ -123,20 +128,27 @@ export const trackAddToCart = (item: TrackItem) =>
     })
   })
 
-export const trackBeginCheckout = (items: TrackItem[], value?: number) =>
+export const trackBeginCheckout = (
+  items: TrackItem[],
+  value: number,
+  analyticsValue: number
+) =>
   safe(() => {
-    const total = value ?? sum(items)
-    pushEcommerce("begin_checkout", {
-      currency: TRACKING_CURRENCY,
-      value: total,
-      items: items.map(toGaItem),
-    })
+    pushEcommerce(
+      "begin_checkout",
+      {
+        currency: TRACKING_CURRENCY,
+        value,
+        items: items.map(toGaItem),
+      },
+      analyticsValue
+    )
     fb("track", "InitiateCheckout", {
       content_type: "product",
       content_ids: items.map((i) => i.id),
       contents: fbContents(items),
       num_items: items.reduce((n, i) => n + i.quantity, 0),
-      value: total,
+      value,
       currency: TRACKING_CURRENCY,
     })
   })
@@ -145,6 +157,8 @@ export type PurchaseData = {
   orderId: string
   /** 訂單總額（含運費） */
   value: number
+  /** GA4 商品金額，扣除折扣，排除運費與稅。 */
+  analyticsValue: number
   shipping: number
   tax?: number
   items: TrackItem[]
@@ -161,14 +175,18 @@ export const trackPurchase = (data: PurchaseData) =>
       // localStorage 不能用（隱私模式）：寧可偶爾重送，也不要漏送
     }
 
-    pushEcommerce("purchase", {
-      transaction_id: data.orderId,
-      value: data.value,
-      currency: TRACKING_CURRENCY,
-      shipping: data.shipping,
-      ...(data.tax != null ? { tax: data.tax } : {}),
-      items: data.items.map(toGaItem),
-    })
+    pushEcommerce(
+      "purchase",
+      {
+        transaction_id: data.orderId,
+        value: data.value,
+        currency: TRACKING_CURRENCY,
+        shipping: data.shipping,
+        ...(data.tax != null ? { tax: data.tax } : {}),
+        items: data.items.map(toGaItem),
+      },
+      data.analyticsValue
+    )
 
     window.gtag?.("event", "conversion", {
       send_to: GOOGLE_ADS_PURCHASE_SEND_TO,

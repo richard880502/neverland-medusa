@@ -7,15 +7,17 @@ import { useEffect, useRef } from "react"
 export default function TrackBeginCheckout({
   items,
   value,
+  analyticsValue,
 }: {
   items: TrackItem[]
   value: number
+  analyticsValue: number
 }) {
   const sent = useRef(false)
   useEffect(() => {
     if (sent.current) return
     sent.current = true
-    trackBeginCheckout(items, value)
+    trackBeginCheckout(items, value, analyticsValue)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
   return null

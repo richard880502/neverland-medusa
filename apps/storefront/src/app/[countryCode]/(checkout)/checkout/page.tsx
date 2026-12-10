@@ -30,6 +30,7 @@ export default async function Checkout(props: {
       <TrackBeginCheckout
         items={(cart.items ?? []).map(lineItemToTrackItem)}
         value={cart.total}
+        analyticsValue={cart.item_total - cart.item_tax_total}
       />
       <PaymentWrapper cart={cart}>
         <CheckoutForm cart={cart} customer={customer} />

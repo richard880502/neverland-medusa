@@ -64,6 +64,7 @@ export function orderToPurchaseData(order: HttpTypes.StoreOrder) {
   return {
     orderId: order.id,
     value: order.total,
+    analyticsValue: order.item_total - order.item_tax_total,
     shipping: order.shipping_total ?? 0,
     tax: order.tax_total ?? 0,
     items: (order.items ?? []).map(lineItemToTrackItem),
