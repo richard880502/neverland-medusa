@@ -67,7 +67,7 @@ export default function Footer() {
               付款與運送方式
             </LocalizedClientLink>
             <LocalizedClientLink className={linkClassName} href="/returns">
-              退貨政策
+              退換貨政策
             </LocalizedClientLink>
             <LocalizedClientLink className={linkClassName} href="/privacy">
               隱私權政策
