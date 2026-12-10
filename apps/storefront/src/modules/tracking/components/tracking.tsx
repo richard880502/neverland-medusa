@@ -1,6 +1,7 @@
 import Script from "next/script"
 
 import {
+  GA4_MEASUREMENT_ID,
   GOOGLE_ADS_ID,
   GTM_ID,
   META_PIXEL_ID,
@@ -14,6 +15,7 @@ w.dataLayer=w.dataLayer||[];
 w.gtag=w.gtag||function(){w.dataLayer.push(arguments)};
 w.gtag('js',new Date());
 w.gtag('config','${GOOGLE_ADS_ID}');
+w.gtag('config','${GA4_MEASUREMENT_ID}',{send_page_view:false});
 if(!w.fbq){var n=w.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};
 if(!w._fbq)w._fbq=n;n.push=n;n.loaded=true;n.version='2.0';n.queue=[];}
 w.fbq('init','${META_PIXEL_ID}');
