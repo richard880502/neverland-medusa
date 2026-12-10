@@ -132,7 +132,9 @@ const EditAddress: React.FC<EditAddressProps> = ({
                 name="first_name"
                 required
                 autoComplete="name"
-                defaultValue={[address.last_name, address.first_name].filter(Boolean).join("")}
+                defaultValue={[address.last_name, address.first_name]
+                  .filter(Boolean)
+                  .join("")}
                 data-testid="first-name-input"
               />
               <Input
@@ -145,7 +147,12 @@ const EditAddress: React.FC<EditAddressProps> = ({
                 data-testid="phone-input"
               />
               <TaiwanAddressFields
-                defaultValues={{ province: address.province, city: address.city, postal_code: address.postal_code, address_1: address.address_1 }}
+                defaultValues={{
+                  province: address.province,
+                  city: address.city,
+                  postal_code: address.postal_code,
+                  address_1: address.address_1,
+                }}
                 testIdPrefix="account"
               />
             </div>
@@ -164,7 +171,7 @@ const EditAddress: React.FC<EditAddressProps> = ({
                 className="h-10"
                 data-testid="cancel-button"
               >
-                Cancel
+                取消
               </Button>
               <SubmitButton data-testid="save-button">儲存</SubmitButton>
             </div>

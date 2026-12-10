@@ -49,7 +49,8 @@ export const listOrders = async (
         limit,
         offset,
         order: "-created_at",
-        fields: "*items,+items.metadata,*items.variant,*items.product,+metadata",
+        fields:
+          "*items,+items.metadata,*items.variant,*items.product,+metadata",
         ...filters,
       },
       headers,
@@ -72,10 +73,32 @@ export const createTransferRequest = async (
   error: string | null
   order: HttpTypes.StoreOrder | null
 }> => {
-  const id = formData.get("order_id") as string
+  // 客人看得到的是訂單編號（metadata.order_code），不是 Medusa 內部 id，
+  // 所以先用「訂單編號＋下單 Email」向後端查出 order_id
+  const orderCode = String(formData.get("order_code") ?? "")
+    .trim()
+    .replace(/^#/, "")
+  const email = String(formData.get("email") ?? "").trim()
+  const notFound = "找不到符合的訂單，請確認訂單編號與下單時的電子郵件。"
+
+  if (!orderCode || !email) {
+    return {
+      success: false,
+      error: "請輸入訂單編號與下單時的電子郵件。",
+      order: null,
+    }
+  }
+
+  const id = await sdk.client
+    .fetch<{ order_id: string | null }>("/store/order-transfer/lookup", {
+      method: "POST",
+      body: { order_code: orderCode, email },
+    })
+    .then(({ order_id }) => order_id)
+    .catch(() => null)
 
   if (!id) {
-    return { success: false, error: "Order ID is required", order: null }
+    return { success: false, error: notFound, order: null }
   }
 
   const headers = await getAuthHeaders()
@@ -90,7 +113,11 @@ export const createTransferRequest = async (
       headers
     )
     .then(({ order }) => ({ success: true, error: null, order }))
-    .catch((err) => ({ success: false, error: err.message, order: null }))
+    .catch(() => ({
+      success: false,
+      error: "無法申請歸戶，這筆訂單可能已經在其他帳號，或請稍後再試。",
+      order: null,
+    }))
 }
 
 export const acceptTransferRequest = async (id: string, token: string) => {

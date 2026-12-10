@@ -69,7 +69,6 @@ const AddAddress = ({
                 name="first_name"
                 required
                 autoComplete="name"
-                
                 data-testid="first-name-input"
               />
               <Input
@@ -78,7 +77,6 @@ const AddAddress = ({
                 type="tel"
                 required
                 autoComplete="tel"
-                
                 data-testid="phone-input"
               />
               <TaiwanAddressFields
@@ -104,7 +102,7 @@ const AddAddress = ({
                 className="h-10"
                 data-testid="cancel-button"
               >
-                Cancel
+                取消
               </Button>
               <SubmitButton data-testid="save-button">儲存</SubmitButton>
             </div>
