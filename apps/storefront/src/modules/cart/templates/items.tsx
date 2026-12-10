@@ -9,6 +9,7 @@ import { Heading, Table } from "@modules/common/components/ui"
 
 import Item from "@modules/cart/components/item"
 import SkeletonLineItem from "@modules/skeletons/components/skeleton-line-item"
+import { promotionErrorMessage } from "@lib/util/promotion-error"
 
 type ItemsTemplateProps = {
   cart?: HttpTypes.StoreCart
@@ -38,7 +39,7 @@ const ItemsTemplate = ({ cart }: ItemsTemplateProps) => {
       await applyPromotions([...codes, value])
       setCode("")
     } catch (e) {
-      setCouponError(e instanceof Error ? e.message : String(e))
+      setCouponError(promotionErrorMessage(e))
     } finally {
       setIsApplying(false)
     }
