@@ -1,4 +1,5 @@
 import { HttpTypes } from "@medusajs/types"
+import { clx } from "@modules/common/components/ui"
 import React from "react"
 
 type OptionSelectProps = {
@@ -20,49 +21,48 @@ const OptionSelect: React.FC<OptionSelectProps> = ({
   "data-testid": dataTestId,
   disabled,
 }) => {
-  const values = (option.values ?? []).map((v) => v.value)
-  const selectId = `${name}-${title}`.replace(/[^A-Za-z0-9_-]/g, "-")
+  const filteredOptions = (option.values ?? []).map((v) => v.value)
 
-  // 一列：左側標題、右側下拉選取
   return (
-    <div
-      className="flex items-center border-b border-[#e6e6e6] py-[14px] first:border-t first:border-[#e6e6e6]"
-      data-testid={dataTestId}
-    >
-      <label
-        htmlFor={selectId}
-        className="w-[56px] shrink-0 font-[Arial,sans-serif] text-[13px] font-semibold text-[#333]"
+    <fieldset className="flex flex-col gap-y-3" disabled={disabled}>
+      <legend className="text-sm mb-3">選擇{title}</legend>
+      <div
+        className="flex flex-wrap justify-between gap-2"
+        data-testid={dataTestId}
       >
-        {title}
-      </label>
-      <div className="relative flex-1">
-        <select
-          id={selectId}
-          name={name}
-          value={current ?? ""}
-          disabled={disabled}
-          onChange={(event) => updateOption(option.id, event.target.value)}
-          className="h-[40px] w-full appearance-none rounded-none border border-[#e6e6e6] bg-white px-3 text-[13px] text-[#333]"
-        >
-          <option value="">請選取一個選項</option>
-          {values.map((v) => (
-            <option key={v} value={v}>
-              {v}
-            </option>
-          ))}
-        </select>
-        <svg
-          aria-hidden="true"
-          width="10"
-          height="6"
-          viewBox="0 0 10 6"
-          fill="none"
-          className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2"
-        >
-          <path d="M1 1L5 5L9 1" stroke="#333" strokeWidth="1.5" />
-        </svg>
+        {filteredOptions.map((v, index) => {
+          // 中文值會全被換成「-」而撞 id（黑外套／紅外套），所以用位置編號
+          const id = `${name}-${index}`.replace(/[^A-Za-z0-9_-]/g, "-")
+          return (
+            <div key={v} className="flex-[1_0_auto] min-w-[64px]">
+              <input
+                type="radio"
+                id={id}
+                name={name}
+                value={v}
+                checked={v === current}
+                onChange={() => updateOption(option.id, v)}
+                className="peer sr-only"
+              />
+              <label
+                htmlFor={id}
+                className={clx(
+                  "flex items-center justify-center whitespace-nowrap px-3 cursor-pointer border-ui-border-base bg-ui-bg-subtle border text-small-regular h-10 rounded-rounded p-2 peer-focus-visible:ring-2 peer-focus-visible:ring-offset-1 peer-disabled:cursor-not-allowed",
+                  {
+                    "border-ui-border-interactive": v === current,
+                    "hover:shadow-elevation-card-rest transition-shadow ease-in-out duration-150":
+                      v !== current,
+                  }
+                )}
+                data-testid="option-button"
+              >
+                {v}
+              </label>
+            </div>
+          )
+        })}
       </div>
-    </div>
+    </fieldset>
   )
 }
 

@@ -5,17 +5,12 @@ import { useIntersection } from "@lib/hooks/use-in-view"
 import { notifyCartUpdated } from "@lib/util/cart-events"
 import { isVariantInStock } from "@lib/util/inventory"
 import { HttpTypes } from "@medusajs/types"
+import { Button } from "@modules/common/components/ui"
+import Divider from "@modules/common/components/divider"
 import OptionSelect from "@modules/products/components/product-actions/option-select"
 import { isEqual } from "lodash"
 import { useParams, usePathname } from "next/navigation"
-import {
-  ChangeEvent,
-  FormEvent,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react"
+import { FormEvent, useEffect, useMemo, useRef, useState } from "react"
 import ProductPrice from "../product-price"
 import MobileActions from "./mobile-actions"
 import { useRouter } from "next/navigation"
@@ -43,7 +38,6 @@ export default function ProductActions({
   const pathname = usePathname()
   // 初始不預選任何選項，價格區間由其他元件顯示
   const [options, setOptions] = useState<Record<string, string | undefined>>({})
-  const [quantity, setQuantity] = useState(1)
   const [isUrlVariantApplied, setIsUrlVariantApplied] = useState(false)
   const [isAdding, setIsAdding] = useState(false)
   const countryCode = useParams().countryCode as string
@@ -85,8 +79,9 @@ export default function ProductActions({
     return (product.options ?? []).every((o) => !!options[o.id])
   }, [selectedVariant, product.options, options])
 
-  // 已選選項但無對應變體
-  const showNoMatch = hasAnyOption && !isValidVariant
+  // 每個選項都選了卻沒有對應變體（只選一半時不提示）
+  const allOptionsChosen = (product.options ?? []).every((o) => !!options[o.id])
+  const showNoMatch = allOptionsChosen && !selectedVariant
 
   // 單一變體商品自動選取，不顯示選項列
   useEffect(() => {
@@ -150,7 +145,7 @@ export default function ProductActions({
 
     await addToCart({
       variantId: selectedVariant.id,
-      quantity,
+      quantity: 1,
       countryCode,
     })
     notifyCartUpdated()
@@ -169,18 +164,6 @@ export default function ProductActions({
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     handleAddToCart()
-  }
-
-  // 數量夾在 1–10 之間
-  const handleQuantityChange = (event: ChangeEvent<HTMLInputElement>) => {
-    const next = parseInt(event.target.value, 10)
-
-    if (Number.isNaN(next)) {
-      setQuantity(1)
-      return
-    }
-
-    setQuantity(Math.min(Math.max(next, 1), 10))
   }
 
   const canPurchase =
@@ -206,30 +189,33 @@ export default function ProductActions({
             value={isValidVariant ? selectedVariant?.id ?? "" : ""}
           />
 
+          <input type="hidden" name="quantity" value="1" />
+
           {(product.variants?.length ?? 0) > 1 && (
-            <div data-testid="product-options">
-              {(product.options || []).map((option) => {
-                return (
+            <div className="flex flex-col gap-y-4 mt-2">
+              {(product.options || []).map((option) => (
+                <div key={option.id}>
                   <OptionSelect
-                    key={option.id}
                     option={option}
                     current={options[option.id]}
                     updateOption={setOptionValue}
                     title={option.title ?? ""}
                     name={`options[${option.id}]`}
+                    data-testid="product-options"
                     disabled={!!disabled || isAdding}
                   />
-                )
-              })}
+                </div>
+              ))}
               {hasAnyOption && (
                 <button
                   type="button"
                   onClick={clearOptions}
-                  className="mt-2 text-[12px] text-[#777] underline"
+                  className="self-start text-[12px] text-[#777] underline"
                 >
                   清除
                 </button>
               )}
+              <Divider />
             </div>
           )}
 
@@ -253,56 +239,31 @@ export default function ProductActions({
             </p>
           )}
 
-          <div className="mt-6 flex flex-wrap items-center gap-[10px] pb-6">
-            <div className="flex">
-              <button
-                type="button"
-                aria-label="減少數量"
-                onClick={() => setQuantity((q) => Math.max(1, q - 1))}
-                className="h-[43px] w-[30px] border border-[#e6e6e6] bg-white text-[13px] text-[#333]"
-              >
-                −
-              </button>
-              <input
-                type="number"
-                name="quantity"
-                min={1}
-                max={10}
-                value={quantity}
-                onChange={handleQuantityChange}
-                data-testid="product-quantity"
-                className="h-[43px] w-[40px] -ml-px border border-[#e6e6e6] bg-white text-center text-[13px] text-[#333] [appearance:textfield]"
-              />
-              <button
-                type="button"
-                aria-label="增加數量"
-                onClick={() => setQuantity((q) => Math.min(10, q + 1))}
-                className="h-[43px] w-[30px] -ml-px border border-[#e6e6e6] bg-white text-[13px] text-[#333]"
-              >
-                ＋
-              </button>
-            </div>
-            <button
+          <div className="mt-4 flex flex-col gap-y-2 pb-6">
+            <Button
               type="submit"
               disabled={!canPurchase}
-              className="h-[43px] rounded-none bg-[#53565a] px-5 text-[12px] font-semibold text-white hover:bg-[#333] disabled:cursor-not-allowed disabled:bg-[#aaaaaa]"
+              variant="primary"
+              className="w-full h-10"
+              isLoading={isAdding}
               data-testid="add-product-button"
             >
-              {isAdding
-                ? "處理中…"
-                : selectedVariant && !inStock
+              {!selectedVariant || !isValidVariant
+                ? "請選擇規格"
+                : !inStock
                 ? "已售完"
                 : "加入購物車"}
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
               disabled={!canPurchase}
+              variant="secondary"
+              className="w-full h-10"
               onClick={handleBuyNow}
-              className="h-[43px] rounded-none bg-[#53565a] px-5 text-[12px] font-semibold text-white hover:bg-[#333] disabled:cursor-not-allowed disabled:bg-[#aaaaaa]"
               data-testid="buy-now-button"
             >
               立即結帳
-            </button>
+            </Button>
           </div>
         </form>
         <MobileActions

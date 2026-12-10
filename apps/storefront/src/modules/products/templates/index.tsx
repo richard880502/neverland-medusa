@@ -12,6 +12,7 @@ import SkeletonRelatedProducts from "@modules/skeletons/templates/skeleton-relat
 import { notFound } from "next/navigation"
 import { HttpTypes } from "@medusajs/types"
 import { sanitizeHtml } from "@lib/util/sanitize-html"
+import { autop } from "@lib/util/autop"
 
 type ProductTemplateProps = {
   product: HttpTypes.StoreProduct
@@ -25,7 +26,7 @@ const buildIntroHtml = (raw: unknown): string | null => {
     return null
   }
 
-  const withoutImages = sanitizeHtml(raw).replace(/<img\b[^>]*>/gi, "")
+  const withoutImages = sanitizeHtml(autop(raw)).replace(/<img\b[^>]*>/gi, "")
   const withoutEmptyParagraphs = withoutImages
     .replace(/<p[^>]*>(?:\s|&nbsp;|\u00a0)*<\/p>/gi, "")
     .trim()
@@ -68,7 +69,7 @@ const ProductTemplate: React.FC<ProductTemplateProps> = ({
           product={product}
           descriptionHtml={sanitizeHtml(
             typeof product.metadata?.description_html === "string"
-              ? product.metadata.description_html
+              ? autop(product.metadata.description_html)
               : null
           )}
         />
