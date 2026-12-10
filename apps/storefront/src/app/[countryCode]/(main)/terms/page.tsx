@@ -9,24 +9,24 @@ export const revalidate = 60
 
 export const metadata: Metadata = {
   title: "購物須知",
-  description: `${STORE_NAME} 購物須知：七日鑑賞期、貼身衣物退換貨規定與開箱錄影須知。`,
+  description: `${STORE_NAME} 購物須知：下單前確認、七日鑑賞期及收貨後的聯絡方式。`,
 }
 
 export default function TermsPage() {
   return (
     <PolicyPage title="購物須知">
-      <p>為維護雙方良好交易互動，確認購買即代表同意官網購物規則。</p>
+      <h2 className="text-large-semi mt-4">下單前</h2>
+      <p>請確認商品款式、尺寸、數量和收件資訊。選擇超商取貨時，請確認取貨門市。</p>
+      <h2 className="text-large-semi mt-4">收到商品後</h2>
       <p>
-        七日鑑賞期計算(包含例假日)：鑑賞期非試用期，請保持商品及贈品全新狀態、勿拆除原包裝吊牌；鞋類商品需保持全新未落地、無穿著磨損痕跡。超取為取件隔日算第一天，宅配為簽收隔日算第一天，不論是否為買家本人簽收(管理員/家人等)，請務必留意。
+        請核對商品、數量及配件。若有錯寄、缺件或瑕疵，請保留商品及包裝並
+        <LocalizedClientLink className="underline" href="/contact">
+          聯絡客服
+        </LocalizedClientLink>
+        ，並提供訂單編號。若有照片或開箱影片，也可一併提供，協助我們確認問題。
       </p>
       <p>
-        提醒您：貼身衣服（泳裝、內衣、襪子）基於個人衛生考量，售出不提供退換貨。
-      </p>
-      <p>
-        為保障雙方權益，請您在開箱過程中務必全程錄影，以確保商品是否遺漏。寄錯、缺貨、瑕疵品請皆以「原檔清晰完整開箱影片」為依據。(從外送箱未開封的完整狀態開始拍攝才是完整錄影檔，快轉或有明顯剪輯痕跡的影片皆不在受理範圍)
-      </p>
-      <p>
-        詳細退換貨辦法請參閱
+        七日鑑賞期從收到商品的次日起算。退貨方式、退款及依法適用的例外情形，請參閱
         <LocalizedClientLink className="underline" href="/returns">
           退換貨政策
         </LocalizedClientLink>
