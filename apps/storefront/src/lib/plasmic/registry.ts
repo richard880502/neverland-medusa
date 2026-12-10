@@ -1,7 +1,7 @@
 import type { ComponentType } from "react"
 import MedusaProductGrid from "../../components/plasmic/MedusaProductGrid"
 import ProductListingGrid from "../../components/plasmic/ProductListingGrid"
-import SiteHeader from "../../components/plasmic/SiteHeader"
+import SiteHeader, { DEFAULT_MENU } from "../../components/plasmic/SiteHeader"
 import {
   AnnouncementBar,
   HeroSection,
@@ -56,7 +56,7 @@ const aspect = (hint: string) => ({
   defaultValueHint: hint,
 })
 
-const sectionStyle = (maxWidthHint = 1340) => ({
+const sectionStyle = (maxWidthHint = 1120) => ({
   textColor: color("文字顏色", INK),
   background: color("背景顏色", "#ffffff"),
   maxWidth: num("內容最大寬度", maxWidthHint, "單位 px；填 0 代表滿版"),
@@ -80,6 +80,19 @@ const cardStyle = (d: {
   tagLabel: text("標籤文字", "Latest"),
 })
 
+const MENU_ITEM = (depth: number): any => ({
+  type: "object",
+  nameFunc: (item: any) => item?.label,
+  fields: {
+    label: { type: "string" },
+    sublabel: { type: "string" },
+    href: { type: "string" },
+    ...(depth > 1
+      ? { children: { type: "array", itemType: MENU_ITEM(depth - 1) } }
+      : {}),
+  },
+})
+
 export const PLASMIC_REGISTRY: PlasmicRegistration[] = [
   {
     component: SiteHeader,
@@ -94,36 +107,38 @@ export const PLASMIC_REGISTRY: PlasmicRegistration[] = [
           displayName: "公告文字",
           defaultValue: "購買 NEVERLAND 商品送吊飾",
         },
-        announcementBackground: color("公告列背景", "#000000"),
+        announcementBackground: color("公告列背景", "#4e3c2f"),
         announcementTextColor: color("公告列文字顏色", "#ffffff"),
-        announcementFontSize: num("公告列字級", 14),
-        announcementSpeedSeconds: num("公告跑馬燈秒數", 30, "跑完一輪的秒數，越大越慢"),
+        announcementFontSize: num("公告列字級", 12),
+        menu: {
+          type: "array",
+          displayName: "選單（含下拉）",
+          defaultValue: DEFAULT_MENU,
+          itemType: MENU_ITEM(3),
+        },
         navLinks: {
           type: "array",
-          displayName: "選單連結",
-          defaultValue: [
-            { label: "全部商品", href: "/store" },
-            { label: "上衣", href: "/categories/top" },
-            { label: "下身", href: "/categories/bottoms" },
-            { label: "外套", href: "/categories/outerwears" },
-            { label: "配件", href: "/categories/accessory" },
-          ],
+          displayName: "舊版選單連結（選單清空時才用）",
           itemType: {
             type: "object",
             nameFunc: (item: any) => item?.label,
             fields: { label: { type: "string" }, href: { type: "string" } },
           },
         },
-        navFontSize: num("選單字級", 16),
+        navFontSize: num("選單字級", 13),
         logoImage: {
           type: "string",
           displayName: "Logo 圖片網址",
           defaultValue:
-            "https://staging-media.neverland-shop.com/neverland-products-staging/cropped-Logo-1-01M9ER0Q5HA6GT31Q71TAZTY4Y.jpg",
+            "https://staging-media.neverland-shop.com/neverland-products-staging/neverland-logo-white-01M9EX6CEW37KK5WX8RK2Z98T8.png",
         },
-        logoHeight: num("Logo 高度", 30),
-        background: color("頁首背景", "#ffffff"),
-        textColor: color("頁首文字顏色", INK),
+        logoHeight: num("Logo 高度", 65),
+        background: {
+          type: "color",
+          displayName: "頁首背景",
+          description: "留空＝正式站的深色漸層",
+        },
+        textColor: color("頁首文字顏色", "#ffffff"),
         showBorder: bool("顯示底線", false),
       },
     },
@@ -205,8 +220,14 @@ export const PLASMIC_REGISTRY: PlasmicRegistration[] = [
               image:
                 "https://staging-media.neverland-shop.com/neverland-products-staging/2323-scaled-01M9ER0XVDDVWY35ZZV2MEA1H3.jpg",
               href: "/store",
-              title: "",
-              buttonLabel: "Shop Now",
+              fit: "cover",
+            },
+            {
+              image:
+                "https://staging-media.neverland-shop.com/neverland-products-staging/motion-track-banner-2200-01M9EW99CSS2W84BMHDTW6DR3C.jpg",
+              href: "/store",
+              fit: "contain",
+              background: "#ffffff",
             },
           ],
           itemType: {
@@ -217,11 +238,17 @@ export const PLASMIC_REGISTRY: PlasmicRegistration[] = [
               title: { type: "string" },
               buttonLabel: { type: "string" },
               showButton: { type: "boolean" },
+              fit: {
+                type: "choice",
+                options: ["cover", "contain"],
+                defaultValueHint: "cover",
+              },
+              background: { type: "color", defaultValueHint: "#ffffff" },
             },
           },
         },
-        height: num("桌機高度", 560, "單位 px；手機會依寬度自動縮小"),
-        maxWidth: num("最大寬度", 0, "單位 px；0 代表滿版"),
+        height: num("桌機高度", 480, "單位 px；手機會依寬度自動縮小"),
+        maxWidth: num("最大寬度", 1200, "單位 px；0 代表滿版"),
         autoplaySeconds: num("自動輪播秒數", 5, "填 0 關閉自動輪播"),
         titleSize: num("標題字級", 34),
         titleColor: color("標題顏色", "#ffffff"),
@@ -237,15 +264,15 @@ export const PLASMIC_REGISTRY: PlasmicRegistration[] = [
       displayName: "New Arrivals",
       importPath: SECTIONS,
       props: {
-        heading: { type: "string", defaultValue: "NEW" },
-        headingSize: num("標題字級", 22),
+        heading: { type: "string", defaultValue: "NEW ARRIVALS" },
+        headingSize: num("標題字級", 20),
         viewAllLabel: text("查看全部文字", "View All"),
         viewAllHref: { type: "string", defaultValue: "/store" },
         bannerImage: { type: "string", defaultValue: "" },
         bannerHref: { type: "string", defaultValue: "/store" },
-        limit: { type: "number", defaultValue: 5 },
-        columns: num("桌機欄數", 5),
-        ...cardStyle({ showTag: true, boldPrice: true }),
+        limit: { type: "number", defaultValue: 4 },
+        columns: num("桌機欄數", 4),
+        ...cardStyle({ imageAspect: "1/1", titleSize: 13, priceSize: 13, boldPrice: true }),
         ...sectionStyle(),
       },
     },
@@ -254,11 +281,11 @@ export const PLASMIC_REGISTRY: PlasmicRegistration[] = [
     component: ShopCategoriesCarousel,
     meta: {
       name: "ShopCategoriesCarousel",
-      displayName: "Shop Categories (carousel)",
+      displayName: "Shop Categories",
       importPath: SECTIONS,
       props: {
         title: { type: "string", defaultValue: "SHOP CATEGORIES" },
-        headingSize: num("標題字級", 20),
+        headingSize: num("標題字級", 21),
         tiles: {
           type: "array",
           defaultValue: [
@@ -297,7 +324,7 @@ export const PLASMIC_REGISTRY: PlasmicRegistration[] = [
             },
           },
         },
-        tileWidth: num("卡片寬度", 236),
+        tileWidth: num("卡片寬度（已不使用）", 236),
         imageAspect: aspect("4/5"),
         ...sectionStyle(),
       },
@@ -310,20 +337,33 @@ export const PLASMIC_REGISTRY: PlasmicRegistration[] = [
       displayName: "Brand Focus",
       importPath: SECTIONS,
       props: {
-        heading: { type: "string", defaultValue: "BRAND FOCUS : NEVERLAND" },
-        headingSize: num("標題字級", 30),
-        viewAllLabel: text("右上連結文字", "SHOP NOW"),
+        heading: { type: "string", defaultValue: "BRAND FOCUS" },
+        headingSize: num("標題字級", 21),
+        viewAllLabel: text("右上連結文字", "View All"),
         viewAllHref: { type: "string", defaultValue: "/categories/neverland" },
         categoryHandle: { type: "string", defaultValue: "neverland" },
+        source: {
+          type: "choice",
+          displayName: "商品來源",
+          options: ["latest", "category"],
+          defaultValueHint: "latest",
+          description:
+            "latest＝最新商品跳過前幾件（正式站做法）；category＝下面的分類",
+        },
+        offset: num(
+          "跳過前幾件",
+          4,
+          "商品來源為 latest 時，跳過最新的前幾件（首頁 NEW ARRIVALS 已經顯示的）"
+        ),
         bannerImage: {
           type: "string",
           defaultValue:
             "https://staging-media.neverland-shop.com/neverland-products-staging/Neverland-Apple-tee-9-01M9ER0W5Z3WCXTKBSB61A65CV.jpg",
         },
         bannerHref: { type: "string", defaultValue: "/products/neverland-apple-tee" },
-        bannerButtonLabel: text("大圖按鈕文字", "SHOP NOW →"),
+        bannerButtonLabel: text("大圖按鈕文字", ""),
         limit: { type: "number", defaultValue: 4 },
-        ...cardStyle({ imageAspect: "1/1", titleSize: 14, priceSize: 14, boldTitle: true }),
+        ...cardStyle({ imageAspect: "1/1", titleSize: 13, priceSize: 13, boldPrice: true }),
         ...sectionStyle(),
       },
     },

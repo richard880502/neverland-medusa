@@ -31,7 +31,7 @@ export type SectionStyleProps = {
 export function Section({
   textColor = INK,
   background,
-  maxWidth = 1340,
+  maxWidth = 1120,
   paddingY = 56,
   children,
 }: SectionStyleProps & { children: ReactNode }) {
@@ -44,6 +44,8 @@ export function Section({
         background: background || undefined,
         paddingTop: paddingY,
         paddingBottom: paddingY,
+        // 線內Style 優先於 className，對齊正式站的字體
+        fontFamily: "Arial, sans-serif",
       }}
     >
       <div
@@ -135,7 +137,9 @@ export function ProductCard({
               {product.originalPrice}
             </span>
           )}
-          {product.price}
+          {product.priceMax && !product.originalPrice
+            ? `${product.price} – ${product.priceMax}`
+            : product.price}
         </p>
       </div>
     </a>

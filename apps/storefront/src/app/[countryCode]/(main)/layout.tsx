@@ -28,6 +28,7 @@ export default async function PageLayout(props: { children: React.ReactNode }) {
 
   // 頁首在 Plasmic Studio 裡是一個叫「Header」的元件（裡面放 Site Header）。
   // 還沒建立或抓不到時退回原本寫死的 Nav，頁首永遠不會消失。
+  // 跟正式站一樣不固定在畫面頂端，往下捲就跟著捲走。
   const headerData = await PLASMIC.maybeFetchComponentData("Header").catch(
     () => null
   )
@@ -35,7 +36,7 @@ export default async function PageLayout(props: { children: React.ReactNode }) {
   return (
     <>
       {headerData ? (
-        <div className="sticky top-0 inset-x-0 z-50 [&>*]:!w-full [&>*]:!max-w-none">
+        <div className="relative z-50 [&>*]:!w-full [&>*]:!max-w-none">
           <PlasmicClientRoot prefetchedData={headerData} componentName="Header" />
         </div>
       ) : (
