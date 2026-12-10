@@ -18,28 +18,28 @@ export default async function RelatedProducts({
     return null
   }
 
-  // edit this function to define your related products logic
-  const queryParams: HttpTypes.StoreProductListParams = {}
+  // 以相同分類找出相關商品
+  const queryParams: HttpTypes.StoreProductListParams = {
+    limit: 8,
+    is_giftcard: false,
+  }
   if (region?.id) {
     queryParams.region_id = region.id
   }
-  if (product.collection_id) {
-    queryParams.collection_id = [product.collection_id]
+  const categoryIds = (product.categories ?? [])
+    .map((category) => category.id)
+    .filter(Boolean) as string[]
+  if (categoryIds.length) {
+    queryParams.category_id = categoryIds
   }
-  if (product.tags) {
-    queryParams.tag_id = product.tags
-      .map((t) => t.id)
-      .filter(Boolean) as string[]
-  }
-  queryParams.is_giftcard = false
 
   const products = await listProducts({
     queryParams,
     countryCode,
   }).then(({ response }) => {
-    return response.products.filter(
-      (responseProduct) => responseProduct.id !== product.id
-    )
+    return response.products
+      .filter((responseProduct) => responseProduct.id !== product.id)
+      .slice(0, 4)
   })
 
   if (!products.length) {
@@ -47,13 +47,18 @@ export default async function RelatedProducts({
   }
 
   return (
-    <div className="product-page-constraint">
-      <h2 className="text-2xl text-ink mb-4">相關商品</h2>
+    <div>
+      <h2
+        style={{ fontFamily: "Arial, Helvetica, sans-serif" }}
+        className="text-[19px] font-bold text-[#333] mb-6"
+      >
+        相關商品
+      </h2>
 
-      <ul className="grid grid-cols-2 small:grid-cols-3 gap-x-6 gap-y-8">
-        {products.map((product) => (
-          <li key={product.id}>
-            <Product region={region} product={product} />
+      <ul className="grid grid-cols-2 small:grid-cols-3 gap-x-[30px] gap-y-[40px]">
+        {products.map((relatedProduct) => (
+          <li key={relatedProduct.id}>
+            <Product region={region} product={relatedProduct} />
           </li>
         ))}
       </ul>

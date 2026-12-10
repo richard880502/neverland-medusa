@@ -100,9 +100,26 @@ export function ProductCard({
   return (
     <a href={link(`/products/${product.handle}`)} className="group block">
       <div
-        className="w-full overflow-hidden bg-white"
+        className="relative w-full overflow-hidden bg-white"
         style={{ aspectRatio: imageAspect.replace("/", " / ") }}
       >
+        {product.soldOut && (
+          <span
+            className="absolute uppercase"
+            style={{
+              top: 10,
+              left: 10,
+              zIndex: 1,
+              background: "#2b2b2b",
+              color: "#ffffff",
+              fontSize: 11,
+              padding: "4px 8px",
+              fontFamily: "Arial, sans-serif",
+            }}
+          >
+            OUT OF STOCK
+          </span>
+        )}
         {product.thumbnail ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img
@@ -150,16 +167,25 @@ export function ProductCard({
 export function ProductGrid({
   columns = 4,
   gap = 16,
+  rowGap,
   children,
 }: {
   columns?: number
   gap?: number
+  /** 行距（px）；未指定時沿用預設的 gap-y-12 */
+  rowGap?: number
   children: ReactNode
 }) {
   return (
     <ul
       className="grid grid-cols-2 small:[grid-template-columns:repeat(var(--cols),minmax(0,1fr))] gap-y-12"
-      style={{ "--cols": columns, columnGap: gap } as CSSProperties}
+      style={
+        {
+          "--cols": columns,
+          columnGap: gap,
+          ...(rowGap ? { rowGap } : null),
+        } as CSSProperties
+      }
     >
       {children}
     </ul>
