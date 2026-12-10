@@ -19,6 +19,18 @@ export type HeaderMenuItem = {
   children?: HeaderMenuItem[]
 }
 
+/** 桌機右側 ACCOUNT、購物車、搜尋三個項目的順序 */
+export type HeaderIcon = "account" | "cart" | "search"
+export const ICON_ORDERS = [
+  "account-cart-search",
+  "account-search-cart",
+  "cart-account-search",
+  "cart-search-account",
+  "search-account-cart",
+  "search-cart-account",
+] as const
+export type IconOrder = (typeof ICON_ORDERS)[number]
+
 export type SiteHeaderProps = {
   showAnnouncement?: boolean
   announcementText?: string
@@ -43,6 +55,8 @@ export type SiteHeaderProps = {
   innerLogoImage?: string
   /** 首頁以外往下捲時 Logo 縮到的高度 */
   innerScrolledLogoHeight?: number
+  /** 桌機右側 ACCOUNT／購物車／搜尋的順序；手機版不受影響 */
+  iconOrder?: IconOrder
 }
 
 /** 白字透明底的 Logo，從正式站白底黑字的 cropped-Logo-1.jpg 轉出來 */
@@ -335,6 +349,7 @@ export default function SiteHeader({
   innerTextColor = "#303030",
   innerLogoImage = DARK_LOGO,
   innerScrolledLogoHeight = 28,
+  iconOrder = "account-cart-search",
 }: SiteHeaderProps) {
   const link = useCountryPrefix()
   const inner = isInnerPage(usePathname())
@@ -372,6 +387,13 @@ export default function SiteHeader({
     menu.length > 0
       ? menu
       : navLinks.map((l) => ({ label: l.label, href: l.href }))
+  // 桌機的 ACCOUNT 從選單拿出來，跟購物車、搜尋一起依 iconOrder 排；
+  // 文字仍用選單資料裡的 label。選單裡刪掉 ACCOUNT 就不顯示。
+  const desktopItems = items.filter((item) => !isAccountItem(item))
+  const accountItem = items.find(isAccountItem)
+  const order = (
+    ICON_ORDERS.includes(iconOrder) ? iconOrder : "account-cart-search"
+  ).split("-") as HeaderIcon[]
 
   const closeMenu = () => {
     setMenuOpen(false)
@@ -434,29 +456,12 @@ export default function SiteHeader({
 
           <div className="flex items-center">
             <ul className="hidden small:flex items-center">
-              {items.map((item, i) => {
+              {desktopItems.map((item, i) => {
                 const kids = item.children ?? []
-                const account = isAccountItem(item)
                 return (
                   <li key={i} className="group relative">
                     <a
                       href={link(item.href)}
-                      onClick={
-                        account
-                          ? (e) => {
-                              if (!isPlainClick(e)) return
-                              e.preventDefault()
-                              setAccountOpen((v) =>
-                                v === "desktop" ? null : "desktop"
-                              )
-                            }
-                          : undefined
-                      }
-                      aria-haspopup={account ? "dialog" : undefined}
-                      aria-expanded={
-                        account ? accountOpen === "desktop" : undefined
-                      }
-                      data-testid={account ? "nav-account-button" : undefined}
                       className="flex items-center uppercase no-underline transition-opacity hover:opacity-70"
                       style={{
                         fontSize: navFontSize,
@@ -472,29 +477,73 @@ export default function SiteHeader({
                     {kids.length > 0 ? (
                       <MenuPanel items={kids} level={0} link={link} />
                     ) : null}
-                    {account ? (
-                      <AccountPopover
-                        open={accountOpen === "desktop"}
-                        onClose={closeAccount}
-                        link={link}
-                      />
-                    ) : null}
                   </li>
                 )
               })}
             </ul>
-            <div className="flex items-center px-3">
-              <CartDropdown variant="icon" />
-            </div>
-            <div className="hidden small:flex items-center px-3">
-              <a
-                href={link("/search")}
-                aria-label="搜尋"
-                data-testid="nav-search-button"
-                className="flex items-center hover:opacity-70"
-              >
-                <SearchIcon size={16} />
-              </a>
+            <div className="flex items-center small:ml-3">
+              {order.map((icon) => {
+                if (icon === "cart") {
+                  return (
+                    <div key="cart" className="flex items-center px-3">
+                      <CartDropdown variant="icon" />
+                    </div>
+                  )
+                }
+                if (icon === "search") {
+                  return (
+                    <div
+                      key="search"
+                      className="hidden small:flex items-center px-3"
+                    >
+                      <a
+                        href={link("/search")}
+                        aria-label="搜尋"
+                        data-testid="nav-search-button"
+                        className="flex items-center hover:opacity-70"
+                      >
+                        <SearchIcon size={16} />
+                      </a>
+                    </div>
+                  )
+                }
+                if (!accountItem) return null
+                return (
+                  <div
+                    key="account"
+                    className="relative hidden small:flex items-center"
+                  >
+                    <a
+                      href={link(accountItem.href)}
+                      onClick={(e) => {
+                        if (!isPlainClick(e)) return
+                        e.preventDefault()
+                        setAccountOpen((v) =>
+                          v === "desktop" ? null : "desktop"
+                        )
+                      }}
+                      aria-haspopup="dialog"
+                      aria-expanded={accountOpen === "desktop"}
+                      data-testid="nav-account-button"
+                      className="flex items-center uppercase no-underline transition-opacity hover:opacity-70"
+                      style={{
+                        fontSize: navFontSize,
+                        letterSpacing: "0.325px",
+                        padding: "0 12px",
+                        lineHeight: "48px",
+                        color: "inherit",
+                      }}
+                    >
+                      {accountItem.label}
+                    </a>
+                    <AccountPopover
+                      open={accountOpen === "desktop"}
+                      onClose={closeAccount}
+                      link={link}
+                    />
+                  </div>
+                )
+              })}
             </div>
             <button
               type="button"
