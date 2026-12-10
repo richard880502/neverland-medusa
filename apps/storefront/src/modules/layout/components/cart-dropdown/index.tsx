@@ -22,10 +22,20 @@ import { Fragment, useEffect, useRef, useState } from "react"
 const countItems = (cart?: HttpTypes.StoreCart | null) =>
   cart?.items?.reduce((acc, item) => acc + item.quantity, 0) || 0
 
+const BagIcon = () => (
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden>
+    <path d="M5 8h14l-1 13H6L5 8Z" strokeLinejoin="round" />
+    <path d="M9 8V6a3 3 0 0 1 6 0v2" strokeLinecap="round" />
+  </svg>
+)
+
 const CartDropdown = ({
   cart: serverCart,
+  variant = "text",
 }: {
   cart?: HttpTypes.StoreCart | null
+  /** "icon"：購物袋圖示＋件數（正式站頁首的樣子）；"text"：「購物車 (n)」 */
+  variant?: "text" | "icon"
 }) => {
   // Statically rendered pages can't read the cart cookie, so the cart is loaded in the browser.
   const [clientCart, setClientCart] = useState<HttpTypes.StoreCart | null>(null)
@@ -113,7 +123,17 @@ const CartDropdown = ({
             className="hover:text-ui-fg-base"
             href="/cart"
             data-testid="nav-cart-link"
-          >{`購物車 (${totalItems})`}</LocalizedClientLink>
+            aria-label={variant === "icon" ? `購物車 (${totalItems})` : undefined}
+          >
+            {variant === "icon" ? (
+              <span className="relative inline-flex items-center">
+                <BagIcon />
+                <span className="ml-1 text-[11px] leading-none">{totalItems}</span>
+              </span>
+            ) : (
+              `購物車 (${totalItems})`
+            )}
+          </LocalizedClientLink>
         </PopoverButton>
         <Transition
           show={cartDropdownOpen}
