@@ -11,6 +11,8 @@ import {
   toJsonLd,
 } from "@lib/util/product-structured-data"
 import { getSiteOrigin, listCountryCodes, STORE_NAME } from "@lib/util/site"
+import TrackViewItem from "@modules/tracking/components/track-view-item"
+import { productToTrackItem } from "@lib/tracking/items"
 import { decodeParam } from "@lib/util/decode-param"
 import { PLASMIC } from "@lib/plasmic/plasmic-init"
 import PlasmicClientRoot from "../../../../../components/plasmic/PlasmicClientRoot"
@@ -138,6 +140,7 @@ export default async function ProductPage(props: Props) {
   return (
     <>
       <ProductMetaTags product={pricedProduct} region={region} />
+      <TrackViewItem item={productToTrackItem(pricedProduct)} />
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: toJsonLd(structuredData) }}

@@ -2,6 +2,7 @@ import LocalizedClientLink from "@modules/common/components/localized-client-lin
 import ChevronDown from "@modules/common/icons/chevron-down"
 import Footer from "@modules/layout/templates/footer"
 import Nav from "@modules/layout/templates/nav"
+import Tracking from "@modules/tracking/components/tracking"
 import { PLASMIC } from "@lib/plasmic/plasmic-init"
 import PlasmicClientRoot from "../../../components/plasmic/PlasmicClientRoot"
 import HeaderShell from "../../../components/plasmic/HeaderShell"
@@ -18,6 +19,7 @@ export default async function CheckoutLayout({
 
   return (
     <>
+      <Tracking />
       {headerData ? (
         <HeaderShell>
           <PlasmicClientRoot prefetchedData={headerData} componentName="Header" />

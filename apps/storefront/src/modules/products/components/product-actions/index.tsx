@@ -3,6 +3,8 @@
 import { addToCart } from "@lib/data/cart"
 import { useIntersection } from "@lib/hooks/use-in-view"
 import { notifyCartUpdated } from "@lib/util/cart-events"
+import { trackAddToCart } from "@lib/tracking/events"
+import { variantToTrackItem } from "@lib/tracking/items"
 import { isVariantInStock } from "@lib/util/inventory"
 import { HttpTypes } from "@medusajs/types"
 import { Button } from "@modules/common/components/ui"
@@ -148,6 +150,7 @@ export default function ProductActions({
       quantity: 1,
       countryCode,
     })
+    trackAddToCart(variantToTrackItem(product, selectedVariant, 1))
     notifyCartUpdated()
 
     setIsAdding(false)
