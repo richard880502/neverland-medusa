@@ -164,7 +164,7 @@ const EditAddress: React.FC<EditAddressProps> = ({
                 className="h-10"
                 data-testid="cancel-button"
               >
-                Cancel
+                取消
               </Button>
               <SubmitButton data-testid="save-button">儲存</SubmitButton>
             </div>

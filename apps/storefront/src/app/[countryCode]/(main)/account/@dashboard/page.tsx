@@ -7,7 +7,7 @@ import { listOrders } from "@lib/data/orders"
 
 export const metadata: Metadata = {
   title: "我的帳號 - Neverland",
-  description: "Overview of your account activity.",
+  description: "檢視您的帳號活動總覽。",
 }
 
 export default async function OverviewTemplate() {
