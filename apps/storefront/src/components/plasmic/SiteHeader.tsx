@@ -138,21 +138,17 @@ function MenuPanel({
       className={
         level === 0
           ? "absolute hidden group-hover:block group-focus-within:block"
-          : "absolute hidden peer-hover:block peer-focus-within:block hover:block"
+          : "absolute hidden group-hover/sub:block group-focus-within/sub:block"
       }
       style={{ ...PANEL_STYLE, top: level === 0 ? "100%" : -3, left: level === 0 ? 0 : "100%" }}
     >
       {items.map((item, i) => {
         const kids = item.children ?? []
         return (
-          <li key={i} className={kids.length > 0 ? "relative" : undefined}>
+          <li key={i} className={kids.length > 0 ? "relative group/sub" : undefined}>
             <a
               href={link(item.href)}
-              className={
-                kids.length > 0
-                  ? "peer block no-underline hover:bg-[#f7f7f7]"
-                  : "block no-underline hover:bg-[#f7f7f7]"
-              }
+              className="block no-underline hover:bg-[#f7f7f7]"
               style={{ ...ENTRY_STYLE, borderBottom: i === items.length - 1 ? undefined : "1px solid #f1f1f1" }}
             >
               {item.label}
@@ -175,14 +171,14 @@ function MobileMenuList({
   items,
   depth,
   link,
-  openLabel,
+  openLabels,
   onToggle,
   onNavigate,
 }: {
   items: HeaderMenuItem[]
   depth: number
   link: (href: string) => string
-  openLabel: string | null
+  openLabels: string[]
   onToggle: (label: string) => void
   onNavigate: () => void
 }) {
@@ -190,7 +186,7 @@ function MobileMenuList({
     <ul>
       {items.map((item, i) => {
         const kids = item.children ?? []
-        const open = openLabel === item.label
+        const open = openLabels.includes(item.label)
         return (
           <li key={i} style={{ paddingLeft: depth * 16 }}>
             <div
@@ -227,7 +223,7 @@ function MobileMenuList({
                 items={kids}
                 depth={depth + 1}
                 link={link}
-                openLabel={openLabel}
+                openLabels={openLabels}
                 onToggle={onToggle}
                 onNavigate={onNavigate}
               />
@@ -256,7 +252,7 @@ export default function SiteHeader({
 }: SiteHeaderProps) {
   const link = useCountryPrefix()
   const [menuOpen, setMenuOpen] = useState(false)
-  const [openLabel, setOpenLabel] = useState<string | null>(null)
+  const [openLabels, setOpenLabels] = useState<string[]>([])
 
   // menu 是空陣列時退回舊的 navLinks
   const items: HeaderMenuItem[] =
@@ -264,7 +260,7 @@ export default function SiteHeader({
 
   const closeMenu = () => {
     setMenuOpen(false)
-    setOpenLabel(null)
+    setOpenLabels([])
   }
 
   return (
@@ -316,8 +312,8 @@ export default function SiteHeader({
             )}
           </a>
 
-          <div className="hidden small:flex items-center">
-            <ul className="flex items-center">
+          <div className="flex items-center">
+            <ul className="hidden small:flex items-center">
               {items.map((item, i) => {
                 const kids = item.children ?? []
                 return (
@@ -344,7 +340,7 @@ export default function SiteHeader({
             <div className="flex items-center px-3">
               <CartDropdown variant="icon" />
             </div>
-            <div className="flex items-center px-3">
+            <div className="hidden small:flex items-center px-3">
               <a
                 href={link("/search")}
                 aria-label="搜尋"
@@ -354,16 +350,12 @@ export default function SiteHeader({
                 <SearchIcon size={16} />
               </a>
             </div>
-          </div>
-
-          <div className="flex items-center gap-x-4 small:hidden">
-            <CartDropdown variant="icon" />
             <button
               type="button"
               aria-label="選單"
               aria-expanded={menuOpen}
               onClick={() => setMenuOpen((v) => !v)}
-              className="leading-none"
+              className="small:hidden ml-1 leading-none"
               style={{ fontSize: 22, color: "inherit" }}
             >
               {menuOpen ? "✕" : "☰"}
@@ -380,8 +372,12 @@ export default function SiteHeader({
               items={items}
               depth={0}
               link={link}
-              openLabel={openLabel}
-              onToggle={(label) => setOpenLabel((cur) => (cur === label ? null : label))}
+              openLabels={openLabels}
+              onToggle={(label) =>
+                setOpenLabels((cur) =>
+                  cur.includes(label) ? cur.filter((l) => l !== label) : [...cur, label]
+                )
+              }
               onNavigate={closeMenu}
             />
             <a
