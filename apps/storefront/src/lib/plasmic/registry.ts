@@ -3,6 +3,16 @@ import MedusaProductGrid from "../../components/plasmic/MedusaProductGrid"
 import ProductListingGrid from "../../components/plasmic/ProductListingGrid"
 import SiteHeader, { DEFAULT_MENU } from "../../components/plasmic/SiteHeader"
 import {
+  ProductBuyBoxBlock,
+  ProductGalleryBlock,
+  ProductIntroBlock,
+  ProductMetaBlock,
+  ProductPageData,
+  ProductTabsBlock,
+  ProductTitlePriceBlock,
+} from "../../components/plasmic/product/ProductBlocks"
+import RelatedProductsBlock from "../../components/plasmic/product/RelatedProductsBlock"
+import {
   AnnouncementBar,
   HeroSection,
   NewArrivalsSection,
@@ -26,6 +36,7 @@ export type PlasmicRegistration = {
 }
 
 const SECTIONS = "../../components/plasmic/sections"
+const PRODUCT_BLOCKS = "../../components/plasmic/product/ProductBlocks"
 const INK = "rgba(0, 0, 0, 0.81)"
 
 const num = (displayName: string, hint: number, description?: string) => ({
@@ -414,6 +425,101 @@ export const PLASMIC_REGISTRY: PlasmicRegistration[] = [
         subtext: { type: "string", defaultValue: "搶先獲得新品上架與獨家優惠資訊" },
         placeholder: text("輸入框提示文字", "Email address"),
         ...sectionStyle(0),
+      },
+    },
+  },
+  /* ---------- 商品頁積木：放在 Plasmic 元件「ProductPage」裡 ---------- */
+  {
+    component: ProductPageData,
+    meta: {
+      name: "ProductPageData",
+      displayName: "商品資料（商品頁外框）",
+      importPath: PRODUCT_BLOCKS,
+      props: {
+        previewHandle: {
+          type: "string",
+          displayName: "預覽商品 handle",
+          defaultValue: "neverland-motion-track",
+          description:
+            "只影響 Studio 畫布要預覽哪個商品（商品網址最後一段）；正式網站會自動換成顧客正在看的商品",
+        },
+        children: { type: "slot" },
+      },
+    },
+  },
+  {
+    component: ProductGalleryBlock,
+    meta: {
+      name: "ProductGalleryBlock",
+      displayName: "商品圖片",
+      importPath: PRODUCT_BLOCKS,
+      props: {},
+    },
+  },
+  {
+    component: ProductTitlePriceBlock,
+    meta: {
+      name: "ProductTitlePriceBlock",
+      displayName: "商品標題＋價格＋短說明",
+      importPath: PRODUCT_BLOCKS,
+      props: {
+        titleSize: num("標題字級", 20),
+        titleColor: color("標題顏色", "#333333"),
+        priceSize: num("價格字級", 18),
+        priceColor: color("價格顏色", "#242424"),
+        showShortDescription: bool("顯示短說明", true),
+      },
+    },
+  },
+  {
+    component: ProductBuyBoxBlock,
+    meta: {
+      name: "ProductBuyBoxBlock",
+      displayName: "規格按鈕＋加入購物車",
+      importPath: PRODUCT_BLOCKS,
+      props: {},
+    },
+  },
+  {
+    component: ProductMetaBlock,
+    meta: {
+      name: "ProductMetaBlock",
+      displayName: "貨號＋分類",
+      importPath: PRODUCT_BLOCKS,
+      props: {},
+    },
+  },
+  {
+    component: ProductIntroBlock,
+    meta: {
+      name: "ProductIntroBlock",
+      displayName: "商品介紹文字",
+      importPath: PRODUCT_BLOCKS,
+      props: {},
+    },
+  },
+  {
+    component: ProductTabsBlock,
+    meta: {
+      name: "ProductTabsBlock",
+      displayName: "描述／額外資訊分頁",
+      importPath: PRODUCT_BLOCKS,
+      props: {},
+    },
+  },
+  {
+    component: RelatedProductsBlock,
+    meta: {
+      name: "RelatedProductsBlock",
+      displayName: "相關商品",
+      importPath: "../../components/plasmic/product/RelatedProductsBlock",
+      props: {
+        heading: { type: "string", displayName: "標題", defaultValueHint: "相關商品" },
+        headingSize: num("標題字級", 19),
+        limit: num("顯示幾個", 4),
+        columns: num("桌機欄數", 4),
+        gap: num("欄間距", 30),
+        ...cardStyle({}),
       },
     },
   },

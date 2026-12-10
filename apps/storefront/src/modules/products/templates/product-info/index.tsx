@@ -9,6 +9,15 @@ type ProductInfoProps = {
   product: HttpTypes.StoreProduct
 }
 
+/** Plasmic 積木可調的外觀；不給就用正式站的預設值 */
+export type ProductInfoStyleProps = {
+  titleSize?: number
+  titleColor?: string
+  priceSize?: number
+  priceColor?: string
+  showShortDescription?: boolean
+}
+
 type VariantWithPrice = HttpTypes.StoreProductVariant & {
   calculated_price?: {
     calculated_amount: number
@@ -40,7 +49,14 @@ const getPriceRange = (product: HttpTypes.StoreProduct) => {
   return { min, max }
 }
 
-const ProductInfo = ({ product }: ProductInfoProps) => {
+const ProductInfo = ({
+  product,
+  titleSize,
+  titleColor,
+  priceSize,
+  priceColor,
+  showShortDescription = true,
+}: ProductInfoProps & ProductInfoStyleProps) => {
   const range = getPriceRange(product)
   const shortDescription =
     typeof product.metadata?.short_description_html === "string"
@@ -51,6 +67,7 @@ const ProductInfo = ({ product }: ProductInfoProps) => {
     <div id="product-info">
       <h1
         className="m-0 mb-4 font-[Arial,sans-serif] text-[20px] font-semibold leading-[1.4] text-[#333333]"
+        style={{ fontSize: titleSize, color: titleColor }}
         data-testid="product-title"
       >
         {product.title}
@@ -59,6 +76,7 @@ const ProductInfo = ({ product }: ProductInfoProps) => {
       {range && (
         <div
           className="mb-4 font-[Arial,sans-serif] text-[18px] text-[#242424]"
+          style={{ fontSize: priceSize, color: priceColor }}
           data-testid="product-price-range"
         >
           {range.min.amount === range.max.amount
@@ -76,7 +94,7 @@ const ProductInfo = ({ product }: ProductInfoProps) => {
         </div>
       )}
 
-      {!!shortDescription && (
+      {showShortDescription && !!shortDescription && (
         <div
           className="pb-5 border-b border-[#e6e6e6] text-[14px] leading-[1.8] text-[#202020]"
           dangerouslySetInnerHTML={{ __html: shortDescription }}

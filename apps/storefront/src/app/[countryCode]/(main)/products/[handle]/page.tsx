@@ -11,6 +11,9 @@ import {
   toJsonLd,
 } from "@lib/util/product-structured-data"
 import { getSiteOrigin, listCountryCodes, STORE_NAME } from "@lib/util/site"
+import { PLASMIC } from "@lib/plasmic/plasmic-init"
+import PlasmicClientRoot from "../../../../../components/plasmic/PlasmicClientRoot"
+import { ProductDataProvider } from "../../../../../components/plasmic/product/ProductContext"
 
 type Props = {
   params: Promise<{ countryCode: string; handle: string }>
@@ -121,6 +124,9 @@ export default async function ProductPage(props: Props) {
   }
 
   const origin = await getSiteOrigin()
+  const productPageData = await PLASMIC.maybeFetchComponentData(
+    "ProductPage"
+  ).catch(() => null)
   const structuredData = buildProductStructuredData({
     product: pricedProduct,
     region,
@@ -135,11 +141,28 @@ export default async function ProductPage(props: Props) {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: toJsonLd(structuredData) }}
       />
-      <ProductTemplate
-        product={pricedProduct}
-        region={region}
-        countryCode={params.countryCode}
-      />
+      {productPageData ? (
+        // 版型在 Plasmic Studio 的「ProductPage」元件；積木從這裡拿商品資料
+        <ProductDataProvider
+          value={{
+            product: pricedProduct,
+            region,
+            countryCode: params.countryCode,
+          }}
+        >
+          <PlasmicClientRoot
+            prefetchedData={productPageData}
+            componentName="ProductPage"
+          />
+        </ProductDataProvider>
+      ) : (
+        // Studio 還沒有「ProductPage」或抓不到時，用程式裡的版面
+        <ProductTemplate
+          product={pricedProduct}
+          region={region}
+          countryCode={params.countryCode}
+        />
+      )}
     </>
   )
 }
