@@ -20,11 +20,11 @@ export const metadata: Metadata = {
 
 export default function RootLayout(props: { children: React.ReactNode }) {
   return (
-    <html lang="en" data-mode="light" className={openSans.variable}>
+    <html lang="zh-TW" data-mode="light" className={openSans.variable}>
       <head>
         <link rel="ucp" href="/.well-known/ucp" />
       </head>
-      <body>
+      <body className="bg-white">
         <main className="relative">{props.children}</main>
       </body>
     </html>

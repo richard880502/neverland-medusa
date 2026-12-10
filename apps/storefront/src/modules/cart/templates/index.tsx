@@ -1,8 +1,7 @@
 import ItemsTemplate from "./items"
 import Summary from "./summary"
 import EmptyCartMessage from "../components/empty-cart-message"
-import SignInPrompt from "../components/sign-in-prompt"
-import Divider from "@modules/common/components/divider"
+import LocalizedClientLink from "@modules/common/components/localized-client-link"
 import { HttpTypes } from "@medusajs/types"
 
 const CartTemplate = ({
@@ -13,30 +12,31 @@ const CartTemplate = ({
   customer: HttpTypes.StoreCustomer | null
 }) => {
   return (
-    <div className="py-12">
-      <div className="content-container" data-testid="cart-container">
+    <div className="pt-[50px] pb-20">
+      <div
+        className="mx-auto w-full max-w-[1040px] px-5 small:px-0"
+        data-testid="cart-container"
+      >
         {cart?.items?.length ? (
-          <div className="grid grid-cols-1 small:grid-cols-[1fr_360px] gap-x-40">
-            <div className="flex flex-col bg-white py-6 gap-y-6">
-              {!customer && (
-                <>
-                  <SignInPrompt />
-                  <Divider />
-                </>
-              )}
-              <ItemsTemplate cart={cart} />
-            </div>
-            <div className="relative">
-              <div className="flex flex-col gap-y-8 sticky top-12">
-                {cart && cart.region && (
-                  <>
-                    <div className="bg-white py-6">
-                      <Summary cart={cart} />
-                    </div>
-                  </>
-                )}
+          <div className="flex flex-col">
+            {/* 訪客登入提示，單行顯示在表格上方 */}
+            {!customer && (
+              <p className="mb-4 text-[13px] text-ui-fg-subtle">
+                已經有帳號了嗎？{" "}
+                <LocalizedClientLink
+                  href="/account"
+                  className="text-[#4e3c2f] underline"
+                >
+                  登入
+                </LocalizedClientLink>
+              </p>
+            )}
+            <ItemsTemplate cart={cart} />
+            {cart && cart.region && (
+              <div className="mt-8 flex justify-end">
+                <Summary cart={cart} />
               </div>
-            </div>
+            )}
           </div>
         ) : (
           <div>

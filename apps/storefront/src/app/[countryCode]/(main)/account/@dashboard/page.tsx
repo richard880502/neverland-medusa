@@ -6,7 +6,7 @@ import { retrieveCustomer } from "@lib/data/customer"
 import { listOrders } from "@lib/data/orders"
 
 export const metadata: Metadata = {
-  title: "Account",
+  title: "我的帳號 - Neverland",
   description: "Overview of your account activity.",
 }
 

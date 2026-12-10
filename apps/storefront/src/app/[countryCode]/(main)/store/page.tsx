@@ -9,7 +9,7 @@ import { PLASMIC } from "@lib/plasmic/plasmic-init"
 import PlasmicClientRoot from "../../../../components/plasmic/PlasmicClientRoot"
 
 export const metadata: Metadata = {
-  title: "Store",
+  title: "商店 - Neverland",
   description: "Explore all of our products.",
 }
 

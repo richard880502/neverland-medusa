@@ -9,7 +9,7 @@ import { listRegions } from "@lib/data/regions"
 import { retrieveCustomer } from "@lib/data/customer"
 
 export const metadata: Metadata = {
-  title: "Profile",
+  title: "帳戶詳細資料 - Neverland",
   description: "View and edit your Neverland profile.",
 }
 

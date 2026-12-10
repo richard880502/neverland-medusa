@@ -10,6 +10,9 @@ const BACKEND_URL =
   process.env.NEXT_PUBLIC_MEDUSA_BACKEND_URL || "http://localhost:9000"
 const PUBLISHABLE_KEY = process.env.NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY || ""
 const STORE_HEADERS = { "x-publishable-api-key": PUBLISHABLE_KEY }
+// 商品查詢固定欄位：含庫存、metadata（wc_menu_order）與建立時間
+const PRODUCT_FIELDS =
+  "id,title,handle,thumbnail,created_at,*variants.calculated_price,+variants.inventory_quantity,+variants.manage_inventory,+metadata"
 
 type VariantWithCalculatedPrice = HttpTypes.StoreProductVariant & {
   calculated_price?: {
@@ -27,6 +30,31 @@ export type MedusaPlasmicProduct = {
   /** 最高價變體，僅在嚴格高於最低價時才有值（用於價格區間） */
   priceMax: string | null
   originalPrice: string | null
+  /** 最低價的數字，供價格排序用；無計算價時為 null */
+  priceNumber: number | null
+  /** 所有變體都需管理庫存且數量 <= 0 才算完售 */
+  soldOut: boolean
+  /** 選單順序，取自 metadata.wc_menu_order */
+  menuOrder: number | null
+  createdAt: string
+}
+
+/** 庫存欄位型別放寬，避免不同 Medusa 版本型別差異 */
+type VariantWithInventory = HttpTypes.StoreProductVariant & {
+  inventory_quantity?: number
+  manage_inventory?: boolean
+}
+
+/** wc_menu_order 可能是數字或數字字串 */
+function parseMenuOrder(value: unknown): number | null {
+  if (typeof value === "number" && Number.isFinite(value)) {
+    return value
+  }
+  if (typeof value === "string" && value.trim() !== "") {
+    const parsed = Number(value)
+    return Number.isFinite(parsed) ? parsed : null
+  }
+  return null
 }
 
 export async function fetchRegion() {
@@ -78,6 +106,16 @@ function toPlasmicProduct(
       ? convertToLocale({ amount: maxAmount, currency_code: maxCurrency })
       : null
 
+  const variants = (product.variants ?? []) as VariantWithInventory[]
+  // 全部變體都管理庫存且數量歸零才算完售
+  const soldOut =
+    variants.length > 0 &&
+    variants.every(
+      (variant) =>
+        variant.manage_inventory === true &&
+        (variant.inventory_quantity ?? 0) <= 0
+    )
+
   return {
     id: product.id!,
     title: product.title!,
@@ -87,6 +125,16 @@ function toPlasmicProduct(
     priceMax,
     originalPrice:
       cheapest?.price_type === "sale" ? cheapest.original_price : null,
+    priceNumber:
+      typeof cheapest?.calculated_price_number === "number"
+        ? cheapest.calculated_price_number
+        : null,
+    soldOut,
+    menuOrder: parseMenuOrder(
+      (product.metadata as Record<string, unknown> | undefined)
+        ?.wc_menu_order
+    ),
+    createdAt: product.created_at ?? "",
   }
 }
 
@@ -99,7 +147,7 @@ async function fetchProducts(
   }
 
   const res = await fetch(
-    `${BACKEND_URL}/store/products?region_id=${region.id}&fields=id,title,handle,thumbnail,*variants.calculated_price&${queryString}`,
+    `${BACKEND_URL}/store/products?region_id=${region.id}&fields=${PRODUCT_FIELDS}&${queryString}`,
     { headers: STORE_HEADERS }
   )
   const products = (await res.json()).products as
@@ -136,18 +184,42 @@ export type MedusaPlasmicProductPage = {
   products: MedusaPlasmicProduct[]
   count: number
   categoryName?: string | null
+  categoryDescription?: string | null
+  pageTitle?: string | null
+}
+
+type PlasmicCategory = {
+  id: string
+  name: string
+  description?: string | null
+  pageTitle?: string | null
 }
 
 async function fetchCategoryByHandle(
   handle: string
-): Promise<{ id: string; name: string } | null> {
+): Promise<PlasmicCategory | null> {
   const res = await fetch(
     `${BACKEND_URL}/store/product-categories?handle=${encodeURIComponent(
       handle
-    )}&fields=id,name`,
+    )}&fields=id,name,description,+metadata`,
     { headers: STORE_HEADERS }
   )
-  return (await res.json()).product_categories?.[0] ?? null
+  const category = (await res.json()).product_categories?.[0]
+  if (!category) {
+    return null
+  }
+
+  const metadata = category.metadata as Record<string, unknown> | undefined
+  const rawTitle = metadata?.page_title
+  const pageTitle =
+    typeof rawTitle === "string" && rawTitle.trim() !== "" ? rawTitle : null
+
+  return {
+    id: category.id,
+    name: category.name,
+    description: category.description ?? null,
+    pageTitle,
+  }
 }
 
 async function fetchProductsPage(
@@ -159,7 +231,7 @@ async function fetchProductsPage(
   }
 
   const res = await fetch(
-    `${BACKEND_URL}/store/products?region_id=${region.id}&fields=id,title,handle,thumbnail,*variants.calculated_price&${queryString}`,
+    `${BACKEND_URL}/store/products?region_id=${region.id}&fields=${PRODUCT_FIELDS}&${queryString}`,
     { headers: STORE_HEADERS }
   )
   const json = await res.json()
@@ -168,22 +240,68 @@ async function fetchProductsPage(
   return { products: products.map(toPlasmicProduct), count: json.count ?? 0 }
 }
 
+export type ProductListingSortKey =
+  | "default"
+  | "latest"
+  | "price_asc"
+  | "price_desc"
+
+/** 用戶端排序：default 依選單順序，其餘依建立時間或價格 */
+function sortListingProducts(
+  products: MedusaPlasmicProduct[],
+  sortBy: ProductListingSortKey
+): MedusaPlasmicProduct[] {
+  const list = [...products]
+
+  if (sortBy === "latest") {
+    return list.sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+  }
+
+  if (sortBy === "price_asc" || sortBy === "price_desc") {
+    const direction = sortBy === "price_asc" ? 1 : -1
+    return list.sort((a, b) => {
+      if (a.priceNumber === null || b.priceNumber === null) {
+        if (a.priceNumber === b.priceNumber) {
+          return 0
+        }
+        return a.priceNumber === null ? 1 : -1
+      }
+      return (a.priceNumber - b.priceNumber) * direction
+    })
+  }
+
+  // default：menuOrder 由小到大（null 最後），同順序再依建立時間新到舊
+  return list.sort((a, b) => {
+    if (a.menuOrder === null || b.menuOrder === null) {
+      if (a.menuOrder === b.menuOrder) {
+        return b.createdAt.localeCompare(a.createdAt)
+      }
+      return a.menuOrder === null ? 1 : -1
+    }
+    if (a.menuOrder !== b.menuOrder) {
+      return a.menuOrder - b.menuOrder
+    }
+    return b.createdAt.localeCompare(a.createdAt)
+  })
+}
+
 /**
+ * 一次抓完整個分類的商品（limit=200），排序與分頁都在用戶端處理。
  * `categoryHandle` 空字串代表「全部商品」（對應 /store 頁），
  * 跟首頁的 `fetchCategoryProducts` 不一樣──那邊空字串就直接回傳空陣列。
  */
-export async function fetchProductListingPage(
+export async function fetchProductListing(
   categoryHandle: string,
-  page: number,
-  limit: number,
-  sortBy: "created_at" | "-created_at" | "title" = "-created_at"
+  sortBy: ProductListingSortKey = "default"
 ): Promise<MedusaPlasmicProductPage> {
-  const offset = Math.max(0, page - 1) * limit
-  const order = sortBy === "title" ? "title" : sortBy === "created_at" ? "created_at" : "-created_at"
-  const base = `limit=${limit}&offset=${offset}&order=${order}`
+  const base = "limit=200"
 
   if (!categoryHandle) {
-    return fetchProductsPage(base)
+    const result = await fetchProductsPage(base)
+    return {
+      ...result,
+      products: sortListingProducts(result.products, sortBy),
+    }
   }
 
   const category = await fetchCategoryByHandle(categoryHandle)
@@ -191,8 +309,29 @@ export async function fetchProductListingPage(
     return { products: [], count: 0 }
   }
 
-  const result = await fetchProductsPage(
-    `category_id[]=${category.id}&${base}`
-  )
-  return { ...result, categoryName: category.name }
+  const result = await fetchProductsPage(`category_id[]=${category.id}&${base}`)
+  return {
+    ...result,
+    products: sortListingProducts(result.products, sortBy),
+    categoryName: category.name,
+    categoryDescription: category.description ?? null,
+    pageTitle: category.pageTitle ?? null,
+  }
+}
+
+/** 舊 API 保留：只是新結果的切片，避免其他元件壞掉 */
+export async function fetchProductListingPage(
+  categoryHandle: string,
+  page: number,
+  limit: number,
+  sortBy: "created_at" | "-created_at" | "title" = "-created_at"
+): Promise<MedusaPlasmicProductPage> {
+  const key: ProductListingSortKey =
+    sortBy === "-created_at" ? "latest" : "default"
+  const result = await fetchProductListing(categoryHandle, key)
+  const start = Math.max(0, page - 1) * limit
+  return {
+    ...result,
+    products: result.products.slice(start, start + limit),
+  }
 }

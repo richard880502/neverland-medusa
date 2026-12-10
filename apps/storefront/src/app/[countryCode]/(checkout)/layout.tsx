@@ -1,44 +1,46 @@
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
 import ChevronDown from "@modules/common/icons/chevron-down"
+import Footer from "@modules/layout/templates/footer"
+import Nav from "@modules/layout/templates/nav"
+import { PLASMIC } from "@lib/plasmic/plasmic-init"
+import PlasmicClientRoot from "../../../components/plasmic/PlasmicClientRoot"
+import HeaderShell from "../../../components/plasmic/HeaderShell"
 
-export default function CheckoutLayout({
+// 正式站的結帳頁用跟其他頁一樣的頁首、頁尾，這裡也一樣（Plasmic 的「Header」）。
+export default async function CheckoutLayout({
   children,
 }: {
   children: React.ReactNode
 }) {
+  const headerData = await PLASMIC.maybeFetchComponentData("Header").catch(
+    () => null
+  )
+
   return (
-    <div className="w-full bg-white relative small:min-h-screen">
-      <div className="h-16 bg-white border-b ">
-        <nav className="flex h-full items-center content-container justify-between">
+    <>
+      {headerData ? (
+        <HeaderShell>
+          <PlasmicClientRoot prefetchedData={headerData} componentName="Header" />
+        </HeaderShell>
+      ) : (
+        <Nav />
+      )}
+      <div className="w-full bg-white relative small:min-h-screen">
+        <div className="content-container pt-6">
           <LocalizedClientLink
             href="/cart"
-            className="text-small-semi text-ui-fg-base flex items-center gap-x-2 uppercase flex-1 basis-0"
+            className="inline-flex items-center gap-x-1 text-[13px] text-[#777] hover:text-[#333]"
             data-testid="back-to-cart-link"
           >
-            <ChevronDown className="rotate-90" size={16} />
-            <span className="mt-px hidden small:block txt-compact-plus text-ui-fg-subtle hover:text-ui-fg-base ">
-              返回購物車
-            </span>
-            <span className="mt-px block small:hidden txt-compact-plus text-ui-fg-subtle hover:text-ui-fg-base">
-              返回
-            </span>
+            <ChevronDown className="rotate-90" size={14} />
+            返回購物車
           </LocalizedClientLink>
-          <LocalizedClientLink
-            href="/"
-            className="flex items-center hover:opacity-80"
-            data-testid="store-link"
-          >
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src="https://staging-media.neverland-shop.com/neverland-products-staging/cropped-Logo-1-01M9ER0Q5HA6GT31Q71TAZTY4Y.jpg"
-              alt="Neverland"
-              className="h-8 w-auto"
-            />
-          </LocalizedClientLink>
-          <div className="flex-1 basis-0" />
-        </nav>
+        </div>
+        <div className="relative" data-testid="checkout-container">
+          {children}
+        </div>
       </div>
-      <div className="relative" data-testid="checkout-container">{children}</div>
-    </div>
+      <Footer />
+    </>
   )
 }

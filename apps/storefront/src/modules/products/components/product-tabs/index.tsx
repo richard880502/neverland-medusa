@@ -1,10 +1,6 @@
 "use client"
 
-import Back from "@modules/common/icons/back"
-import FastDelivery from "@modules/common/icons/fast-delivery"
-import Refresh from "@modules/common/icons/refresh"
-
-import Accordion from "./accordion"
+import { useState } from "react"
 import { HttpTypes } from "@medusajs/types"
 
 type ProductTabsProps = {
@@ -14,7 +10,8 @@ type ProductTabsProps = {
 }
 
 const DESCRIPTION_CLASSES = [
-  "text-center text-small-regular leading-7 py-6 break-words",
+  // 置中、14px、行高 1.8，圖片填滿內容寬
+  "text-center text-[14px] leading-[1.8] text-[#202020] break-words [&_img]:w-full",
   "[&_h1]:text-xl [&_h2]:text-xl [&_h2]:font-semibold [&_h2]:my-3",
   "[&_h3]:text-lg [&_h4]:text-base [&_h5]:text-base [&_h5]:my-1 [&_h6]:text-base",
   "[&_p]:my-2 [&_hr]:my-6 [&_hr]:border-ui-border-base",
@@ -25,115 +22,104 @@ const DESCRIPTION_CLASSES = [
 ].join(" ")
 
 const ProductTabs = ({ product, descriptionHtml }: ProductTabsProps) => {
-  const description = descriptionHtml ? (
-    <div
-      className={DESCRIPTION_CLASSES}
-      data-testid="product-description-html"
-      dangerouslySetInnerHTML={{ __html: descriptionHtml }}
-    />
-  ) : product.description ? (
-    <p className="py-6 text-center whitespace-pre-line">{product.description}</p>
-  ) : null
+  // 只有有選項值的商品才顯示額外資訊
+  const options = (product.options ?? []).filter(
+    (option) => (option.values?.length ?? 0) > 0
+  )
+  const hasDescription = Boolean(descriptionHtml || product.description)
+  const hasAdditionalInfo = options.length > 0
+
+  const [activeTab, setActiveTab] = useState<string>(
+    hasDescription ? "description" : "additional"
+  )
 
   const tabs = [
-    ...(description ? [{ label: "描述", component: description }] : []),
-    {
-      label: "商品資訊",
-      component: <ProductInfoTab product={product} />,
-    },
-    {
-      label: "運送與退貨",
-      component: <ShippingInfoTab />,
-    },
+    ...(hasDescription ? [{ id: "description", label: "描述" }] : []),
+    ...(hasAdditionalInfo ? [{ id: "additional", label: "額外資訊" }] : []),
   ]
+
+  if (!tabs.length) {
+    return null
+  }
 
   return (
     <div className="w-full">
-      <Accordion type="multiple" defaultValue={description ? ["描述"] : []}>
-        {tabs.map((tab, i) => (
-          <Accordion.Item
-            key={i}
-            title={tab.label}
-            headingSize="medium"
-            value={tab.label}
-          >
-            {tab.component}
-          </Accordion.Item>
-        ))}
-      </Accordion>
-    </div>
-  )
-}
+      {/* 分頁列，上方 1px 分隔線 */}
+      <div className="border-t border-[#e6e6e6] pt-0">
+        <div className="flex justify-center">
+          {tabs.map((tab) => {
+            const isActive = activeTab === tab.id
 
-const ProductInfoTab = ({ product }: ProductTabsProps) => {
-  return (
-    <div className="text-small-regular py-8">
-      <div className="grid grid-cols-2 gap-x-8">
-        <div className="flex flex-col gap-y-4">
-          <div>
-            <span className="font-semibold">材質</span>
-            <p>{product.material ? product.material : "-"}</p>
-          </div>
-          <div>
-            <span className="font-semibold">產地</span>
-            <p>{product.origin_country ? product.origin_country : "-"}</p>
-          </div>
-          <div>
-            <span className="font-semibold">類型</span>
-            <p>{product.type ? product.type.value : "-"}</p>
-          </div>
-        </div>
-        <div className="flex flex-col gap-y-4">
-          <div>
-            <span className="font-semibold">重量</span>
-            <p>{product.weight ? `${product.weight} g` : "-"}</p>
-          </div>
-          <div>
-            <span className="font-semibold">尺寸</span>
-            <p>
-              {product.length && product.width && product.height
-                ? `${product.length}L x ${product.width}W x ${product.height}H`
-                : "-"}
-            </p>
-          </div>
+            return (
+              <button
+                key={tab.id}
+                id={`tab-${tab.id}`}
+                type="button"
+                role="tab"
+                aria-selected={isActive}
+                aria-controls={`panel-${tab.id}`}
+                onClick={() => setActiveTab(tab.id)}
+                style={{ fontFamily: "Arial, Helvetica, sans-serif" }}
+                className={`mx-[10px] px-1 py-[10px] text-[13px] border-b-2 ${
+                  isActive
+                    ? "text-[#333] border-[#4e3c2f]"
+                    : "text-[#777] border-transparent"
+                }`}
+              >
+                {tab.label}
+              </button>
+            )
+          })}
         </div>
       </div>
-    </div>
-  )
-}
 
-const ShippingInfoTab = () => {
-  return (
-    <div className="text-small-regular py-8">
-      <div className="grid grid-cols-1 gap-y-8">
-        <div className="flex items-start gap-x-2">
-          <FastDelivery />
-          <div>
-            <span className="font-semibold">快速到貨</span>
-            <p className="max-w-sm">
-              您的包裹將於 3-5 個工作天內送達您指定的取貨門市或住家。
+      {activeTab === "description" && hasDescription && (
+        <div
+          role="tabpanel"
+          id="panel-description"
+          aria-labelledby="tab-description"
+          className="mt-[30px]"
+        >
+          {descriptionHtml ? (
+            <div
+              className={DESCRIPTION_CLASSES}
+              data-testid="product-description-html"
+              dangerouslySetInnerHTML={{ __html: descriptionHtml }}
+            />
+          ) : (
+            <p className="text-center whitespace-pre-line text-[14px] leading-[1.8] text-[#202020]">
+              {product.description}
             </p>
-          </div>
+          )}
         </div>
-        <div className="flex items-start gap-x-2">
-          <Refresh />
-          <div>
-            <span className="font-semibold">簡單換貨</span>
-            <p className="max-w-sm">
-              尺寸不合適嗎？別擔心，我們將為您更換新品。
-            </p>
-          </div>
+      )}
+
+      {activeTab === "additional" && hasAdditionalInfo && (
+        <div
+          role="tabpanel"
+          id="panel-additional"
+          aria-labelledby="tab-additional"
+          className="mt-[30px]"
+        >
+          <table className="w-full text-[13px]">
+            <tbody>
+              {options.map((option) => (
+                <tr key={option.id} className="border-b border-[#e6e6e6]">
+                  <th
+                    style={{ fontFamily: "Arial, Helvetica, sans-serif" }}
+                    className="w-[150px] p-3 text-left align-top font-semibold bg-[#fafafa]"
+                  >
+                    {option.title}
+                  </th>
+                  <td className="p-3 italic">
+                    {option.values?.map((value) => value.value).join(", ")}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
-        <div className="flex items-start gap-x-2">
-          <Back />
-          <div>
-            <span className="font-semibold">輕鬆退貨</span>
-            <p className="max-w-sm">
-              退回商品即可退款，我們會盡力讓退貨過程順暢無憂。
-            </p>
-          </div>
-        </div>
-      </div>
+      )}
     </div>
   )
 }

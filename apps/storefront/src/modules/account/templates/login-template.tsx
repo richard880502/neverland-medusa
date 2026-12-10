@@ -1,7 +1,5 @@
 "use client"
 
-import { useState } from "react"
-
 import Register from "@modules/account/components/register"
 import Login from "@modules/account/components/login"
 
@@ -11,15 +9,17 @@ export enum LOGIN_VIEW {
 }
 
 const LoginTemplate = () => {
-  const [currentView, setCurrentView] = useState("sign-in")
-
   return (
-    <div className="w-full flex justify-start px-8 py-8">
-      {currentView === "sign-in" ? (
-        <Login setCurrentView={setCurrentView} />
-      ) : (
-        <Register setCurrentView={setCurrentView} />
-      )}
+    // 登入與註冊並排，桌面兩欄、手機堆疊
+    <div className="mx-auto w-full max-w-[1040px] px-5 pt-[30px] pb-[80px] small:px-0 small:pt-[50px]">
+      <div className="flex flex-col gap-10 small:flex-row small:gap-10">
+        <div className="w-full border border-[#e6e6e6] p-[30px]">
+          <Login />
+        </div>
+        <div className="w-full border border-[#e6e6e6] p-[30px]">
+          <Register />
+        </div>
+      </div>
     </div>
   )
 }

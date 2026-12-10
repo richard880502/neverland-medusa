@@ -30,20 +30,14 @@ const optionsAsKeymap = (
   }, {})
 }
 
-const getDefaultVariant = (product: HttpTypes.StoreProduct) =>
-  product.variants?.find(isVariantInStock) ?? product.variants?.[0]
-
 export default function ProductActions({
   product,
   disabled,
 }: ProductActionsProps) {
   const router = useRouter()
   const pathname = usePathname()
-  // Preselected on the server so the form posts a valid variant without JavaScript.
-  // The page is statically rendered, so `?v_id=` is applied after hydration.
-  const [options, setOptions] = useState<Record<string, string | undefined>>(
-    () => optionsAsKeymap(getDefaultVariant(product)?.options ?? null) ?? {}
-  )
+  // 初始不預選任何選項，價格區間由其他元件顯示
+  const [options, setOptions] = useState<Record<string, string | undefined>>({})
   const [isUrlVariantApplied, setIsUrlVariantApplied] = useState(false)
   const [isAdding, setIsAdding] = useState(false)
   const countryCode = useParams().countryCode as string
@@ -59,7 +53,7 @@ export default function ProductActions({
     })
   }, [product.variants, options])
 
-  // update the options when a variant is selected
+  // 更新單一選項
   const setOptionValue = (optionId: string, value: string) => {
     setOptions((prev) => ({
       ...prev,
@@ -67,14 +61,43 @@ export default function ProductActions({
     }))
   }
 
+  // 清除所有選項
+  const clearOptions = () => setOptions({})
+
+  // 是否已選取任何選項
+  const hasAnyOption = useMemo(
+    () => (product.options ?? []).some((o) => !!options[o.id]),
+    [product.options, options]
+  )
+
   //check if the selected options produce a valid variant
   const isValidVariant = useMemo(() => {
-    return product.variants?.some((v) => {
-      const variantOptions = optionsAsKeymap(v.options)
-      return isEqual(variantOptions, options)
-    })
-  }, [product.variants, options])
+    if (!selectedVariant) {
+      return false
+    }
 
+    return (product.options ?? []).every((o) => !!options[o.id])
+  }, [selectedVariant, product.options, options])
+
+  // 每個選項都選了卻沒有對應變體（只選一半時不提示）
+  const allOptionsChosen = (product.options ?? []).every((o) => !!options[o.id])
+  const showNoMatch = allOptionsChosen && !selectedVariant
+
+  // 單一變體商品自動選取，不顯示選項列
+  useEffect(() => {
+    if ((product.variants?.length ?? 0) > 1) {
+      return
+    }
+
+    const variant = product.variants?.[0]
+    if (!variant) {
+      return
+    }
+
+    setOptions(optionsAsKeymap(variant.options) ?? {})
+  }, [product.variants])
+
+  // hydration 後套用 URL 上的 ?v_id=
   useEffect(() => {
     const variantId = new URLSearchParams(window.location.search).get("v_id")
     const variant = product.variants?.find((v) => v.id === variantId)
@@ -130,19 +153,29 @@ export default function ProductActions({
     setIsAdding(false)
   }
 
+  // 加入購物車後前往結帳
+  const handleBuyNow = async () => {
+    if (!selectedVariant?.id) return
+
+    await handleAddToCart()
+    router.push(`/${countryCode}/checkout?step=address`)
+  }
+
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     handleAddToCart()
   }
 
+  const canPurchase =
+    !!selectedVariant && isValidVariant && inStock && !disabled && !isAdding
+
   return (
     <>
-      <div className="flex flex-col gap-y-2" ref={actionsRef}>
+      <div className="flex flex-col" ref={actionsRef}>
         <form
           method="post"
           action={`/${countryCode}/cart/add`}
           onSubmit={handleSubmit}
-          className="flex flex-col gap-y-2"
           {...{
             toolname: "add_to_cart",
             tooldescription:
@@ -155,61 +188,83 @@ export default function ProductActions({
             name="variant_id"
             value={isValidVariant ? selectedVariant?.id ?? "" : ""}
           />
+
           <input type="hidden" name="quantity" value="1" />
-          <div>
-            {(product.variants?.length ?? 0) > 1 && (
-              <div className="flex flex-col gap-y-4">
-                {(product.options || []).map((option) => {
-                  return (
-                    <div key={option.id}>
-                      <OptionSelect
-                        option={option}
-                        current={options[option.id]}
-                        updateOption={setOptionValue}
-                        title={option.title ?? ""}
-                        name={`options[${option.id}]`}
-                        data-testid="product-options"
-                        disabled={!!disabled || isAdding}
-                      />
-                    </div>
-                  )
-                })}
-                <Divider />
-              </div>
-            )}
-          </div>
 
-          <ProductPrice product={product} variant={selectedVariant} />
+          {(product.variants?.length ?? 0) > 1 && (
+            <div className="flex flex-col gap-y-4 mt-2">
+              {(product.options || []).map((option) => (
+                <div key={option.id}>
+                  <OptionSelect
+                    option={option}
+                    current={options[option.id]}
+                    updateOption={setOptionValue}
+                    title={option.title ?? ""}
+                    name={`options[${option.id}]`}
+                    data-testid="product-options"
+                    disabled={!!disabled || isAdding}
+                  />
+                </div>
+              ))}
+              {hasAnyOption && (
+                <button
+                  type="button"
+                  onClick={clearOptions}
+                  className="self-start text-[12px] text-[#777] underline"
+                >
+                  清除
+                </button>
+              )}
+              <Divider />
+            </div>
+          )}
 
-          {selectedVariant && isValidVariant && (
-            <p
-              className="text-small-regular text-ui-fg-subtle"
-              data-testid="product-availability"
-            >
-              {inStock ? "有庫存" : "已售完"}
+          {isValidVariant && selectedVariant && (
+            <div className="mt-4">
+              <ProductPrice product={product} variant={selectedVariant} />
+              <p
+                className={`mt-1 text-[13px] ${
+                  inStock ? "text-[#333]" : "text-[#c0392b]"
+                }`}
+                data-testid="product-availability"
+              >
+                {inStock ? "有庫存" : "已售完"}
+              </p>
+            </div>
+          )}
+
+          {showNoMatch && (
+            <p className="mt-4 text-[13px] text-[#c0392b]">
+              此組合目前沒有販售，請選擇其他選項。
             </p>
           )}
 
-          <Button
-            type="submit"
-            disabled={
-              !inStock ||
-              !selectedVariant ||
-              !!disabled ||
-              isAdding ||
-              !isValidVariant
-            }
-            variant="primary"
-            className="w-full h-10"
-            isLoading={isAdding}
-            data-testid="add-product-button"
-          >
-            {!selectedVariant
-              ? "請選擇規格"
-              : !inStock || !isValidVariant
-              ? "已售完"
-              : "加入購物車"}
-          </Button>
+          <div className="mt-4 flex flex-col gap-y-2 pb-6">
+            <Button
+              type="submit"
+              disabled={!canPurchase}
+              variant="primary"
+              className="w-full h-10"
+              isLoading={isAdding}
+              data-testid="add-product-button"
+            >
+              {!selectedVariant || !isValidVariant
+                ? "請選擇規格"
+                : !inStock
+                ? "已售完"
+                : "加入購物車"}
+            </Button>
+            <Button
+              type="button"
+              disabled={!canPurchase}
+              variant="secondary"
+              className="w-full h-10"
+              onClick={handleBuyNow}
+              data-testid="buy-now-button"
+            >
+              立即結帳
+            </Button>
+          </div>
         </form>
         <MobileActions
           product={product}

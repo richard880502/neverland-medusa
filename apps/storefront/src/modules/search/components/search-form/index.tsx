@@ -19,21 +19,21 @@ const SearchForm = ({ countryCode, defaultValue, className }: SearchFormProps) =
     }}
   >
     <label htmlFor="search-q" className="sr-only">
-      Search products
+      搜尋商品
     </label>
     <input
       id="search-q"
       type="search"
       name="q"
       defaultValue={defaultValue}
-      placeholder="Search products"
-      className="flex-1 h-10 px-4 border rounded-md border-ui-border-base bg-ui-bg-field txt-compact-medium"
+      placeholder="搜尋商品…"
+      className="flex-1 h-10 px-4 border border-[#e6e6e6] bg-white text-[14px]"
     />
     <button
       type="submit"
-      className="h-10 px-4 rounded-md bg-black text-white hover:bg-gray-800"
+      className="h-10 px-5 bg-[#53565a] text-white text-[12px] font-semibold hover:bg-[#333]"
     >
-      Search
+      搜尋
     </button>
   </form>
 )

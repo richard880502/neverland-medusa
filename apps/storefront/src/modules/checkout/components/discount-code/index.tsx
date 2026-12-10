@@ -9,6 +9,7 @@ import { HttpTypes } from "@medusajs/types"
 import Trash from "@modules/common/icons/trash"
 import ErrorMessage from "../error-message"
 import { SubmitButton } from "../submit-button"
+import { promotionErrorMessage } from "@lib/util/promotion-error"
 
 type DiscountCodeProps = {
   cart: HttpTypes.StoreCart
@@ -45,7 +46,7 @@ const DiscountCode: React.FC<DiscountCodeProps> = ({ cart }) => {
     try {
       await applyPromotions(codes)
     } catch (e) {
-      setErrorMessage(e instanceof Error ? e.message : String(e))
+      setErrorMessage(promotionErrorMessage(e))
     }
 
     if (input) {
