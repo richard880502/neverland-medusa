@@ -11,27 +11,12 @@ import ProductInfo, {
 import SkeletonRelatedProducts from "@modules/skeletons/templates/skeleton-related-products"
 import { notFound } from "next/navigation"
 import { HttpTypes } from "@medusajs/types"
-import { sanitizeHtml } from "@lib/util/sanitize-html"
-import { autop } from "@lib/util/autop"
+import { buildDescriptionHtml, buildIntroHtml } from "@lib/util/product-html"
 
 type ProductTemplateProps = {
   product: HttpTypes.StoreProduct
   region: HttpTypes.StoreRegion
   countryCode: string
-}
-
-/** 移除 <img> 與空段落，取得產品內文 HTML */
-const buildIntroHtml = (raw: unknown): string | null => {
-  if (typeof raw !== "string" || !raw.trim()) {
-    return null
-  }
-
-  const withoutImages = sanitizeHtml(autop(raw)).replace(/<img\b[^>]*>/gi, "")
-  const withoutEmptyParagraphs = withoutImages
-    .replace(/<p[^>]*>(?:\s|&nbsp;|\u00a0)*<\/p>/gi, "")
-    .trim()
-
-  return withoutEmptyParagraphs || null
 }
 
 const ProductTemplate: React.FC<ProductTemplateProps> = ({
@@ -67,11 +52,7 @@ const ProductTemplate: React.FC<ProductTemplateProps> = ({
       <div className="mt-[60px]">
         <ProductTabs
           product={product}
-          descriptionHtml={sanitizeHtml(
-            typeof product.metadata?.description_html === "string"
-              ? autop(product.metadata.description_html)
-              : null
-          )}
+          descriptionHtml={buildDescriptionHtml(product.metadata?.description_html)}
         />
       </div>
       <div
