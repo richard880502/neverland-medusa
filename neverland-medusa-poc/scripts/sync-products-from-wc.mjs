@@ -19,6 +19,9 @@
  *           照正式站重建
  *   retire  正式站已移到垃圾桶／草稿的商品 → Medusa 改成 draft（不刪除，可復原）
  *   content 標題、商品說明 HTML 與正式站不同 → 以正式站為準更新
+ *   variants 已對應的商品：正式站有、Medusa 沒有的規格 → 新增（價格、庫存照正式站）；
+ *           每個規格補上 metadata.wc_variation_id（Merchant Center／廣告追蹤用
+ *           gla_<WooCommerce 編號> 對應正式站的商品紀錄）。Medusa 多出來的規格只警告不刪。
  *   stock   依正式站庫存設定 Medusa 庫存（切換當天停止接單後才跑 --apply）
  *
  * 規格比對不用 SKU：staging 的 SKU 已改成真實貨號（N2026xx），正式站沒有填
@@ -40,7 +43,7 @@ import { fileURLToPath } from "node:url";
 const args = process.argv.slice(2);
 const APPLY = args.includes("--apply");
 const onlyArg = args.find((a) => a.startsWith("--only="));
-const ALL_ACTIONS = ["create", "link", "rebuild", "retire", "content", "stock"];
+const ALL_ACTIONS = ["create", "link", "rebuild", "retire", "content", "variants", "stock"];
 // stock 只在明確指定時才跑：切換前正式站還在接單，庫存同步過去馬上就會過時。
 const ACTIONS = new Set(
   onlyArg ? onlyArg.slice(7).split(",") : ALL_ACTIONS.filter((a) => a !== "stock")
@@ -69,7 +72,7 @@ const EXCLUDE_WC_IDS = new Set(
 const REBUILD_WC_IDS = new Set((process.env.REBUILD_WC_IDS || "2801").split(",").filter(Boolean));
 
 const log = (...a) => console.log(...a);
-const plan = { create: [], link: [], rebuild: [], retire: [], content: [], stock: [], warn: [] };
+const plan = { create: [], link: [], rebuild: [], retire: [], content: [], variants: [], stock: [], warn: [] };
 
 // ---------------------------------------------------------------------------
 // WooCommerce（唯讀）
@@ -298,9 +301,101 @@ function makePlan(wc, medusa) {
     if (squash(htmlToText(m.metadata?.short_description_html || "")) !== squash(htmlToText(p.excerpt))) changes.excerpt = p.excerpt;
     if (p.menuRank !== null && m.metadata?.wc_menu_order !== p.menuRank) changes.menuRank = p.menuRank;
     if (Object.keys(changes).length) plan.content.push({ p, m, changes });
+    planVariants(p, m);
     planStock(p, m);
   }
-  for (const { p, m } of plan.link) planStock(p, m);
+  for (const { p, m } of plan.link) {
+    planVariants(p, m);
+    planStock(p, m);
+  }
+}
+
+// 正式站規格 v 在 Medusa 商品 m 裡對應的規格。先認 WooCommerce 編號（metadata 或
+// 搬家時的 SKU WC-<id>），因為正式站有選項值正規化後重複的規格（例如《Shao》牛仔褲
+// 的 M 與 M*）；再用選項值比對；只有一個規格的商品直接對應。
+function matchVariant(p, m, v) {
+  const id = String(v.wcId);
+  const byId = m.variants.find((mv) => String(mv.metadata?.wc_variation_id ?? "") === id || mv.sku === `WC-${id}`);
+  if (byId) return byId;
+  const claimed = new Set(
+    p.variants.filter((o) => o !== v).flatMap((o) =>
+      m.variants.filter((mv) => String(mv.metadata?.wc_variation_id ?? "") === String(o.wcId) || mv.sku === `WC-${o.wcId}`).map((mv) => mv.id))
+  );
+  const key = wcVariantKey(v);
+  return (
+    m.variants.find((mv) => !claimed.has(mv.id) && variantKey(mv) === key) ||
+    (p.variants.length === 1 && m.variants.length === 1 ? m.variants[0] : null)
+  );
+}
+
+// WooCommerce 選項名稱 → Medusa 商品選項（名稱比對；兩邊都只有一個選項時直接對應）
+function medusaOptionFor(m, label) {
+  const opts = m.options || [];
+  const norm = (t) => squash(t).normalize("NFKC").toUpperCase();
+  return opts.find((o) => norm(o.title) === norm(label)) || (opts.length === 1 ? opts[0] : null);
+}
+
+// 新規格名稱的選項順序跟同商品既有規格一樣（例如「白色 / L」是顏色在前）
+function titleOrder(m) {
+  const sample = m.variants.find((mv) => (mv.options || []).length > 1) || m.variants[0];
+  const byValue = new Map((sample?.options || []).map((o) => [o.value, o.option_id]));
+  const ids = (sample?.title || "").split(" / ").map((part) => byValue.get(part));
+  const all = (m.options || []).map((o) => o.id);
+  return ids.length === all.length && ids.every(Boolean) ? ids : all;
+}
+
+function planVariants(p, m) {
+  const matched = new Set();
+  for (const v of p.variants) {
+    const mv = matchVariant(p, m, v);
+    if (mv) {
+      matched.add(mv.id);
+      const changes = {};
+      if (String(mv.metadata?.wc_variation_id ?? "") !== String(v.wcId)) changes.wcId = v.wcId;
+      // 多規格商品的規格名稱完全沒提到自己的選項值（例如 Lava Ring 尺寸 9 叫「私訊客製尺寸」）
+      // → 照選項值改名，購物車和訂單才看得出是哪個尺寸
+      const values = (mv.options || []).map((o) => o.value);
+      if (p.variants.length > 1 && values.length && !values.some((x) => mv.title.includes(x))) {
+        const order = titleOrder(m);
+        changes.title = order.map((id) => mv.options.find((o) => o.option_id === id)?.value).filter(Boolean).join(" / ");
+      }
+      if (Object.keys(changes).length) plan.variants.push({ kind: "update", p, m, mv, v, changes });
+      continue;
+    }
+    // Medusa 沒有這個規格 → 新增
+    const options = {};
+    const missingValues = [];
+    let unmapped = null;
+    for (const [label, value] of Object.entries(v.values)) {
+      const opt = medusaOptionFor(m, label);
+      if (!opt) { unmapped = label; break; }
+      const existing = (opt.values || []).find((x) => matchKey([x.value]) === matchKey([value]));
+      options[opt.title] = existing ? existing.value : value;
+      if (!existing) missingValues.push({ opt, value });
+    }
+    if (unmapped || Object.keys(options).length !== (m.options || []).length) {
+      plan.warn.push(`規格：「${p.title}」的 ${JSON.stringify(v.values)} 選項對不上 Medusa 的選項（${(m.options || []).map((o) => o.title).join("、")}），略過`);
+      continue;
+    }
+    const order = titleOrder(m);
+    const byId = new Map((m.options || []).map((o) => [o.id, o.title]));
+    const title = order.map((id) => options[byId.get(id)]).join(" / ");
+    plan.variants.push({ kind: "add", p, m, v, options, missingValues, title });
+  }
+  for (const mv of m.variants) {
+    if (!matched.has(mv.id)) plan.warn.push(`規格：「${m.title}」的 Medusa 規格「${mv.title}」在正式站沒有對應（不會刪除）`);
+  }
+}
+
+// 新規格的 SKU：沿用同商品既有 SKU 的前綴（N202633-L → N202633），加上選項值
+function newVariantSku(m, title, wcId, taken) {
+  const sib = m.variants.find((mv) => mv.sku);
+  let base = sib?.sku || "";
+  for (const o of sib?.options || []) base = base.replace(new RegExp(`-${o.value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?=-|$)`), "");
+  let sku = base ? `${base}-${title.split(" / ").join("-")}` : `WC-${wcId}`;
+  if (taken.has(sku)) sku = `${sku}-${wcId}`;
+  taken.add(sku);
+  return sku;
 }
 
 function targetQty(v) {
@@ -310,9 +405,8 @@ function targetQty(v) {
 }
 
 function planStock(p, m) {
-  const mByKey = new Map(m.variants.map((mv) => [variantKey(mv), mv]));
   for (const v of p.variants) {
-    const mv = mByKey.get(wcVariantKey(v)) || (p.variants.length === 1 && m.variants.length === 1 ? m.variants[0] : null);
+    const mv = matchVariant(p, m, v);
     if (!mv) {
       plan.warn.push(`庫存：「${p.title}」的規格 ${JSON.stringify(v.values)} 在 Medusa 找不到對應`);
       continue;
@@ -458,7 +552,7 @@ async function applyStock(s) {
 }
 
 const PRODUCT_FIELDS =
-  "id,title,handle,status,metadata,*variants,*variants.options,*variants.inventory_items," +
+  "id,title,handle,status,metadata,*options,*options.values,*variants,*variants.options,*variants.inventory_items," +
   "*variants.inventory_items.inventory,*variants.inventory_items.inventory.location_levels";
 
 async function fetchMedusaProduct(id) {
@@ -505,6 +599,12 @@ async function main() {
   show("retire", plan.retire, ({ p, m }) => `[${p.id}] ${p.title}（正式站 ${p.status}）→ ${m.handle} 改成 draft`);
   show("content", plan.content, ({ p, changes }) =>
     `[${p.id}] ${p.title}：${[changes.title !== undefined && "標題", changes.html !== undefined && "說明", changes.slug !== undefined && "舊網址代稱", changes.excerpt !== undefined && "短說明", changes.menuRank !== undefined && "排序"].filter(Boolean).join("＋")}`);
+  show("variants", plan.variants, (it) =>
+    it.kind === "add"
+      ? `[${it.p.id}] ${it.p.title}：新增規格「${it.title}」NT$${it.v.price}，庫存 ${targetQty(it.v) ?? "不限量"}（wc ${it.v.wcId}）` +
+        (it.missingValues.length ? `，補選項值 ${it.missingValues.map((x) => `${x.opt.title}=${x.value}`).join("、")}` : "")
+      : `[${it.p.id}] ${it.p.title} / ${it.mv.title}：` +
+        [it.changes.wcId !== undefined && `wc_variation_id=${it.changes.wcId}`, it.changes.title !== undefined && `改名「${it.changes.title}」`].filter(Boolean).join("、"));
   show("stock", plan.stock, ({ p, mv, want, have }) =>
     `${p.title} / ${mv.title}：${have ?? "不限量"} → ${want ?? "不限量"}`);
   {
@@ -562,6 +662,43 @@ async function main() {
             ...(changes.menuRank !== undefined ? { wc_menu_order: changes.menuRank } : {}),
           },
         }));
+  if (ACTIONS.has("variants")) {
+    const taken = new Set(medusa.flatMap((x) => x.variants.map((mv) => mv.sku)).filter(Boolean));
+    const grown = new Map();
+    for (const it of plan.variants.filter((x) => x.kind === "update"))
+      await run(`variant ${it.p.title} / ${it.mv.title}`, () =>
+        api("POST", `/admin/products/${it.m.id}/variants/${it.mv.id}`, {
+          ...(it.changes.title !== undefined ? { title: it.changes.title } : {}),
+          metadata: { ...(it.mv.metadata || {}), wc_variation_id: Number(it.v.wcId) },
+        }));
+    for (const it of plan.variants.filter((x) => x.kind === "add"))
+      await run(`add variant ${it.p.title} / ${it.title}`, async () => {
+        for (const { opt, value } of it.missingValues) {
+          const fresh = (await api("GET", `/admin/products/${it.m.id}/options/${opt.id}?fields=id,*values`)).product_option;
+          const values = [...new Set([...(fresh.values || []).map((x) => x.value), value])];
+          await api("POST", `/admin/products/${it.m.id}/options/${opt.id}`, { values });
+        }
+        await api("POST", `/admin/products/${it.m.id}/variants`, {
+          title: it.title,
+          sku: newVariantSku(it.m, it.title, it.v.wcId, taken),
+          options: it.options,
+          prices: [{ currency_code: CURRENCY, amount: it.v.price ?? 0 }],
+          manage_inventory: targetQty(it.v) !== null,
+          metadata: { wc_variation_id: Number(it.v.wcId) },
+        });
+        if (!grown.has(it.m.id)) grown.set(it.m.id, { p: it.p, wcIds: new Set() });
+        grown.get(it.m.id).wcIds.add(String(it.v.wcId));
+      });
+    // 新增的規格套用正式站庫存設定（manage_inventory 的規格要建庫存地點的數量）
+    // （只動新增的規格；既有規格的庫存照舊由 stock 動作在切換當天同步）
+    for (const [id, { p, wcIds }] of grown) {
+      const m = await fetchMedusaProduct(id);
+      const before = plan.stock.length;
+      planStock(p, m);
+      const fresh = plan.stock.splice(before).filter((s) => wcIds.has(String(s.v.wcId)));
+      for (const s of fresh) await run(`stock ${p.title} / ${s.mv.title} = ${s.want ?? "不限量"}`, () => applyStock(s));
+    }
+  }
   // 新建／重建的商品一律套用正式站庫存設定（不然 manage_inventory 的規格庫存是 0）
   for (const { p, product } of created) {
     const m = await fetchMedusaProduct(product.id);
