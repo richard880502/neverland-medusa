@@ -1,6 +1,7 @@
 import { HttpTypes } from "@medusajs/types"
 import { getProductPrice } from "@lib/util/get-product-price"
 import { convertToLocale } from "@lib/util/money"
+import { getSalePercent } from "@lib/util/sale-percent"
 
 // Client-side fetch helpers for Plasmic code components (rendered in the
 // Studio canvas and in the published site's browser bundle), mirroring
@@ -34,6 +35,8 @@ export type MedusaPlasmicProduct = {
   priceNumber: number | null
   /** 所有變體都需管理庫存且數量 <= 0 才算完售 */
   soldOut: boolean
+  /** 特價標籤的折扣百分比（例如 15），沒有特價為 null */
+  salePercent: number | null
   /** 選單順序，取自 metadata.wc_menu_order */
   menuOrder: number | null
   createdAt: string
@@ -130,6 +133,7 @@ function toPlasmicProduct(
         ? cheapest.calculated_price_number
         : null,
     soldOut,
+    salePercent: getSalePercent(product),
     menuOrder: parseMenuOrder(
       (product.metadata as Record<string, unknown> | undefined)
         ?.wc_menu_order
