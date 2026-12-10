@@ -557,6 +557,14 @@ Medusa 2.18 的標準註冊不會把同 Email 的 guest Customer 原地升級，
 5. 歷史 WooCommerce 訂單遷移後要連到正確 Medusa Customer,不能只保留 email。
 6. 搬遷後輸出比對報表：來源會員數、Customer 數、重複 email、缺少 group/identity、訂單未綁 customer 等異常必須為零或有人工處理紀錄。
 
+#### 2026-12-10 新流程（取代下面 8/27 的做法）
+
+- 腳本：`scripts/migrate-members-from-wc.mjs`（預設試跑；`--apply` 寫入；`--send-reset` 另外寄「設定新密碼」信；`--skip-ids=` 排除指定 WordPress 使用者；`--activity` 列出每位會員的訂單數與最後活動日）。讀正式站 WordPress（SSH、只 SELECT），搬角色為 `customer` 的使用者，管理員／商店經理不搬。
+- 後台路由 `POST /admin/legacy-members`（`apps/backend/src/api/admin/legacy-members/route.ts`）一次做完下面 8/27 記錄的三步：建 emailpass 身分（隨機密碼）→ 建 `has_account=true` 的 Customer → `setAuthAppMetadataWorkflow` 掛上去，再加入「一般會員」群組。已在新站註冊的會員不重建，只補連結與群組；同 Email 的訪客紀錄不動。不需要再 `medusa exec`。
+- metadata 記錄 `wc_user_id`、`wp_user_login`、`wp_registered_at`、PMPro 等級／狀態／起訖日、`migrated_from=woocommerce`、`migrated_at`；寄過信會記 `password_setup_sent_at`，重跑不會重寄。
+- 地址：舊站有帳單／收件地址、Medusa 顧客還沒有地址時新增；縣市統一成新站下拉選單寫法（「台中」→「臺中市」）。
+- 2026-12-10 試跑：50 位會員（47 新建、3 位已在新站註冊）、3 位有地址。**沒有任何會員有付款完成的訂單**；10/11–10/12 有約 20 個海外信箱集中註冊、另有拋棄式信箱，疑似機器人註冊——要搬哪些、要不要寄信由店家決定。
+
 #### 2026-08-27 staging 實測記錄——一個關鍵坑，目前已回滾
 
 在 staging 上實測跑過一次 `scripts/migrate-members.js` 的邏輯(改成直接讀 staging 自己的
