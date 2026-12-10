@@ -1,7 +1,7 @@
 "use client"
 
-import React, { useEffect } from "react";
-import { useFormState } from "react-dom";
+import React, { useEffect } from "react"
+import { useFormState } from "react-dom"
 
 import Input from "@modules/common/components/input"
 
@@ -49,7 +49,7 @@ const ProfileEmail: React.FC<MyInformationProps> = ({ customer }) => {
     <form action={formAction} className="w-full">
       <AccountInfo
         label="手機"
-        currentInfo={`${customer.phone}`}
+        currentInfo={customer.phone || "尚未填寫"}
         isSuccess={successState}
         isError={!!state.error}
         errorMessage={state.error || undefined}

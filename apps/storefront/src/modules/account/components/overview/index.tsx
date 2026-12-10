@@ -92,7 +92,9 @@ const Overview = ({ customer, orders }: OverviewProps) => {
                               <span className="font-semibold">訂單編號</span>
                               <span className="font-semibold">訂單金額</span>
                               <span data-testid="order-created-date">
-                                {new Date(order.created_at).toLocaleDateString("zh-TW")}
+                                {new Date(order.created_at).toLocaleDateString(
+                                  "zh-TW"
+                                )}
                               </span>
                               <span
                                 data-testid="order-id"

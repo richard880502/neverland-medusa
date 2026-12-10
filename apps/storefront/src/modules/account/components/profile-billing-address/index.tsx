@@ -57,11 +57,17 @@ const ProfileBillingAddress: React.FC<MyInformationProps> = ({
     return (
       <div className="flex flex-col font-semibold" data-testid="current-info">
         <span>
-          {`${billingAddress.last_name ?? ""}${billingAddress.first_name ?? ""}`}
+          {`${billingAddress.last_name ?? ""}${
+            billingAddress.first_name ?? ""
+          }`}
         </span>
         <span>{billingAddress.phone}</span>
         <span>
-          {`${billingAddress.postal_code ?? ""} ${billingAddress.province ?? ""}${billingAddress.city ?? ""}${billingAddress.address_1 ?? ""}`}
+          {`${billingAddress.postal_code ?? ""} ${
+            billingAddress.province ?? ""
+          }${billingAddress.city ?? ""}${
+            billingAddress.address_1 ?? ""
+          }`.trim()}
         </span>
       </div>
     )
@@ -86,9 +92,9 @@ const ProfileBillingAddress: React.FC<MyInformationProps> = ({
             required
             autoComplete="name"
             defaultValue={
-              billingAddress?.last_name
-                ? `${billingAddress.last_name}${billingAddress.first_name}`
-                : billingAddress?.first_name || undefined
+              `${billingAddress?.last_name ?? ""}${
+                billingAddress?.first_name ?? ""
+              }` || undefined
             }
             data-testid="billing-first-name-input"
           />

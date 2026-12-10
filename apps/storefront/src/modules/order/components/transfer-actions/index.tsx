@@ -39,14 +39,10 @@ const TransferActions = ({ id, token }: { id: string; token: string }) => {
   return (
     <div className="flex flex-col gap-y-4">
       {status?.accept === "success" && (
-        <Text className="text-emerald-500">
-          訂單已成功加到您的帳號。
-        </Text>
+        <Text className="text-emerald-500">訂單已成功加到您的帳號。</Text>
       )}
       {status?.decline === "success" && (
-        <Text className="text-emerald-500">
-          已拒絕這次訂單歸戶。
-        </Text>
+        <Text className="text-emerald-500">已拒絕這次訂單歸戶。</Text>
       )}
       {status?.accept !== "success" && status?.decline !== "success" && (
         <div className="flex gap-x-4">

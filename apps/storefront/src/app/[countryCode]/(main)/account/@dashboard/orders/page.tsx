@@ -23,7 +23,7 @@ export default async function Orders() {
       <div className="mb-8 flex flex-col gap-y-4">
         <h1 className="text-2xl-semi">訂單紀錄</h1>
         <p className="text-base-regular">
-          檢視您過去的訂單與訂單狀態。如有需要，您也可以為訂單申請退貨或換貨。
+          檢視您過去的訂單與出貨狀態。如需退換貨，請參考退換貨政策並聯絡客服。
         </p>
       </div>
       <div>
