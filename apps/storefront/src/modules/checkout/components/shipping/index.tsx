@@ -12,7 +12,10 @@ import {
   cvsSubTypeOf,
 } from "@lib/util/ecpay-cvs"
 import { convertToLocale } from "@lib/util/money"
-import { isCvsAddress } from "@lib/util/taiwan-address"
+import {
+  isCvsAddress,
+  isOutlyingIslandPostalCode,
+} from "@lib/util/taiwan-address"
 import { CheckCircleSolid, Loader } from "@medusajs/icons"
 import { HttpTypes } from "@medusajs/types"
 import ErrorMessage from "@modules/checkout/components/error-message"
@@ -42,9 +45,21 @@ const Shipping: React.FC<ShippingProps> = ({
     Record<string, number>
   >({})
   const [error, setError] = useState<string | null>(null)
-  const [shippingMethodId, setShippingMethodId] = useState<string | null>(
+  const serverShippingOptionId =
     cart.shipping_methods?.at(-1)?.shipping_option_id || null
+  const [shippingMethodId, setShippingMethodId] = useState<string | null>(
+    serverShippingOptionId
   )
+
+  // 改收件地址後，後端會依地址重新檢查運送方式（外島／本島運費不同），
+  // 不符的會被移除；本地選取狀態要跟著購物車走，不能停在舊的選項。
+  const [seenServerOptionId, setSeenServerOptionId] = useState(
+    serverShippingOptionId
+  )
+  if (seenServerOptionId !== serverShippingOptionId) {
+    setSeenServerOptionId(serverShippingOptionId)
+    setShippingMethodId(serverShippingOptionId)
+  }
 
   const searchParams = useSearchParams()
   const router = useRouter()
@@ -53,6 +68,8 @@ const Shipping: React.FC<ShippingProps> = ({
   const isOpen = searchParams.get("step") === "delivery"
 
   const isCvsMode = isCvsAddress(cart.shipping_address)
+  const isIsland =
+    !isCvsMode && isOutlyingIslandPostalCode(cart.shipping_address?.postal_code)
   const options = (availableShippingMethods ?? []).filter((o) =>
     isCvsMode ? !!cvsSubTypeOf(o) : !cvsSubTypeOf(o)
   )
@@ -190,6 +207,15 @@ const Shipping: React.FC<ShippingProps> = ({
               <span className="mb-4 text-ui-fg-muted txt-medium">
                 請選擇您希望的到貨方式
               </span>
+              {isIsland && (
+                <span
+                  className="mb-4 text-ui-fg-subtle txt-medium"
+                  data-testid="outlying-island-notice"
+                >
+                  外島地區（連江、澎湖、金門、綠島、蘭嶼）郵局宅配運費固定
+                  NT$220，不適用滿額免運。
+                </span>
+              )}
             </div>
             <div data-testid="delivery-options-container">
               <div className="pb-8 md:pt-0 pt-2">

@@ -16,6 +16,7 @@ import { ContainerRegistrationKeys, MedusaError } from "@medusajs/framework/util
 import { CART_METADATA_KEY } from "../../modules/ecpay-logistics/lib/callbacks"
 import { COD_PROVIDER_ID } from "../../modules/cod-payment/lib/constants"
 import { evaluateCodEligibility } from "../../modules/cod-payment/lib/cod-rules"
+import { assertShippingMatchesAddress } from "../../lib/outlying-island-guard"
 import {
   isTestPaymentAllowed,
   TEST_PAYMENT_PROVIDER_ID,
@@ -24,6 +25,12 @@ import {
 completeCartWorkflow.hooks.validate(async ({ cart }, { container }) => {
   const query = container.resolve<RemoteQueryFunction>(
     ContainerRegistrationKeys.QUERY
+  )
+
+  // 外島／本島宅配運費必須與收件地址相符（見 lib/outlying-island.ts）
+  await assertShippingMatchesAddress(
+    query,
+    (cart as { id: string }).id
   )
 
   const { data: carts } = await query.graph({
