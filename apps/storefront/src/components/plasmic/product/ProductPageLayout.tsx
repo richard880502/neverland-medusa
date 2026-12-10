@@ -37,24 +37,31 @@ export default function ProductPageLayout({
     paddingBottom,
   } as CSSProperties
 
+  // Plasmic 的 class（含 max-width:100% 等預設）只放外層，
+  // 內容寬度與置中放內層，免得被 Plasmic 的樣式蓋掉
   return (
-    <div
-      className={`mx-auto w-full max-w-[var(--pp-max)] px-5 small:px-0 ${className ?? ""}`}
-      style={vars}
-    >
+    <div className={`w-full ${className ?? ""}`}>
       <div
-        className="flex flex-col gap-y-6 small:flex-row small:items-start small:justify-between small:gap-y-0"
-        data-testid="product-container"
+        className="mx-auto w-full max-w-[var(--pp-max)] px-5 small:px-0"
+        style={vars}
       >
-        <div className="w-full small:w-[var(--pp-gallery)] flex flex-col">
-          {gallery}
+        <div
+          className="flex flex-col gap-y-6 small:flex-row small:items-start small:justify-between small:gap-y-0"
+          data-testid="product-container"
+        >
+          <div className="w-full small:w-[var(--pp-gallery)] flex flex-col">
+            {gallery}
+          </div>
+          <div className="w-full small:w-[var(--pp-summary)] flex flex-col">
+            {summary}
+          </div>
         </div>
-        <div className="w-full small:w-[var(--pp-summary)] flex flex-col">
-          {summary}
+        <div
+          className="flex flex-col"
+          style={{ marginTop: belowGap, gap: belowGap }}
+        >
+          {below}
         </div>
-      </div>
-      <div className="flex flex-col" style={{ marginTop: belowGap, gap: belowGap }}>
-        {below}
       </div>
     </div>
   )
