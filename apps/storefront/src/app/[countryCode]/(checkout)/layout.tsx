@@ -30,7 +30,7 @@ export default function CheckoutLayout({
           >
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
-              src="https://i0.wp.com/neverland-shop.com/wp-content/uploads/2026/03/cropped-Logo-1.jpg?fit=1154%2C415&ssl=1"
+              src="https://staging-media.neverland-shop.com/neverland-products-staging/cropped-Logo-1-01M9ER0Q5HA6GT31Q71TAZTY4Y.jpg"
               alt="Neverland"
               className="h-8 w-auto"
             />

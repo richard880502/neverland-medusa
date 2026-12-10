@@ -119,7 +119,7 @@ export const PLASMIC_REGISTRY: PlasmicRegistration[] = [
           type: "string",
           displayName: "Logo 圖片網址",
           defaultValue:
-            "https://i0.wp.com/neverland-shop.com/wp-content/uploads/2026/03/cropped-Logo-1.jpg?fit=1154%2C415&ssl=1",
+            "https://staging-media.neverland-shop.com/neverland-products-staging/cropped-Logo-1-01M9ER0Q5HA6GT31Q71TAZTY4Y.jpg",
         },
         logoHeight: num("Logo 高度", 30),
         background: color("頁首背景", "#ffffff"),
@@ -203,7 +203,7 @@ export const PLASMIC_REGISTRY: PlasmicRegistration[] = [
           defaultValue: [
             {
               image:
-                "https://i0.wp.com/neverland-shop.com/wp-content/uploads/2026/11/2323-scaled.jpg?fit=2560%2C1440&ssl=1",
+                "https://staging-media.neverland-shop.com/neverland-products-staging/2323-scaled-01M9ER0XVDDVWY35ZZV2MEA1H3.jpg",
               href: "/store",
               title: "",
               buttonLabel: "Shop Now",
@@ -264,25 +264,25 @@ export const PLASMIC_REGISTRY: PlasmicRegistration[] = [
           defaultValue: [
             {
               image:
-                "https://neverland-shop.com/wp-content/uploads/2026/10/Short-Cut-Shirt15-scaled.jpg",
+                "https://staging-media.neverland-shop.com/neverland-products-staging/Short-Cut-Shirt15-scaled-01M9DBWFMG3W5XFNT4YNV5EKHK.jpg",
               href: "/categories/top",
               label: "TOPS",
             },
             {
               image:
-                "https://neverland-shop.com/wp-content/uploads/2026/05/Neverland-Rivet-Suit-Pants6-scaled.jpg",
+                "https://staging-media.neverland-shop.com/neverland-products-staging/Neverland-Rivet-Suit-Pants6-scaled-01M9ER0TVTPNDGNWMFT571WZ01.jpg",
               href: "/categories/bottoms",
               label: "BOTTOMS",
             },
             {
               image:
-                "https://neverland-shop.com/wp-content/uploads/2025/11/Square-Denim-Jacket08.jpg",
+                "https://staging-media.neverland-shop.com/neverland-products-staging/Square-Denim-Jacket08-01M9ER0JDPBEHVA1M7WCDNTSB2.jpg",
               href: "/categories/outerwears",
               label: "OUTERWEAR",
             },
             {
               image:
-                "https://neverland-shop.com/wp-content/uploads/2026/04/Neverland-SEED-CAP5-scaled.jpg",
+                "https://staging-media.neverland-shop.com/neverland-products-staging/Neverland-SEED-CAP5-scaled-01M9ER0RKAJB620PF3Y3ZW2B4S.jpg",
               href: "/categories/accessory",
               label: "ACCESSORIES",
             },
@@ -318,7 +318,7 @@ export const PLASMIC_REGISTRY: PlasmicRegistration[] = [
         bannerImage: {
           type: "string",
           defaultValue:
-            "https://neverland-shop.com/wp-content/uploads/2026/07/Neverland-Apple-tee-9.jpg",
+            "https://staging-media.neverland-shop.com/neverland-products-staging/Neverland-Apple-tee-9-01M9ER0W5Z3WCXTKBSB61A65CV.jpg",
         },
         bannerHref: { type: "string", defaultValue: "/products/neverland-apple-tee" },
         bannerButtonLabel: text("大圖按鈕文字", "SHOP NOW →"),
