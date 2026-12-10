@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react"
 import ChevronDown from "@modules/common/icons/chevron-down"
+import { legacyImageUrl } from "@lib/util/legacy-image-url"
 
 export type HeroSlide = {
   image: string
@@ -78,7 +79,7 @@ const HeroCarousel = ({ slides }: { slides: HeroSlide[] }) => {
           >
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
-              src={slide.image}
+              src={legacyImageUrl(slide.image)}
               alt=""
               className="absolute inset-0 w-full h-full object-cover"
             />

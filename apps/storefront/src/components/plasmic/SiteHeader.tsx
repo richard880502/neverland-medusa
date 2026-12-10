@@ -4,6 +4,7 @@ import { useState } from "react"
 import CartDropdown from "@modules/layout/components/cart-dropdown"
 import { AnnouncementBar } from "./sections"
 import { FULL_BLEED, INK, inter, useCountryPrefix } from "./shared"
+import { legacyImageUrl } from "@lib/util/legacy-image-url"
 
 export type HeaderLink = { label: string; href: string }
 
@@ -106,7 +107,7 @@ export default function SiteHeader({
           >
             {logoImage ? (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={logoImage} alt="Neverland" style={{ height: logoHeight, width: "auto" }} />
+              <img src={legacyImageUrl(logoImage)} alt="Neverland" style={{ height: logoHeight, width: "auto" }} />
             ) : (
               <span className="text-[22px] font-black tracking-[-0.02em]">NEVERLAND</span>
             )}

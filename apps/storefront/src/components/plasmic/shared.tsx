@@ -4,6 +4,7 @@ import type { CSSProperties, ReactNode } from "react"
 import { useParams } from "next/navigation"
 import localFont from "next/font/local"
 import type { MedusaPlasmicProduct } from "@lib/plasmic/medusa-fetch"
+import { legacyImageUrl } from "@lib/util/legacy-image-url"
 
 // 字型檔放在 repo 裡，理由見 app/layout.tsx。
 export const inter = localFont({
@@ -103,7 +104,7 @@ export function ProductCard({
         {product.thumbnail ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img
-            src={product.thumbnail}
+            src={legacyImageUrl(product.thumbnail)}
             alt={product.title}
             loading="lazy"
             className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.03]"
