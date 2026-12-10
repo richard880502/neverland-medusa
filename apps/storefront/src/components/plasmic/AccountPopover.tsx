@@ -1,0 +1,289 @@
+"use client"
+
+import { useEffect, useState } from "react"
+import { useFormState, useFormStatus } from "react-dom"
+import { useRouter } from "next/navigation"
+import {
+  login,
+  getAccountSummary,
+  signoutInPlace,
+  type AccountSummary,
+} from "@lib/data/customer"
+
+export type AccountPopoverProps = {
+  open: boolean
+  onClose: () => void
+  /** 把站內路徑加上國家代碼，例如 "/account" → "/tw/account" */
+  link: (href: string) => string
+}
+
+/** 登入 action 的回傳狀態 */
+type LoginState =
+  | null
+  | { state: "error"; error: string }
+  | { state: "verification_required"; email: string }
+  | { state: "success" }
+
+/** 送出按鈕：用 useFormStatus 顯示 pending */
+function SubmitButton() {
+  const { pending } = useFormStatus()
+
+  return (
+    <button
+      type="submit"
+      disabled={pending}
+      className="h-12 w-full rounded-[12px] bg-[#111] text-[15px] text-white disabled:opacity-60"
+    >
+      {pending ? "登入中…" : "登入"}
+    </button>
+  )
+}
+
+export default function AccountPopover(props: AccountPopoverProps) {
+  const { open, onClose, link } = props
+  const router = useRouter()
+
+  // undefined = 載入中、null = 未登入
+  const [summary, setSummary] = useState<AccountSummary | null | undefined>(
+    undefined,
+  )
+  const [reloadKey, setReloadKey] = useState(0)
+  const [signingOut, setSigningOut] = useState(false)
+  const [state, formAction] = useFormState(login, null)
+
+  // 開啟（或登入成功）時重新抓取會員摘要
+  useEffect(() => {
+    if (!open) return
+
+    let alive = true
+    getAccountSummary()
+      .then((s) => {
+        if (alive) setSummary(s)
+      })
+      .catch(() => {
+        if (alive) setSummary(null)
+      })
+
+    return () => {
+      alive = false
+    }
+  }, [open, reloadKey])
+
+  // Escape 關閉
+  useEffect(() => {
+    if (!open) return
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose()
+    }
+    window.addEventListener("keydown", onKeyDown)
+
+    return () => window.removeEventListener("keydown", onKeyDown)
+  }, [open, onClose])
+
+  // 登入成功：重整頁首（購物車等）並切換成已登入視圖
+  useEffect(() => {
+    if (state?.state !== "success") return
+    router.refresh()
+    setReloadKey((k) => k + 1)
+  }, [state, router])
+
+  if (!open) return null
+
+  const handleSignout = async () => {
+    setSigningOut(true)
+    try {
+      await signoutInPlace()
+      setSummary(null)
+      router.refresh()
+    } finally {
+      setSigningOut(false)
+    }
+  }
+
+  const title = summary === null ? "登入或註冊" : "我的帳號"
+
+  return (
+    <>
+      {/* 全螢幕透明背景：點擊外部關閉 */}
+      <button
+        type="button"
+        aria-label="關閉"
+        onClick={onClose}
+        className="fixed inset-0 z-[50] cursor-default bg-black/40 small:bg-transparent"
+      />
+
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="會員"
+        style={{ fontFamily: "Arial, sans-serif" }}
+        className="fixed inset-x-0 bottom-0 z-[60] max-h-[85vh] overflow-y-auto rounded-t-[20px] bg-white p-6 text-left text-[#333] normal-case shadow-[0_12px_40px_rgba(0,0,0,0.18)] small:absolute small:inset-x-auto small:bottom-auto small:right-0 small:top-full small:mt-2 small:max-h-none small:w-[360px] small:overflow-visible small:rounded-[16px]"
+      >
+        <div className="flex items-center justify-between">
+          <h2 className="text-[20px] font-bold">{title}</h2>
+          <button
+            type="button"
+            aria-label="關閉"
+            onClick={onClose}
+            className="flex h-9 w-9 items-center justify-center rounded-full bg-[#f2f2f2] text-[16px]"
+          >
+            ✕
+          </button>
+        </div>
+
+        {summary === undefined ? (
+          <div className="flex min-h-[120px] items-center justify-center text-[14px] text-[#777]">
+            載入中…
+          </div>
+        ) : summary === null ? (
+          <>
+            <form action={formAction} className="mt-4 flex flex-col gap-3">
+              <div>
+                <label htmlFor="popover-email" className="sr-only">
+                  電子郵件
+                </label>
+                <input
+                  id="popover-email"
+                  name="email"
+                  type="email"
+                  autoComplete="email"
+                  required
+                  placeholder="電子郵件"
+                  className="h-12 w-full rounded-[12px] border border-[#ddd] px-4 text-[15px] focus:border-[#333] focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label htmlFor="popover-password" className="sr-only">
+                  密碼
+                </label>
+                <input
+                  id="popover-password"
+                  name="password"
+                  type="password"
+                  autoComplete="current-password"
+                  required
+                  placeholder="密碼"
+                  className="h-12 w-full rounded-[12px] border border-[#ddd] px-4 text-[15px] focus:border-[#333] focus:outline-none"
+                />
+              </div>
+
+              {state?.state === "error" ? (
+                <p className="text-[13px] text-[#d0021b]">
+                  電子郵件或密碼不正確，請再試一次。
+                </p>
+              ) : null}
+
+              {state?.state === "verification_required" ? (
+                <p className="rounded-[12px] bg-[#f7f7f7] p-3 text-[13px] text-[#555]">
+                  我們已寄驗證信到 {state.email}
+                  ，請先點信中的連結完成驗證再登入。
+                </p>
+              ) : null}
+
+              <SubmitButton />
+            </form>
+
+            <a
+              href={link("/forgot-password")}
+              onClick={onClose}
+              className="mt-3 inline-block text-[13px] underline"
+            >
+              忘記密碼？
+            </a>
+
+            <div className="my-4 flex items-center gap-3 text-[13px] text-[#999]">
+              <span className="h-px flex-1 bg-[#eee]" />
+              <span>或</span>
+              <span className="h-px flex-1 bg-[#eee]" />
+            </div>
+
+            <a
+              href={link("/account")}
+              onClick={onClose}
+              className="flex h-12 w-full items-center justify-center rounded-[12px] border border-[#ddd] text-[15px] hover:bg-[#f7f7f7]"
+            >
+              建立新帳號
+            </a>
+          </>
+        ) : (
+          <>
+            <div className="mt-4">
+              <p className="text-[16px] font-bold">
+                您好，{summary.name || "會員"}
+              </p>
+              <p className="mt-1 text-[13px] text-[#777]">{summary.email}</p>
+            </div>
+
+            <div className="mt-4 grid grid-cols-2 gap-3">
+              <a
+                href={link("/account/orders")}
+                onClick={onClose}
+                className="flex h-14 items-center justify-center gap-2 rounded-[14px] border border-[#ddd] text-[15px] hover:bg-[#f7f7f7]"
+              >
+                <svg
+                  width="18"
+                  height="18"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.6"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M21 8l-9-5-9 5v8l9 5 9-5V8z" />
+                  <path d="M3 8l9 5 9-5" />
+                  <path d="M12 13v8" />
+                </svg>
+                訂單紀錄
+              </a>
+
+              <a
+                href={link("/account/profile")}
+                onClick={onClose}
+                className="flex h-14 items-center justify-center gap-2 rounded-[14px] border border-[#ddd] text-[15px] hover:bg-[#f7f7f7]"
+              >
+                <svg
+                  width="18"
+                  height="18"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.6"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <circle cx="12" cy="12" r="9" />
+                  <circle cx="12" cy="10" r="3" />
+                  <path d="M6.5 19a6 6 0 0 1 11 0" />
+                </svg>
+                個人資料
+              </a>
+            </div>
+
+            <div className="mt-4 flex items-center justify-between">
+              <a
+                href={link("/account")}
+                onClick={onClose}
+                className="text-[13px] text-[#777] hover:underline"
+              >
+                帳號總覽
+              </a>
+              <button
+                type="button"
+                onClick={handleSignout}
+                disabled={signingOut}
+                className="text-[13px] text-[#777] hover:underline disabled:opacity-60"
+              >
+                {signingOut ? "登出中…" : "登出"}
+              </button>
+            </div>
+          </>
+        )}
+      </div>
+    </>
+  )
+}
