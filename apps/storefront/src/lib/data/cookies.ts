@@ -33,9 +33,20 @@ export const getCacheTag = async (tag: string): Promise<string> => {
   }
 }
 
+/**
+ * 後台改了商品、價格、庫存後，前台最晚多久看得到（秒）。
+ *
+ * 這些資料都用 cache: "force-cache" 抓。原本只有帶 _medusa_cache_id cookie 的
+ * 請求才有快取標籤可以清，商品頁、分類頁這類靜態頁（force-static／ISR）沒有
+ * cookie，抓到的資料就被永久快取：頁面每 60 秒重新產生，但拿到的還是第一次
+ * 的舊資料，後台新增規格、改價格或庫存都要重新部署才會出現。這裡一律加上時間
+ * 到期，跟商品頁的 revalidate = 60 一致。
+ */
+export const STORE_DATA_REVALIDATE_SECONDS = 60
+
 export const getCacheOptions = async (
   tag: string
-): Promise<{ tags: string[] } | Record<string, never>> => {
+): Promise<{ revalidate?: number; tags?: string[] }> => {
   if (typeof window !== "undefined") {
     return {}
   }
@@ -43,10 +54,10 @@ export const getCacheOptions = async (
   const cacheTag = await getCacheTag(tag)
 
   if (!cacheTag) {
-    return {}
+    return { revalidate: STORE_DATA_REVALIDATE_SECONDS }
   }
 
-  return { tags: [`${cacheTag}`] }
+  return { revalidate: STORE_DATA_REVALIDATE_SECONDS, tags: [`${cacheTag}`] }
 }
 
 // `sameSite: "lax"` rather than `"strict"`: the customer returns from a
