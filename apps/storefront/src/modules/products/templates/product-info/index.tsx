@@ -21,7 +21,9 @@ export type ProductInfoStyleProps = {
 type VariantWithPrice = HttpTypes.StoreProductVariant & {
   calculated_price?: {
     calculated_amount: number
+    original_amount?: number | null
     currency_code: string
+    calculated_price?: { price_list_type?: string | null } | null
   }
 }
 
@@ -37,6 +39,13 @@ const getPriceRange = (product: HttpTypes.StoreProduct) => {
     .map((v) => ({
       amount: v.calculated_price!.calculated_amount,
       currency_code: v.calculated_price!.currency_code,
+      // 特價價目表的原價；不是特價就是 null
+      original:
+        v.calculated_price!.calculated_price?.price_list_type === "sale" &&
+        typeof v.calculated_price!.original_amount === "number" &&
+        v.calculated_price!.original_amount > v.calculated_price!.calculated_amount
+          ? v.calculated_price!.original_amount
+          : null,
     }))
 
   if (!prices.length) {
@@ -79,18 +88,40 @@ const ProductInfo = ({
           style={{ fontSize: priceSize, color: priceColor }}
           data-testid="product-price-range"
         >
-          {range.min.amount === range.max.amount
-            ? convertToLocale({
-                amount: range.min.amount,
-                currency_code: range.min.currency_code,
-              })
-            : `${convertToLocale({
+          {range.min.amount === range.max.amount ? (
+            <>
+              {/* 單一價格且在特價：照正式站先列劃線原價 */}
+              {range.min.original !== null && (
+                <del
+                  className="mr-[6px] text-[#555555] opacity-50"
+                  data-testid="product-original-price"
+                >
+                  {convertToLocale({
+                    amount: range.min.original,
+                    currency_code: range.min.currency_code,
+                  })}
+                </del>
+              )}
+              <span
+                style={
+                  range.min.original !== null ? { color: "#513d25" } : undefined
+                }
+              >
+                {convertToLocale({
+                  amount: range.min.amount,
+                  currency_code: range.min.currency_code,
+                })}
+              </span>
+            </>
+          ) : (
+            `${convertToLocale({
                 amount: range.min.amount,
                 currency_code: range.min.currency_code,
               })} – ${convertToLocale({
                 amount: range.max.amount,
                 currency_code: range.max.currency_code,
-              })}`}
+              })}`
+          )}
         </div>
       )}
 

@@ -1,6 +1,8 @@
 import React, { Suspense } from "react"
 
 import VariantImageGallery from "@modules/products/components/image-gallery/variant-image-gallery"
+import SaleBadge from "@modules/products/components/sale-badge"
+import { getSalePercent } from "@lib/util/sale-percent"
 import ProductActions from "@modules/products/components/product-actions"
 import ProductTabs from "@modules/products/components/product-tabs"
 import RelatedProducts from "@modules/products/components/related-products"
@@ -36,7 +38,8 @@ const ProductTemplate: React.FC<ProductTemplateProps> = ({
         className="flex flex-col small:flex-row small:items-start small:justify-between gap-y-6 small:gap-y-0"
         data-testid="product-container"
       >
-        <div className="w-full small:w-[468px]">
+        <div className="relative w-full small:w-[468px]">
+          <SaleBadge percent={getSalePercent(product)} />
           <VariantImageGallery product={product} />
         </div>
         <div className="w-full small:w-[416px] flex flex-col">

@@ -8,6 +8,8 @@ import { fetchPreviewProduct } from "@lib/plasmic/product-fetch"
 import { buildDescriptionHtml, buildIntroHtml } from "@lib/util/product-html"
 import ImageGallery from "@modules/products/components/image-gallery"
 import VariantImageGallery from "@modules/products/components/image-gallery/variant-image-gallery"
+import SaleBadge from "@modules/products/components/sale-badge"
+import { getSalePercent } from "@lib/util/sale-percent"
 import ProductActions from "@modules/products/components/product-actions"
 import ProductTabs from "@modules/products/components/product-tabs"
 import ProductInfo, {
@@ -112,7 +114,8 @@ export function ProductGalleryBlock({ className }: { className?: string }) {
   const { product } = useProductData()
   if (!product) return <NeedsProduct name="商品圖片" />
   return (
-    <div className={className}>
+    <div className={`relative ${className ?? ""}`}>
+      <SaleBadge percent={getSalePercent(product)} />
       {/* 依 ?v_id= 切換規格圖片要讀網址參數，靜態頁需要 Suspense */}
       <Suspense fallback={<ImageGallery images={product.images ?? []} />}>
         <VariantImageGallery product={product} />

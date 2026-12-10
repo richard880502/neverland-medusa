@@ -304,7 +304,8 @@ const Payment = ({
                       >
                         {paymentMethod.description &&
                           selectedPaymentMethod === paymentMethod.id && (
-                            <Text className="txt-medium text-ui-fg-subtle">
+                            // 銀行轉帳說明是後台多行文字，保留換行
+                            <Text className="txt-medium text-ui-fg-subtle whitespace-pre-line">
                               {paymentMethod.description}
                             </Text>
                           )}

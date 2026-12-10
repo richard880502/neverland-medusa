@@ -5,6 +5,7 @@ import { useParams } from "next/navigation"
 import localFont from "next/font/local"
 import type { MedusaPlasmicProduct } from "@lib/plasmic/medusa-fetch"
 import { legacyImageUrl } from "@lib/util/legacy-image-url"
+import SaleBadge from "@modules/products/components/sale-badge"
 
 // 字型檔放在 repo 裡，理由見 app/layout.tsx。
 export const inter = localFont({
@@ -103,22 +104,27 @@ export function ProductCard({
         className="relative w-full overflow-hidden bg-white"
         style={{ aspectRatio: imageAspect.replace("/", " / ") }}
       >
-        {product.soldOut && (
+        {/* 售完／特價標籤照正式站 OceanWP：售完黑底方塊，特價深紅圓標（售完時不顯示特價） */}
+        {product.soldOut ? (
           <span
             className="absolute uppercase"
             style={{
-              top: 10,
-              left: 10,
+              top: 20,
+              left: 20,
               zIndex: 1,
-              background: "#2b2b2b",
+              background: "rgba(0, 0, 0, 0.8)",
               color: "#ffffff",
-              fontSize: 11,
-              padding: "4px 8px",
+              fontSize: 12,
+              fontWeight: 300,
+              lineHeight: "12px",
+              padding: "8px 12px",
               fontFamily: "Arial, sans-serif",
             }}
           >
             OUT OF STOCK
           </span>
+        ) : (
+          <SaleBadge percent={product.salePercent} />
         )}
         {product.thumbnail ? (
           // eslint-disable-next-line @next/next/no-img-element
