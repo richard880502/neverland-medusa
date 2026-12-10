@@ -2,6 +2,9 @@
 /**
  * migrate-members.js
  *
+ * ⚠️ 已被 migrate-members-from-wc.mjs 取代（2026-12-10）：這支只搬 PMPro 會籍、
+ * 建出來的顧客沒有登入身分，會員無法重設密碼。正式搬遷請用新腳本。
+ *
  * Phase 3 / Task I — 會員資料遷移 (PMPro -> Medusa Customer metadata)
  *
  * SCOPE: this is a DATA migration only. It reads Paid Memberships Pro
