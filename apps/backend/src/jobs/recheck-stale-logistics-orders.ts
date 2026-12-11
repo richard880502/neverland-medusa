@@ -62,11 +62,17 @@ export default async function recheckStaleLogisticsOrdersJob(
     merchant_trade_no: string
     all_pay_logistics_id: string | null
     semantic_stage: string | null
+    canceled_at: Date | string | null
     created_at: Date | string
   }>
 
   const candidates = allOrders.filter((order) => {
     if (!NON_TERMINAL_STAGES.includes(order.semantic_stage)) {
+      return false
+    }
+    // 已取消的物流單（見 workflows/ecpay-logistics/cancel-logistics-order.ts）
+    // 狀態不會再變，不用再查。
+    if (order.canceled_at) {
       return false
     }
     const createdAt = new Date(order.created_at)

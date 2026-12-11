@@ -70,6 +70,12 @@ const EcpayLogisticsOrder = model
      * 的說明）時寫入，之後即使又收到更多狀態通知也不會重複寄信。
      */
     shipped_email_sent_at: model.dateTime().nullable(),
+    /**
+     * 2026-12-11：透過 CancelC2COrder 取消成功的時間（或綠界回「訂單已取消」
+     * 時同步標記的時間）。有值就代表這張物流單在綠界那邊已經作廢，
+     * 定時重查排程不再查它，後台也不再顯示取消按鈕。見 lib/cancel.ts。
+     */
+    canceled_at: model.dateTime().nullable(),
   })
   .indexes([
     { on: ["merchant_trade_no"], unique: true },

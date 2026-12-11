@@ -1,15 +1,19 @@
 import { calcLogisticsCmv, verifyLogisticsCmv } from "../lib/checkmacvalue"
 import {
   buildAutoSubmitFormHtml,
+  buildCancelOrderParams,
   buildCreateOrderParams,
   buildMapParams,
   buildQueryParams,
+  cancelEndpoint,
   createEndpoint,
   formatLogisticsTradeDate,
   mapEndpoint,
+  parseCancelOrderResponse,
   parseCreateOrderResponse,
   parseQueryLogisticsResponse,
   queryEndpoint,
+  requestCancelLogisticsOrder,
   requestCreateLogisticsOrder,
   requestQueryLogisticsTradeInfo,
 } from "../lib/ecpay-logistics-api"
@@ -567,5 +571,133 @@ describe("呼叫查詢 API", () => {
         { fetchImpl: failing }
       )
     ).rejects.toThrow(/呼叫綠界查詢物流狀態 API 失敗/)
+  })
+})
+
+describe("取消 C2C 物流單（CancelC2COrder）", () => {
+  const cancelCredentials = {
+    merchantId: "2000933",
+    hashKey: HASH_KEY,
+    hashIv: HASH_IV,
+    environment: "stage" as const,
+  }
+
+  const cancelInput = {
+    logisticsSubType: "UNIMARTC2C",
+    allPayLogisticsId: "3889184",
+    cvsPaymentNo: "D8870846",
+    cvsValidationNo: "1105",
+  }
+
+  function fakeFetch(status: number, body: string): typeof fetch {
+    return (async () => ({
+      ok: status >= 200 && status < 300,
+      status,
+      text: async () => body,
+    })) as unknown as typeof fetch
+  }
+
+  it("端點測試站與正式站分開", () => {
+    expect(cancelEndpoint("stage")).toBe(
+      "https://logistics-stage.ecpay.com.tw/Express/CancelC2COrder"
+    )
+    expect(cancelEndpoint("production")).toBe(
+      "https://logistics.ecpay.com.tw/Express/CancelC2COrder"
+    )
+  })
+
+  it("參數只有官方列的四個欄位加 MD5 檢查碼", () => {
+    const params = buildCancelOrderParams(cancelCredentials, cancelInput)
+
+    expect(Object.keys(params).sort()).toEqual(
+      [
+        "AllPayLogisticsID",
+        "CVSPaymentNo",
+        "CVSValidationNo",
+        "CheckMacValue",
+        "MerchantID",
+      ].sort()
+    )
+    expect(params.CheckMacValue).toMatch(/^[0-9A-F]{32}$/)
+    expect(verifyLogisticsCmv(params, HASH_KEY, HASH_IV)).toBe(true)
+  })
+
+  it("全家等沒有取消 API 的子類型直接擋下", () => {
+    expect(() =>
+      buildCancelOrderParams(cancelCredentials, {
+        ...cancelInput,
+        logisticsSubType: "FAMIC2C",
+      })
+    ).toThrow(/沒有取消 API/)
+  })
+
+  it("缺驗證碼時擋下", () => {
+    expect(() =>
+      buildCancelOrderParams(cancelCredentials, {
+        ...cancelInput,
+        cvsValidationNo: "",
+      })
+    ).toThrow(/CVSValidationNo/)
+  })
+
+  // 以下回應字串都是 2026-12-11 在綠界測試站實際打出來的
+  it("1|OK 是成功（含官方範例的 xmp 標籤與換行）", () => {
+    expect(parseCancelOrderResponse("1|OK").success).toBe(true)
+    expect(parseCancelOrderResponse("<xmp>1|OK</xmp>\n").success).toBe(true)
+  })
+
+  it("重複取消：取出綠界的錯誤訊息", () => {
+    const result = parseCancelOrderResponse("0|統一物流 - 取消訂單失敗(訂單已取消)")
+
+    expect(result.success).toBe(false)
+    expect(result.errorMessage).toBe("統一物流 - 取消訂單失敗(訂單已取消)")
+  })
+
+  it("驗證碼錯誤：取出綠界的錯誤訊息", () => {
+    const result = parseCancelOrderResponse("0|無相關訂單可提供取消。")
+
+    expect(result.success).toBe(false)
+    expect(result.errorMessage).toBe("無相關訂單可提供取消。")
+  })
+
+  it("空回應算失敗", () => {
+    const result = parseCancelOrderResponse("")
+
+    expect(result.success).toBe(false)
+    expect(result.errorMessage).toMatch(/沒有回應/)
+  })
+
+  it("實際呼叫：成功", async () => {
+    const result = await requestCancelLogisticsOrder(
+      "stage",
+      buildCancelOrderParams(cancelCredentials, cancelInput),
+      { fetchImpl: fakeFetch(200, "1|OK") }
+    )
+
+    expect(result).toEqual({ success: true, raw: "1|OK", httpStatus: 200 })
+  })
+
+  it("實際呼叫：403 代表被限速", async () => {
+    await expect(
+      requestCancelLogisticsOrder(
+        "stage",
+        buildCancelOrderParams(cancelCredentials, cancelInput),
+        { fetchImpl: fakeFetch(403, "Forbidden") }
+      )
+    ).rejects.toThrow(/30 分鐘/)
+  })
+
+  it("實際呼叫：連線失敗會包成可讀的錯誤", async () => {
+    const failing = (async () => {
+      throw new Error("ETIMEDOUT")
+    }) as unknown as typeof fetch
+
+    await expect(
+      requestCancelLogisticsOrder(
+        "stage",
+        buildCancelOrderParams(cancelCredentials, cancelInput),
+        { fetchImpl: failing }
+      )
+    ).rejects.toThrow(/呼叫綠界取消物流單 API 失敗/)
   })
 })
