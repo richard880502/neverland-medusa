@@ -1,0 +1,6 @@
+# Coolify deploys the backend (staging-medusa-api and staging-medusa-worker) with this file.
+# The image itself is built by GitHub Actions (.github/workflows/release.yml) from `Dockerfile`
+# and pushed to GHCR; nothing is compiled on the VPS. Coolify passes the commit being deployed
+# as SOURCE_COMMIT ("Include Source Commit in Build" must be on). See docs/deploy.md.
+ARG SOURCE_COMMIT
+FROM ghcr.io/richard880502/neverland-medusa-backend:${SOURCE_COMMIT}

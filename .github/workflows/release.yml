@@ -1,0 +1,406 @@
+name: Release
+
+# Every push to main:
+#   1. plan       compares main with the `deploy` branch (what is live) and decides which images
+#                 changed: the backend (staging-medusa-api + staging-medusa-worker share one image)
+#                 and/or the storefront.
+#   2. *-image    builds only those images here on GitHub and pushes them to GHCR as
+#                 :<commit sha> and :main. The VPS no longer compiles anything.
+#   3. deploy     gives the unchanged image(s) this commit's tag too (a retag, no build), so every
+#                 commit on `deploy` has both images; then fast-forwards `deploy` to this commit.
+#                 Coolify follows `deploy` and runs Dockerfile.*-release, which is only
+#                 `FROM <image>:$SOURCE_COMMIT`. The job then waits for those Coolify deployments
+#                 and reports them to GitHub as a Deployment + "Coolify" check (GitHub App).
+#
+# The path lists below must match each Coolify app's Watch Paths. See docs/deploy.md.
+#
+# Pull requests that touch a Dockerfile, the dependencies or this workflow build the affected
+# image(s) without pushing anything, so a broken image build shows up before the merge.
+#
+# Configuration (Settings > Secrets and variables > Actions):
+#   variable NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY, NEXT_PUBLIC_MEDUSA_BACKEND_URL,
+#            NEXT_PUBLIC_DEFAULT_REGION, NEXT_PUBLIC_BASE_URL   baked into the storefront image
+#   secret   COOLIFY_API_TOKEN       Coolify API token (read permission is enough)
+#   secret   DEPLOY_APP_PRIVATE_KEY  private key of the GitHub App that creates the Deployment records
+#   variable DEPLOY_APP_ID           id of that GitHub App (permissions: Checks and Deployments, read and write)
+#   variable COOLIFY_URL             e.g. https://richard-coolify.duckdns.org
+#   variable DEPLOY_ENV_NAME         GitHub environment name (default: production)
+#   variable DEPLOY_ENV_URL          public URL shown next to the deployment
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      rebuild:
+        description: Rebuild both images even if their files did not change (e.g. after changing a NEXT_PUBLIC_* variable)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+# One release at a time, never cancelled: the images' :main tags and the deploy branch must move
+# together. A newer push waits; if several queue up, GitHub keeps only the newest, which still
+# deploys everything because plan compares against `deploy`, not against the previous push.
+# Pull request builds have their own group per PR and a new push cancels the old build.
+concurrency:
+  group: ${{ github.event_name == 'pull_request' && format('release-pr-{0}', github.ref) || 'release-main' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  BACKEND_IMAGE: ghcr.io/richard880502/neverland-medusa-backend
+  STOREFRONT_IMAGE: ghcr.io/richard880502/neverland-medusa-storefront
+  # Coolify application UUIDs deployed from each image.
+  BACKEND_APPS: 4v3yx303co3lwkpkqgl4wtcu id9hdlkbzahkp13mv5kne7zv
+  STOREFRONT_APPS: kznznicu2jtdgtzxqprjrsbm
+
+jobs:
+  plan:
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      backend: ${{ steps.diff.outputs.backend }}
+      storefront: ${{ steps.diff.outputs.storefront }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Decide which images changed since the deploy branch
+        id: diff
+        env:
+          REBUILD: ${{ inputs.rebuild || false }}
+          EVENT: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          set -euo pipefail
+          match() { grep -qE "$1" <<<"$changed" && echo true || echo false; }
+          base=$(git rev-parse -q --verify refs/remotes/origin/deploy || true)
+          if [ "$EVENT" = "pull_request" ]; then
+            # Only check that the image still builds when what goes into the build changed.
+            changed=$(git diff --name-only "origin/$BASE_REF" HEAD)
+            common='^(package\.json|package-lock\.json|\.dockerignore|\.github/workflows/release\.yml)$'
+            backend=$(match "^Dockerfile$|^apps/backend/package\.json$|$common")
+            storefront=$(match "^Dockerfile\.storefront$|^apps/storefront/package\.json$|$common")
+            why="pull request: build only, nothing is pushed"
+          elif [ "$REBUILD" = "true" ] || [ -z "$base" ]; then
+            backend=true
+            storefront=true
+            why=$([ "$REBUILD" = "true" ] && echo "rebuild requested" || echo "no deploy branch yet")
+          else
+            changed=$(git diff --name-only "$base" "$GITHUB_SHA")
+            shared='^(package\.json|package-lock\.json|\.dockerignore)$'
+            backend=$(match "^apps/backend/|^Dockerfile$|^Dockerfile\.backend-release$|$shared")
+            storefront=$(match "^apps/storefront/|^Dockerfile\.storefront$|^Dockerfile\.storefront-release$|$shared")
+            why="compared with deploy (${base:0:7})"
+          fi
+          echo "backend=$backend" >> "$GITHUB_OUTPUT"
+          echo "storefront=$storefront" >> "$GITHUB_OUTPUT"
+          {
+            echo "### Release plan ($why)"
+            echo "- backend image: **$backend**"
+            echo "- storefront image: **$storefront**"
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "backend=$backend storefront=$storefront ($why)"
+
+  backend-image:
+    needs: plan
+    if: needs.plan.outputs.backend == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        if: github.event_name != 'pull_request'
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: Dockerfile
+          push: ${{ github.event_name != 'pull_request' }}
+          provenance: false
+          tags: |
+            ${{ env.BACKEND_IMAGE }}:${{ github.sha }}
+            ${{ env.BACKEND_IMAGE }}:main
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+          cache-from: type=gha,scope=backend
+          cache-to: ${{ github.event_name != 'pull_request' && 'type=gha,scope=backend,mode=max' || '' }}
+
+  storefront-image:
+    needs: plan
+    if: needs.plan.outputs.storefront == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: read
+      packages: write
+    env:
+      NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY: ${{ vars.NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY }}
+      NEXT_PUBLIC_MEDUSA_BACKEND_URL: ${{ vars.NEXT_PUBLIC_MEDUSA_BACKEND_URL }}
+      NEXT_PUBLIC_DEFAULT_REGION: ${{ vars.NEXT_PUBLIC_DEFAULT_REGION }}
+      NEXT_PUBLIC_BASE_URL: ${{ vars.NEXT_PUBLIC_BASE_URL }}
+    steps:
+      - name: Check the NEXT_PUBLIC_* variables
+        run: |
+          missing=0
+          for v in NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY NEXT_PUBLIC_MEDUSA_BACKEND_URL NEXT_PUBLIC_DEFAULT_REGION NEXT_PUBLIC_BASE_URL; do
+            if [ -z "${!v}" ]; then
+              echo "::error::Actions variable $v is not set (Settings > Secrets and variables > Actions > Variables)"
+              missing=1
+            else
+              echo "$v=${!v}"
+            fi
+          done
+          exit $missing
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        if: github.event_name != 'pull_request'
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: Dockerfile.storefront
+          push: ${{ github.event_name != 'pull_request' }}
+          provenance: false
+          build-args: |
+            NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY=${{ env.NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY }}
+            NEXT_PUBLIC_MEDUSA_BACKEND_URL=${{ env.NEXT_PUBLIC_MEDUSA_BACKEND_URL }}
+            NEXT_PUBLIC_DEFAULT_REGION=${{ env.NEXT_PUBLIC_DEFAULT_REGION }}
+            NEXT_PUBLIC_BASE_URL=${{ env.NEXT_PUBLIC_BASE_URL }}
+          tags: |
+            ${{ env.STOREFRONT_IMAGE }}:${{ github.sha }}
+            ${{ env.STOREFRONT_IMAGE }}:main
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+          cache-from: type=gha,scope=storefront
+          cache-to: ${{ github.event_name != 'pull_request' && 'type=gha,scope=storefront,mode=max' || '' }}
+
+  deploy:
+    needs: [plan, backend-image, storefront-image]
+    if: >-
+      github.event_name != 'pull_request' &&
+      !cancelled() && needs.plan.result == 'success' &&
+      !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled')
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: write   # fast-forwards the deploy branch
+      packages: write   # tags unchanged images with this commit
+    env:
+      SHA: ${{ github.sha }}
+      BUILT_BACKEND: ${{ needs.plan.outputs.backend }}
+      BUILT_STOREFRONT: ${{ needs.plan.outputs.storefront }}
+      COOLIFY_URL: ${{ vars.COOLIFY_URL }}
+      COOLIFY_TOKEN: ${{ secrets.COOLIFY_API_TOKEN }}
+      ENV_NAME: ${{ vars.DEPLOY_ENV_NAME || 'production' }}
+      ENV_URL: ${{ vars.DEPLOY_ENV_URL }}
+      # Time of the push that triggered this run (same on re-runs). A deployment started by hand in
+      # Coolify ("Redeploy") is recorded with commit "HEAD" instead of a SHA; one created after this
+      # moment deploys `deploy` as of this release or later, so it counts as a deployment of this commit.
+      PUSHED_AT: ${{ github.event.head_commit.timestamp }}
+      # the secrets context cannot be used in step conditions
+      HAS_APP_KEY: ${{ secrets.DEPLOY_APP_PRIVATE_KEY != '' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Tag unchanged images with this commit
+        run: |
+          set -euo pipefail
+          if [ "$BUILT_BACKEND" != "true" ]; then
+            docker buildx imagetools create --tag "$BACKEND_IMAGE:$SHA" "$BACKEND_IMAGE:main"
+          fi
+          if [ "$BUILT_STOREFRONT" != "true" ]; then
+            docker buildx imagetools create --tag "$STOREFRONT_IMAGE:$SHA" "$STOREFRONT_IMAGE:main"
+          fi
+
+      - name: Fast-forward the deploy branch to this commit
+        run: git push origin "$SHA:refs/heads/deploy"
+
+      - name: Which Coolify apps deploy this commit
+        id: apps
+        run: |
+          apps=""
+          [ "$BUILT_BACKEND" = "true" ] && apps="$apps $BACKEND_APPS"
+          [ "$BUILT_STOREFRONT" = "true" ] && apps="$apps $STOREFRONT_APPS"
+          apps=$(echo $apps)
+          echo "list=$apps" >> "$GITHUB_OUTPUT"
+          if [ -z "$apps" ]; then
+            echo "Nothing to deploy: no app files changed since the last release." | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            echo "Waiting for: $apps"
+          fi
+
+      - name: Create GitHub App token
+        id: app
+        if: steps.apps.outputs.list != '' && env.HAS_APP_KEY == 'true'
+        uses: actions/create-github-app-token@v3.2.0
+        with:
+          app-id: ${{ vars.DEPLOY_APP_ID }}
+          private-key: ${{ secrets.DEPLOY_APP_PRIVATE_KEY }}
+          permission-deployments: write
+          permission-checks: write
+
+      - name: Create the Coolify check and GitHub Deployment (in progress)
+        id: dep
+        if: steps.app.outputs.token != ''
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+        run: |
+          set -euo pipefail
+          run_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          check_id=$(jq -n --arg sha "$SHA" --arg url "$run_url" \
+            '{name:"Coolify", head_sha:$sha, status:"in_progress", details_url:$url, output:{title:"Deployment in progress", summary:"Waiting for Coolify deployment results."}}' \
+            | gh api "repos/$GITHUB_REPOSITORY/check-runs" --input - --jq .id)
+          echo "check_id=$check_id" >> "$GITHUB_OUTPUT"
+          dep_id=$(jq -n --arg ref "$SHA" --arg env "$ENV_NAME" \
+            '{ref:$ref, environment:$env, auto_merge:false, required_contexts:[], production_environment:true, transient_environment:false, description:"Coolify deployment"}' \
+            | gh api "repos/$GITHUB_REPOSITORY/deployments" --input - --jq .id)
+          echo "dep_id=$dep_id" >> "$GITHUB_OUTPUT"
+          jq -n --arg log "$run_url" '{state:"in_progress", log_url:$log, description:"Waiting for Coolify"}' \
+            | gh api "repos/$GITHUB_REPOSITORY/deployments/$dep_id/statuses" --input - --silent
+          echo "GitHub deployment $dep_id created"
+
+      - name: Wait for the Coolify deployments of this commit
+        id: wait
+        if: steps.apps.outputs.list != ''
+        env:
+          APP_UUIDS: ${{ steps.apps.outputs.list }}
+        run: |
+          set -euo pipefail
+          if [ -z "${COOLIFY_TOKEN:-}" ] || [ -z "${COOLIFY_URL:-}" ]; then
+            echo "::warning::COOLIFY_API_TOKEN / COOLIFY_URL not set: deploy branch was updated, but the Coolify result is not tracked."
+            exit 0
+          fi
+          api() {
+            curl -sS --retry 3 --retry-delay 5 \
+              -H "Authorization: Bearer $COOLIFY_TOKEN" -H 'Accept: application/json' \
+              "$COOLIFY_URL/api/v1/$1"
+          }
+          fail=0
+          last_log=""
+          pushed_epoch=0
+          if [ -n "${PUSHED_AT:-}" ]; then
+            pushed_epoch=$(date -d "$PUSHED_AT" +%s)
+          fi
+          # Picks the newest deployment that is either for this exact SHA, or a manual "HEAD"
+          # redeploy created after the push. created_at looks like 2026-11-22T01:35:00.000000Z.
+          find_dep() {
+            api "deployments/applications/$1?skip=0&take=20" \
+              | jq -r --arg sha "$SHA" --argjson since "$pushed_epoch" '
+                  [ (.deployments // [])[]
+                    | . + {t: ((.created_at // "") | sub("\\.[0-9]+"; "") | sub("\\+00:00$"; "Z") | (try fromdateiso8601 catch 0))}
+                    | select(.commit == $sha
+                             or ($since > 0 and (.commit == "HEAD" or .commit == null or .commit == "") and .t >= $since)) ]
+                  | sort_by(.t) | last | .deployment_uuid // empty'
+          }
+          for u in $APP_UUIDS; do
+            info=$(api "applications/$u")
+            name=$(jq -r '.name // "app"' <<<"$info")
+            branch=$(jq -r '.git_branch // empty' <<<"$info")
+            if [ -n "$branch" ] && [ "$branch" != "deploy" ]; then
+              # Before the switch described in docs/deploy.md the app still builds from its own branch.
+              echo "::notice::$name still follows '$branch', not 'deploy': it is not deployed by this release."
+              echo "- $name: follows \`$branch\`, not tracked here" >> "$GITHUB_STEP_SUMMARY"
+              continue
+            fi
+            echo "::group::$name ($u)"
+
+            # 1) find the deployment that Coolify started for this commit (up to ~15 minutes: when
+            #    several apps deploy from the same push, Coolify may queue one behind the other)
+            dep=""
+            for i in $(seq 1 60); do
+              dep=$(find_dep "$u")
+              [ -n "$dep" ] && break
+              sleep 15
+            done
+            if [ -z "$dep" ]; then
+              echo "Latest Coolify deployments of $name (for diagnosis):"
+              api "deployments/applications/$u?skip=0&take=5" \
+                | jq -r '(.deployments // [])[] | "  \(.created_at)  \(.status)  commit=\(.commit)  \(.deployment_uuid)"' || true
+              echo "::error::Coolify did not start a deployment of $SHA for $name within 15 minutes. Check that the app follows the deploy branch, its Watch Paths and the GitHub webhook, or press Redeploy in Coolify and re-run this job."
+              echo "- $name: **no deployment started** for \`${SHA:0:7}\`" >> "$GITHUB_STEP_SUMMARY"
+              fail=1
+              echo "::endgroup::"
+              continue
+            fi
+            echo "Deployment: $dep"
+
+            # 2) wait until it finishes (up to ~40 minutes)
+            status=""
+            for i in $(seq 1 160); do
+              status=$(api "deployments/$dep" | jq -r '.status // "unknown"')
+              case "$status" in finished|failed|cancelled-by-user|cancelled) break ;; esac
+              sleep 15
+            done
+            echo "Final status: $status"
+            path=$(api "deployments/$dep" | jq -r '.deployment_url // empty')
+            [ -n "$path" ] && last_log="${COOLIFY_URL}${path}" && echo "Coolify log: $last_log"
+            echo "- $name: **$status** (deployment \`$dep\`, commit \`${SHA:0:7}\`)" >> "$GITHUB_STEP_SUMMARY"
+            if [ "$status" != "finished" ]; then
+              echo "::error::$name deployment ended as '$status'"
+              fail=1
+            fi
+            echo "::endgroup::"
+          done
+          echo "log_url=$last_log" >> "$GITHUB_OUTPUT"
+          exit $fail
+
+      - name: Create GitHub App token (for the final status)
+        id: app2
+        if: ${{ always() && steps.dep.outputs.check_id != '' }}
+        uses: actions/create-github-app-token@v3.2.0
+        with:
+          app-id: ${{ vars.DEPLOY_APP_ID }}
+          private-key: ${{ secrets.DEPLOY_APP_PRIVATE_KEY }}
+          permission-deployments: write
+          permission-checks: write
+
+      - name: Report the result to GitHub
+        if: ${{ always() && steps.dep.outputs.check_id != '' }}
+        env:
+          GH_TOKEN: ${{ steps.app2.outputs.token }}
+          DEP_ID: ${{ steps.dep.outputs.dep_id }}
+          CHECK_ID: ${{ steps.dep.outputs.check_id }}
+          RESULT: ${{ job.status }}
+          COOLIFY_LOG: ${{ steps.wait.outputs.log_url }}
+        run: |
+          set -euo pipefail
+          case "$RESULT" in
+            success)   state=success; conclusion=success; desc="Deployed successfully" ;;
+            cancelled) state=inactive; conclusion=cancelled; desc="Cancelled" ;;
+            *)         state=failure; conclusion=failure; desc="Coolify deployment failed" ;;
+          esac
+          log="${COOLIFY_LOG:-$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID}"
+          jq -n --arg result "$conclusion" --arg title "$desc" --arg log "$log" \
+            '{status:"completed", conclusion:$result, details_url:$log, output:{title:$title, summary:("[View deployment logs](" + $log + ")")}}' \
+            | gh api "repos/$GITHUB_REPOSITORY/check-runs/$CHECK_ID" --method PATCH --input - --silent
+          jq -n --arg s "$state" --arg d "$desc" --arg log "$log" --arg url "$ENV_URL" \
+            '{state:$s, description:$d, log_url:$log, auto_inactive:true} + (if $url != "" and $s == "success" then {environment_url:$url} else {} end)' \
+            | gh api "repos/$GITHUB_REPOSITORY/deployments/$DEP_ID/statuses" --input - --silent
+          echo "GitHub deployment $DEP_ID -> $state"
