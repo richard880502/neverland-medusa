@@ -1,6 +1,9 @@
 import { HttpTypes } from "@medusajs/types"
 import { NextRequest, NextResponse } from "next/server"
-import { resolveLegacyRedirect } from "@lib/util/legacy-redirects"
+import {
+  LEGACY_PRODUCT_FALLBACK,
+  resolveLegacyRedirect,
+} from "@lib/util/legacy-redirects"
 
 const BACKEND_URL = process.env.NEXT_PUBLIC_MEDUSA_BACKEND_URL
 const PUBLISHABLE_API_KEY = process.env.NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY
@@ -155,7 +158,11 @@ async function legacyRedirect(request: NextRequest) {
         301
       )
     }
-    return NextResponse.redirect(`${origin}/${country}/store`, 301)
+    const category = LEGACY_PRODUCT_FALLBACK[legacy.slug]
+    const fallback = category
+      ? `/categories/${encodeURIComponent(category)}`
+      : "/store"
+    return NextResponse.redirect(`${origin}/${country}${fallback}`, 301)
   } catch {
     // Backend hiccup: do not cache a wrong permanent answer.
     return NextResponse.redirect(`${origin}/${country}/store`, 302)
