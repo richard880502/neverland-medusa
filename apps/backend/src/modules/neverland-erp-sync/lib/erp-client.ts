@@ -105,6 +105,25 @@ export type ErpEnsureProductsResult =
 
 export type ErpPingResult = { ok: true } | { ok: false; reason: string }
 
+export interface ErpInventoryItem {
+  sku: string
+  name: string
+  size: string | null
+  listPrice: number | null
+  active: boolean
+  warehouse: number
+  createdAt: string
+  updatedAt: string
+}
+
+export type ErpInventoryResult =
+  | { ok: true; items: ErpInventoryItem[] }
+  | { ok: false; reason: string }
+
+export type ErpCancelOrderResult =
+  | { ok: true; status: "canceled" | "already_canceled"; reversed: number }
+  | { ok: false; reason: string }
+
 async function callErp(
   container: MedusaContainer,
   path: string,
@@ -221,4 +240,46 @@ export async function pingErp(container: MedusaContainer): Promise<ErpPingResult
   }
 
   return { ok: true }
+}
+
+export async function fetchErpInventory(
+  container: MedusaContainer,
+  skus?: string[]
+): Promise<ErpInventoryResult> {
+  const uniqueSkus = [...new Set((skus ?? []).map((sku) => sku.trim()).filter(Boolean))]
+  const query = uniqueSkus.length
+    ? `?skus=${encodeURIComponent(uniqueSkus.join(","))}`
+    : ""
+  const result = await callErp(
+    container,
+    `/api/integrations/medusa/inventory${query}`,
+    { method: "GET" }
+  )
+  if (!result.ok) return result
+  const items = (result.data as { items?: unknown } | null)?.items
+  if (!Array.isArray(items)) {
+    return { ok: false, reason: "ERP 庫存回應格式錯誤" }
+  }
+  return { ok: true, items: items as ErpInventoryItem[] }
+}
+
+export async function cancelOrderInErp(
+  container: MedusaContainer,
+  orderId: string
+): Promise<ErpCancelOrderResult> {
+  const result = await callErp(
+    container,
+    "/api/integrations/medusa/orders/cancel",
+    { method: "POST", body: { orderId } }
+  )
+  if (!result.ok) return result
+  const data = result.data as { status?: unknown; reversed?: unknown } | null
+  if (data?.status !== "canceled" && data?.status !== "already_canceled") {
+    return { ok: false, reason: "ERP 訂單沖銷回應格式錯誤" }
+  }
+  return {
+    ok: true,
+    status: data.status,
+    reversed: Number(data.reversed) || 0,
+  }
 }
