@@ -25,6 +25,26 @@ export const LEGACY_CATEGORY_MAP: Record<string, string> = {
   "others-2": "others",
 }
 
+/**
+ * Old product slugs (decoded, lowercase) with no product on this store: they
+ * were sold out or taken down before the migration. Send them to the category
+ * they used to be in rather than the whole shop. A product that comes back
+ * with a matching wp_slug or handle still wins over this map.
+ */
+export const LEGACY_PRODUCT_FALLBACK: Record<string, string> = {
+  "planet-cake-tee": "nl-top",
+  "《neverland-》bubble-a-long-sleeves": "nl-top",
+  "《neverland-》part-of-me-tee": "nl-top",
+  "《neverland-》-star-energy-tee": "nl-top",
+  "《neverland-》cake-loving-dog-hoodies": "nl-top",
+  "neverland-》whashed-fit-tee": "nl-top",
+  "《neverland-》閃亮的秘密-long-sleeves-tee": "nl-top",
+  "《neverland-》1332-washed-zip-up-hoodie": "nl-outerwears",
+  "《neverland-》denim-bag-rivet": "nl-accessory",
+  "《neverland》two-sided-plaid-denim-bag": "nl-accessory",
+  "《neverland-》denim-pant-scarf": "nl-accessory",
+}
+
 /** WordPress pages / posts (decoded, no slashes) -> storefront path. */
 export const LEGACY_PAGE_MAP: Record<string, string> = {
   "": "",
