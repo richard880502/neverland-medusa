@@ -67,6 +67,14 @@ interface SettingGroup {
 }
 
 const QUERY_KEY = ["neverland-settings"]
+const ERP_STOCK_SYNC_KEY = ["erp-stock-sync"]
+
+interface ErpStockSyncRun {
+  status: "running" | "completed" | "failed"
+  adjustment_count: number
+  failed_reason?: string | null
+  completed_at?: string | null
+}
 
 const SOURCE_LABEL: Record<ResolvedValue["source"], string> = {
   database: "已儲存",
@@ -127,6 +135,10 @@ const NeverlandSettingsPage = () => {
     queryKey: QUERY_KEY,
     queryFn: () => sdk.client.fetch<{ groups: SettingGroup[] }>("/admin/neverland-settings"),
   })
+  const { data: stockSyncData } = useQuery({
+    queryKey: ERP_STOCK_SYNC_KEY,
+    queryFn: () => sdk.client.fetch<{ run: ErpStockSyncRun | null }>("/admin/erp-sync/stock"),
+  })
 
   // 每個群組一份草稿狀態，避免一個群組的編輯影響另一個群組
   const [drafts, setDrafts] = useState<Record<string, Record<string, string>>>({})
@@ -183,6 +195,26 @@ const NeverlandSettingsPage = () => {
       toast.error("測試連線失敗", {
         description: err instanceof Error ? err.message : "請查看伺服器日誌",
       })
+    },
+  })
+
+  const syncErpStock = useMutation({
+    mutationFn: () =>
+      sdk.client.fetch<{ result: { status: string; adjustments: unknown[]; reason?: string } }>(
+        "/admin/erp-sync/stock",
+        { method: "POST" }
+      ),
+    onSuccess: ({ result }) => {
+      toast.success("ERP 庫存同步完成", {
+        description: `已調整 ${result.adjustments.length} 個規格。`,
+      })
+      queryClient.invalidateQueries({ queryKey: ERP_STOCK_SYNC_KEY })
+    },
+    onError: (err: unknown) => {
+      toast.error("ERP 庫存同步失敗", {
+        description: err instanceof Error ? err.message : "請查看伺服器日誌",
+      })
+      queryClient.invalidateQueries({ queryKey: ERP_STOCK_SYNC_KEY })
     },
   })
 
@@ -334,9 +366,19 @@ const NeverlandSettingsPage = () => {
                 </div>
 
                 <div className="flex items-center justify-between gap-x-4 border-t pb-4 pt-4">
-                  <Text className="text-ui-fg-subtle" size="small">
-                    清空欄位並儲存，即可還原成環境變數的預設值。
-                  </Text>
+                  <div>
+                    <Text className="text-ui-fg-subtle" size="small">
+                      清空欄位並儲存，即可還原成環境變數的預設值。
+                    </Text>
+                    {group.key === "erp" && stockSyncData?.run && (
+                      <Text className="text-ui-fg-subtle mt-1" size="small">
+                        最近庫存同步：{stockSyncData.run.status === "completed" ? "成功" : stockSyncData.run.status === "failed" ? "失敗" : "執行中"}
+                        {stockSyncData.run.completed_at ? ` · ${new Date(stockSyncData.run.completed_at).toLocaleString("zh-TW")}` : ""}
+                        {stockSyncData.run.status === "completed" ? ` · 調整 ${stockSyncData.run.adjustment_count} 個規格` : ""}
+                        {stockSyncData.run.failed_reason ? ` · ${stockSyncData.run.failed_reason}` : ""}
+                      </Text>
+                    )}
+                  </div>
                   <div className="flex items-center gap-x-3">
                     {missingRequired.length > 0 && (
                       <Text className="text-ui-fg-error" size="small">
@@ -344,14 +386,24 @@ const NeverlandSettingsPage = () => {
                       </Text>
                     )}
                     {group.key === "erp" && (
-                      <Button
-                        variant="secondary"
-                        disabled={isDirty || testErpConnection.isPending}
-                        isLoading={testErpConnection.isPending}
-                        onClick={() => testErpConnection.mutate()}
-                      >
-                        測試連線
-                      </Button>
+                      <>
+                        <Button
+                          variant="secondary"
+                          disabled={isDirty || syncErpStock.isPending}
+                          isLoading={syncErpStock.isPending}
+                          onClick={() => syncErpStock.mutate()}
+                        >
+                          立即同步庫存
+                        </Button>
+                        <Button
+                          variant="secondary"
+                          disabled={isDirty || testErpConnection.isPending}
+                          isLoading={testErpConnection.isPending}
+                          onClick={() => testErpConnection.mutate()}
+                        >
+                          測試連線
+                        </Button>
+                      </>
                     )}
                     <Button
                       variant="primary"

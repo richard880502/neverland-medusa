@@ -2,6 +2,8 @@ import type { MedusaContainer } from "@medusajs/framework/types"
 
 import {
   ensureProductsInErp,
+  fetchErpInventory,
+  cancelOrderInErp,
   pingErp,
   resolveErpConfig,
   syncOrderToErp,
@@ -230,6 +232,32 @@ describe("erp-client（透過 fake container 驗證退回環境變數的路徑�
       ])
 
       expect(result.ok).toBe(false)
+    })
+  })
+
+  describe("inventory and cancellation", () => {
+    it("fetches selected inventory SKUs", async () => {
+      const fetchSpy = jest.spyOn(global, "fetch").mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => ({ items: [{ sku: "SKU A", warehouse: 2 }] }),
+      } as Response)
+
+      const result = await fetchErpInventory(containerWithoutSettings, ["SKU A"])
+
+      expect(result).toEqual({ ok: true, items: [{ sku: "SKU A", warehouse: 2 }] })
+      expect(String(fetchSpy.mock.calls[0][0])).toContain("skus=SKU%20A")
+    })
+
+    it("parses idempotent order cancellation", async () => {
+      mockFetchOnce({
+        ok: true,
+        status: 200,
+        json: async () => ({ status: "already_canceled", reversed: 0 }),
+      })
+
+      await expect(cancelOrderInErp(containerWithoutSettings, "order_1"))
+        .resolves.toEqual({ ok: true, status: "already_canceled", reversed: 0 })
     })
   })
 
