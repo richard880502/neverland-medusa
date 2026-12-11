@@ -3,6 +3,7 @@ import {
   FACEBOOK_DOMAIN_VERIFICATION,
   GOOGLE_SITE_VERIFICATION,
 } from "@lib/tracking/config"
+import { IS_STAGING } from "@lib/util/site-env"
 import { Metadata } from "next"
 import localFont from "next/font/local"
 import "styles/globals.css"
@@ -25,6 +26,8 @@ export const metadata: Metadata = {
     google: GOOGLE_SITE_VERIFICATION,
     other: { "facebook-domain-verification": FACEBOOK_DOMAIN_VERIFICATION },
   },
+  // staging 全站不給搜尋引擎收錄（子頁面的 robots 設定會蓋掉這裡，所以 robots.txt 也全站禁止）
+  ...(IS_STAGING ? { robots: { index: false, follow: false } } : {}),
 }
 
 export default function RootLayout(props: { children: React.ReactNode }) {

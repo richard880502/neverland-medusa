@@ -1,0 +1,5 @@
+# Coolify deploys the staging storefront with this file. Same as Dockerfile.storefront-release,
+# but the image is built from the `staging` branch with the STAGING_NEXT_PUBLIC_* variables and
+# NEXT_PUBLIC_SITE_ENV=staging, so it lives in its own GHCR package. See docs/deploy.md.
+ARG SOURCE_COMMIT
+FROM ghcr.io/richard880502/neverland-medusa-storefront-staging:${SOURCE_COMMIT}

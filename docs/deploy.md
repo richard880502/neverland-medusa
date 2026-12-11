@@ -84,6 +84,59 @@ package-lock.json
 
 切換前（app 還在追 `main` 時），workflow 照樣建映像、移動 `deploy` 分支，但不會影響 Coolify。Coolify 會照舊自己建置，workflow 會在結果頁註明「not tracked」。
 
+## staging（測試環境）
+
+新功能先在 staging 試，確認沒問題再合併到 `main`。staging 和正式站完全分開：自己的資料庫、Redis、圖片儲存，綠界用公開測試帳號，不連 ERP。
+
+### 怎麼部署到 staging
+
+把要試的分支推到 `staging`：
+
+```bash
+git push --force origin HEAD:staging
+```
+
+之後流程和正式站一樣：Release workflow 建映像，再把 `deploy-staging` 分支移到這個 commit，Coolify 的 staging app 跟著部署。
+
+- **後端映像和正式站共用**（`neverland-medusa-backend`），標籤 `:<sha>`、`:staging`。
+- **前台映像另外一個套件**：`neverland-medusa-storefront-staging`，因為 `NEXT_PUBLIC_*` 建置時就寫死了。
+  - 用 `STAGING_NEXT_PUBLIC_*` 這組 Actions 變數，加上 `NEXT_PUBLIC_SITE_ENV=staging`。
+  - `NEXT_PUBLIC_SITE_ENV=staging` 會關掉 GA／Ads／Meta 追蹤，並讓全站 noindex（`apps/storefront/src/lib/util/site-env.ts`）。
+  - 正式站不用設這個變數，預設就是 production。
+- **staging 永遠不會退回去用正式站的變數。** 少設任何一個 `STAGING_NEXT_PUBLIC_*`，前台映像就建置失敗，不會建出一個指向正式後端的 staging 前台。
+- **staging 的 app 不設 Watch Paths。** 每次推 `staging`，後端和前台都會部署。`deploy-staging` 是用 force push 覆寫的（staging 可以隨時重設），Watch Paths 在 force push 時不可靠。
+
+### Actions 變數（Settings → Secrets and variables → Actions → Variables）
+
+| 變數 | 內容 |
+|---|---|
+| `STAGING_NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY` | staging 後端的 publishable key |
+| `STAGING_NEXT_PUBLIC_MEDUSA_BACKEND_URL` | `https://medusa-staging.neverland-shop.com` |
+| `STAGING_NEXT_PUBLIC_DEFAULT_REGION` | `tw` |
+| `STAGING_NEXT_PUBLIC_BASE_URL` | `https://staging.neverland-shop.com` |
+| `STAGING_BACKEND_APPS` | staging 後端 app 的 Coolify UUID |
+| `STAGING_STOREFRONT_APPS` | staging 前台 app 的 Coolify UUID |
+| `STAGING_DEPLOY_ENV_URL` | `https://staging.neverland-shop.com`（GitHub Deployment 旁邊顯示的網址） |
+
+### Coolify 設定（專案 neverland 的 `staging` 環境）
+
+| 設定 | staging 後端 | staging 前台 |
+|---|---|---|
+| Branch | `deploy-staging` | `deploy-staging` |
+| Dockerfile Location | `/Dockerfile.backend-release` | `/Dockerfile.storefront-staging-release` |
+| Include Source Commit in Build | 開 | 開 |
+| Watch Paths | 不設 | 不設 |
+| 其他 | `MEDUSA_WORKER_MODE=shared`：API 和 worker 合成一個容器，省記憶體 | 開 HTTP Basic Auth：整站要密碼 |
+
+staging 後端的執行時環境變數和正式站的差別：
+
+- `DATABASE_URL`、`REDIS_URL`、`S3_*` 指到 staging 自己的資源。
+- `ECPAY_*` 用綠界公開測試帳號，`ECPAY_ENVIRONMENT=stage`。
+- 不設 `ERP_API_*`（不連 ERP），也不設 `WORDPRESS_SITE_URL`。
+- 網址類（`STOREFRONT_URL`、CORS、`MEDUSA_BACKEND_URL`）都換成 staging 網域。
+
+**資料庫裡的「Neverland 設定」會蓋過環境變數。** 從正式站複製資料後，要先把綠界金流／物流改成測試帳號、清掉訂單通知收件人和 ERP 設定，才能啟動 staging 後端。做法和檢查清單在 issue #10 的「新的測試環境 staging」。
+
 ## 回滾
 
 - **最快：** 用 Coolify app 頁面的 Rollback。Coolify 會保留之前的本機映像。
