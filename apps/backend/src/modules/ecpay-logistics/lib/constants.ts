@@ -27,6 +27,12 @@ export const ECPAY_LOGISTICS_PATHS = {
    * 不是 SDK 範例檔裡寫的 V2（SDK 範例已過期)。
    */
   query: "/Helper/QueryLogisticsTradeInfo/V5",
+  /**
+   * 取消 C2C 物流訂單（伺服器對伺服器 POST，成功回應是純文字 `1|OK`）。
+   * 官方只有 7-ELEVEN C2C 有這支 API（https://developers.ecpay.com.tw/7412.md），
+   * 全家／萊爾富／OK 都沒有。2026-12-11 補上。
+   */
+  cancelC2c: "/Express/CancelC2COrder",
 } as const
 
 /** 固定值：超商取貨。將來若做宅配才會有 HOME */
@@ -87,3 +93,13 @@ export const CREATE_ORDER_TIMEOUT_MS = 15000
 
 /** 查詢 API 的預設逾時（毫秒），跟建單用同一個保守值 */
 export const QUERY_ORDER_TIMEOUT_MS = 15000
+
+/** 取消 API 的預設逾時（毫秒），跟建單用同一個保守值 */
+export const CANCEL_ORDER_TIMEOUT_MS = 15000
+
+/**
+ * 綠界有提供取消 API 的子類型。官方只有 7-ELEVEN C2C 的 CancelC2COrder
+ * （7412.md）；全家／萊爾富／OK 的 C2C 沒有取消 API，只能到綠界廠商後台
+ * 處理，或不寄件讓寄貨編號自然失效。
+ */
+export const CANCELLABLE_SUB_TYPES: readonly string[] = ["UNIMARTC2C"]

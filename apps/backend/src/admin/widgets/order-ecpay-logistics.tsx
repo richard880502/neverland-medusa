@@ -46,11 +46,17 @@
  * 狀態，管理人員沒有任何辦法自己重新確認，只能等客人來問。按下去成功後
  * 直接 invalidate 掉這個 widget 自己的查詢快取，讓畫面立刻反映最新狀態，
  * 不用手動重新整理整個頁面。
+ *
+ * 2026-12-11：補上「取消物流單」按鈕——見
+ * workflows/ecpay-logistics/cancel-logistics-order.ts 開頭的說明。綠界只有
+ * 7-ELEVEN 店到店有取消 API，所以按鈕只在 UNIMARTC2C、還沒到店、還沒取消時
+ * 出現；全家等其他超商只顯示一行說明。按下去先跳確認框，因為取消後寄貨編號
+ * 就作廢、不能復原。
  */
 
 import { useState } from "react"
 import { defineWidgetConfig } from "@medusajs/admin-sdk"
-import { Button, Container, Heading, Text } from "@medusajs/ui"
+import { Button, Container, Heading, Text, usePrompt } from "@medusajs/ui"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import type { AdminOrder, DetailWidgetProps } from "@medusajs/types"
 
@@ -63,7 +69,13 @@ interface EcpayLogisticsOrder {
   cvs_payment_no: string | null
   cvs_validation_no: string | null
   current_rtn_msg: string | null
+  logistics_sub_type: string | null
+  semantic_stage: string | null
+  canceled_at: string | null
 }
+
+/** 跟後端 lib/constants.ts 的 CANCELLABLE_SUB_TYPES 一致（不同建置目標，直接複製） */
+const CANCELLABLE_SUB_TYPES = ["UNIMARTC2C"]
 
 interface QueryLogisticsStatusResponse {
   success: boolean
@@ -88,7 +100,65 @@ const OrderEcpayLogisticsWidget = ({ data: order }: DetailWidgetProps<AdminOrder
     null
   )
 
+  const [isCanceling, setIsCanceling] = useState(false)
+  const [cancelResult, setCancelResult] = useState<QueryLogisticsStatusResponse | null>(
+    null
+  )
+  const prompt = usePrompt()
+
   const logisticsOrder = data?.orders.find((o) => o.all_pay_logistics_id)
+
+  const supportsCancel = CANCELLABLE_SUB_TYPES.includes(
+    logisticsOrder?.logistics_sub_type ?? ""
+  )
+  const canCancel =
+    Boolean(logisticsOrder) &&
+    supportsCancel &&
+    !logisticsOrder?.canceled_at &&
+    !logisticsOrder?.semantic_stage
+
+  const handleCancel = async () => {
+    if (!logisticsOrder?.merchant_trade_no) {
+      return
+    }
+
+    const confirmed = await prompt({
+      title: "取消綠界物流單？",
+      description:
+        `物流交易編號 ${logisticsOrder.all_pay_logistics_id} 會在綠界那邊作廢，` +
+        "寄貨編號之後不能再拿去門市寄件，也不能復原。",
+      variant: "danger",
+      confirmText: "取消物流單",
+      cancelText: "返回",
+    })
+
+    if (!confirmed) {
+      return
+    }
+
+    setIsCanceling(true)
+    setCancelResult(null)
+    try {
+      const response = await sdk.client.fetch<QueryLogisticsStatusResponse>(
+        "/admin/ecpay-logistics/orders/cancel",
+        {
+          method: "POST",
+          body: { merchant_trade_no: logisticsOrder.merchant_trade_no },
+        }
+      )
+      setCancelResult(response)
+      if (response.success) {
+        await queryClient.invalidateQueries({ queryKey })
+      }
+    } catch (error) {
+      setCancelResult({
+        success: false,
+        message: error instanceof Error ? error.message : "取消時發生未知錯誤。",
+      })
+    } finally {
+      setIsCanceling(false)
+    }
+  }
 
   const handleRequery = async () => {
     if (!logisticsOrder) {
@@ -162,6 +232,16 @@ const OrderEcpayLogisticsWidget = ({ data: order }: DetailWidgetProps<AdminOrder
                 </Text>
               </div>
             )}
+            {logisticsOrder.canceled_at && (
+              <div className="flex items-center justify-between">
+                <Text size="small" className="text-ui-fg-subtle">
+                  取消狀態
+                </Text>
+                <Text size="small" className="text-ui-fg-error">
+                  已取消（{new Date(logisticsOrder.canceled_at).toLocaleString("zh-TW")}）
+                </Text>
+              </div>
+            )}
             {logisticsOrder.current_rtn_msg && (
               <div className="flex items-center justify-between">
                 <Text size="small" className="text-ui-fg-subtle">
@@ -171,14 +251,26 @@ const OrderEcpayLogisticsWidget = ({ data: order }: DetailWidgetProps<AdminOrder
               </div>
             )}
             <div className="mt-2">
-              <Button
-                size="small"
-                variant="secondary"
-                isLoading={isRequerying}
-                onClick={handleRequery}
-              >
-                重新查詢狀態
-              </Button>
+              <div className="flex gap-x-2">
+                <Button
+                  size="small"
+                  variant="secondary"
+                  isLoading={isRequerying}
+                  onClick={handleRequery}
+                >
+                  重新查詢狀態
+                </Button>
+                {canCancel && (
+                  <Button
+                    size="small"
+                    variant="danger"
+                    isLoading={isCanceling}
+                    onClick={handleCancel}
+                  >
+                    取消物流單
+                  </Button>
+                )}
+              </div>
               {requeryResult && (
                 <Text
                   size="small"
@@ -187,6 +279,21 @@ const OrderEcpayLogisticsWidget = ({ data: order }: DetailWidgetProps<AdminOrder
                   }
                 >
                   {requeryResult.message}
+                </Text>
+              )}
+              {cancelResult && (
+                <Text
+                  size="small"
+                  className={
+                    cancelResult.success ? "mt-2 text-ui-fg-subtle" : "mt-2 text-ui-fg-error"
+                  }
+                >
+                  {cancelResult.message}
+                </Text>
+              )}
+              {!supportsCancel && !logisticsOrder.canceled_at && (
+                <Text size="small" className="mt-2 text-ui-fg-subtle">
+                  綠界只有 7-ELEVEN 店到店能用 API 取消；這張物流單要取消請到綠界廠商後台處理。
                 </Text>
               )}
             </div>

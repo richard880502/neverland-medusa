@@ -15,6 +15,8 @@ import { calcLogisticsCmv, verifyLogisticsCmv } from "./checkmacvalue"
 import type { C2cSubType, EcpayLogisticsEnvironment } from "./constants"
 import {
   C2C_SUB_TYPES,
+  CANCEL_ORDER_TIMEOUT_MS,
+  CANCELLABLE_SUB_TYPES,
   CREATE_ORDER_TIMEOUT_MS,
   ECPAY_LOGISTICS_BASE_URLS,
   ECPAY_LOGISTICS_PATHS,
@@ -666,4 +668,170 @@ export async function requestQueryLogisticsTradeInfo(
       credentials.hashIv
     ),
   }
+}
+
+// ---------------------------------------------------------------------------
+// 4. 取消 C2C 物流訂單（只有 7-ELEVEN）
+// ---------------------------------------------------------------------------
+
+/**
+ * 2026-12-11 新增。在這之前沒有任何取消物流單的方式：後台把訂單取消了，
+ * 綠界那邊的物流單仍然是「訂單處理中」，只能到綠界廠商後台手動取消。
+ *
+ * 規格直接向官方即時文件（https://developers.ecpay.com.tw/7412.md）查證：
+ *   - 只有 7-ELEVEN C2C 有這支 API，全家／萊爾富／OK 沒有
+ *   - 參數 MerchantID、AllPayLogisticsID、CVSPaymentNo、CVSValidationNo
+ *     全部必填，再加 MD5 CheckMacValue（PlatformID 一般廠商不帶）
+ *   - 回應是純文字，`1|OK` 才是成功，其他任何內容（或沒有回應）都是失敗
+ *   - 頁面沒有列出哪些貨態可以取消，所以「已寄件後能不能取消」交給綠界判斷，
+ *     我們只擋掉自己已經確定不該取消的情況（見 lib/cancel.ts）
+ */
+export interface CancelOrderCredentials {
+  merchantId: string
+  hashKey: string
+  hashIv: string
+  environment: EcpayLogisticsEnvironment
+}
+
+export interface BuildCancelOrderInput {
+  logisticsSubType: string
+  allPayLogisticsId: string
+  cvsPaymentNo: string
+  cvsValidationNo: string
+}
+
+export function cancelEndpoint(environment: EcpayLogisticsEnvironment): string {
+  return `${ECPAY_LOGISTICS_BASE_URLS[environment]}${ECPAY_LOGISTICS_PATHS.cancelC2c}`
+}
+
+/** 組出 /Express/CancelC2COrder 的完整參數（含 CheckMacValue） */
+export function buildCancelOrderParams(
+  credentials: CancelOrderCredentials,
+  input: BuildCancelOrderInput
+): Record<string, string> {
+  if (!CANCELLABLE_SUB_TYPES.includes(input.logisticsSubType)) {
+    invalid(
+      `${input.logisticsSubType} 沒有取消 API（綠界只提供 7-ELEVEN C2C 的 CancelC2COrder），` +
+        "請到綠界廠商後台處理。"
+    )
+  }
+
+  const required: Array<[string, string]> = [
+    ["AllPayLogisticsID", input.allPayLogisticsId],
+    ["CVSPaymentNo", input.cvsPaymentNo],
+    ["CVSValidationNo", input.cvsValidationNo],
+  ]
+
+  for (const [name, value] of required) {
+    if (!value) {
+      invalid(`取消物流單缺少 ${name}`)
+    }
+  }
+
+  const params: Record<string, string> = {
+    MerchantID: credentials.merchantId,
+    AllPayLogisticsID: input.allPayLogisticsId,
+    CVSPaymentNo: input.cvsPaymentNo,
+    CVSValidationNo: input.cvsValidationNo,
+  }
+
+  params.CheckMacValue = calcLogisticsCmv(
+    params,
+    credentials.hashKey,
+    credentials.hashIv
+  )
+
+  return params
+}
+
+export interface CancelOrderResult {
+  success: boolean
+  /** 失敗時給人看的訊息（綠界的原始錯誤文字） */
+  errorMessage?: string
+  raw: string
+}
+
+/**
+ * 解析取消回應。
+ *
+ * 官方範例把回應寫成 `<xmp>1|OK</xmp>`，那是文件排版用的標籤，但為了保險
+ * 還是先把 xmp 標籤拿掉再判斷。失敗時綠界沿用建單的 `0|ErrorMessage` 格式，
+ * 有前綴就去掉，沒有就整段當訊息。
+ */
+export function parseCancelOrderResponse(raw: string): CancelOrderResult {
+  const text = String(raw ?? "")
+    .replace(/<\/?xmp>/gi, "")
+    .trim()
+
+  if (text === "1|OK") {
+    return { success: true, raw: text }
+  }
+
+  if (!text) {
+    return { success: false, errorMessage: "綠界沒有回應任何內容", raw: text }
+  }
+
+  const separator = text.indexOf("|")
+  const message =
+    separator !== -1 && text.slice(0, separator) !== "1"
+      ? text.slice(separator + 1)
+      : text
+
+  return { success: false, errorMessage: message.slice(0, 300), raw: text }
+}
+
+export interface CancelOrderCallResult extends CancelOrderResult {
+  httpStatus: number
+}
+
+export interface CancelOrderCallOptions {
+  timeoutMs?: number
+  /** 測試用：注入假的 fetch，避免單元測試真的連外 */
+  fetchImpl?: typeof fetch
+}
+
+/** 實際呼叫 /Express/CancelC2COrder */
+export async function requestCancelLogisticsOrder(
+  environment: EcpayLogisticsEnvironment,
+  params: Record<string, string>,
+  options: CancelOrderCallOptions = {}
+): Promise<CancelOrderCallResult> {
+  const doFetch = options.fetchImpl ?? fetch
+  const url = cancelEndpoint(environment)
+
+  let response: Response
+  try {
+    response = await doFetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams(params).toString(),
+      signal: AbortSignal.timeout(options.timeoutMs ?? CANCEL_ORDER_TIMEOUT_MS),
+    })
+  } catch (error) {
+    throw new MedusaError(
+      MedusaError.Types.UNEXPECTED_STATE,
+      `呼叫綠界取消物流單 API 失敗（${url}）：${
+        error instanceof Error ? error.message : String(error)
+      }`
+    )
+  }
+
+  // 官方 7400.md：呼叫過快會收到 403，通用限速規則，跟建單共用同一套處理。
+  if (response.status === 403) {
+    throw new MedusaError(
+      MedusaError.Types.NOT_ALLOWED,
+      "綠界物流 API 回應 403，通常代表呼叫頻率過高被限速。需降低呼叫速度並等候 30 分鐘後再試。"
+    )
+  }
+
+  const raw = await response.text()
+
+  if (!response.ok) {
+    throw new MedusaError(
+      MedusaError.Types.UNEXPECTED_STATE,
+      `綠界取消物流單 API 回應 HTTP ${response.status}：${raw.slice(0, 200)}`
+    )
+  }
+
+  return { ...parseCancelOrderResponse(raw), httpStatus: response.status }
 }

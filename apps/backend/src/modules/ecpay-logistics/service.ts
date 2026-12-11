@@ -50,7 +50,7 @@ export interface AppendStatusLogInput {
   rtnCode: string
   rtnMsg?: string | null
   updateStatusDate?: string | null
-  source: "create" | "notify" | "query"
+  source: "create" | "notify" | "query" | "cancel"
   payload?: Record<string, unknown> | null
 }
 
@@ -203,6 +203,14 @@ class EcpayLogisticsModuleService extends MedusaService({
     await this.updateEcpayLogisticsOrders({
       selector: { id },
       data: { shipped_email_sent_at: at },
+    })
+  }
+
+  /** 標記物流單已在綠界取消，見 models/logistics-order.ts 的 canceled_at */
+  async markCanceled(id: string, at: Date): Promise<void> {
+    await this.updateEcpayLogisticsOrders({
+      selector: { id },
+      data: { canceled_at: at },
     })
   }
 
