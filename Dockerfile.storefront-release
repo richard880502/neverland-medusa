@@ -1,0 +1,7 @@
+# Coolify deploys the storefront (staging-storefront) with this file.
+# The image itself is built by GitHub Actions (.github/workflows/release.yml) from
+# `Dockerfile.storefront` and pushed to GHCR; nothing is compiled on the VPS. NEXT_PUBLIC_* values
+# are baked in there from the repository's Actions variables. Coolify passes the commit being
+# deployed as SOURCE_COMMIT ("Include Source Commit in Build" must be on). See docs/deploy.md.
+ARG SOURCE_COMMIT
+FROM ghcr.io/richard880502/neverland-medusa-storefront:${SOURCE_COMMIT}
