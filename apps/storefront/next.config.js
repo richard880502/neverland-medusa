@@ -16,6 +16,19 @@ const nextConfig = {
   // Old WordPress URLs end in a slash; let src/middleware.ts redirect them in a
   // single 301 hop instead of Next's 308 slash-stripping first.
   skipTrailingSlashRedirect: true,
+  // Old WordPress (Rank Math) sitemaps are still registered in Search Console and
+  // listed in caches of the old robots.txt. Without this they fall through to a
+  // 200 HTML page. Runs before src/middleware.ts.
+  async redirects() {
+    return [
+      { source: "/sitemap_index.xml", destination: "/sitemap.xml", statusCode: 301 },
+      {
+        source: "/:file([a-z_]+-sitemap\\d*\\.xml)",
+        destination: "/sitemap.xml",
+        statusCode: 301,
+      },
+    ]
+  },
   async headers() {
     return [
       {
