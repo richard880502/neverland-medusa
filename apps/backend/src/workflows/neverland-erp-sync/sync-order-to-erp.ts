@@ -11,6 +11,11 @@ import {
 
 import { NEVERLAND_ERP_SYNC } from "../../modules/neverland-erp-sync"
 import {
+  buildErpItems,
+  isKit,
+  type KitComponent,
+} from "../../modules/neverland-erp-sync/lib/build-erp-items"
+import {
   syncOrderToErp,
   type ErpOrderSyncItem,
 } from "../../modules/neverland-erp-sync/lib/erp-client"
@@ -44,9 +49,146 @@ const ORDER_FIELDS = [
 ] as const
 
 type OrderLineItemSnapshot = {
+  variant_id: string | null
   variant_sku: string | null
   quantity: number
   unit_price: number | null
+}
+
+type VariantInventoryLink = {
+  variant_id: string
+  required_quantity: number
+  inventory?: { sku?: string | null } | null
+}
+
+type VariantPrices = {
+  sku: string | null
+  prices?: Array<{
+    amount: number
+    currency_code: string
+    price_list_id?: string | null
+    rules_count?: number | null
+  }> | null
+}
+
+/**
+ * 查每個規格連到哪些庫存項目（Medusa 的「組合庫存」inventory kit）。
+ *
+ * 套裝規格（例如 Motion Track 黑套裝 S＝外套＋褲子）連兩個庫存項目，
+ * ERP 只認得單件貨號，所以同步時要拆開送（build-erp-items.ts）。
+ * 一般規格只連一個同 SKU 的庫存項目，照舊送規格 SKU。
+ *
+ * 只連一個庫存項目、但那個項目沒有 SKU 的規格不放進對照表——維持
+ * 以前「送規格 SKU」的行為，不因為庫存項目資料不完整就讓同步失敗。
+ * 套裝零件的單買價格當作分攤套裝售價的權重；查不到就平均分攤。
+ *
+ * 查詢本身出錯時記警告、回傳空表＝退回「照規格 SKU 送」的舊行為：一般
+ * 訂單不會因為這段新查詢壞掉而同步失敗；套裝訂單則會在 ERP 端因為套裝
+ * 貨號沒有庫存而失敗，照常進重試與後台通知。
+ */
+export async function loadKitComponents(
+  query: RemoteQueryFunction,
+  logger: Logger,
+  lines: OrderLineItemSnapshot[],
+  currencyCode: string
+): Promise<Map<string, KitComponent[]>> {
+  const variantIds = [
+    ...new Set(lines.map((line) => line.variant_id).filter((id): id is string => !!id)),
+  ]
+  const componentsByVariantId = new Map<string, KitComponent[]>()
+  if (!variantIds.length) {
+    return componentsByVariantId
+  }
+
+  let links: VariantInventoryLink[]
+  try {
+    const { data } = await query.graph({
+      entity: "product_variant_inventory_items",
+      fields: ["variant_id", "required_quantity", "inventory.sku"],
+      filters: { variant_id: variantIds },
+    })
+    links = data as VariantInventoryLink[]
+  } catch (error) {
+    logger.warn(
+      `[erp-sync] 查不到規格的庫存項目，照規格 SKU 送 ERP：${
+        error instanceof Error ? error.message : String(error)
+      }`
+    )
+    return componentsByVariantId
+  }
+
+  const linksByVariant = new Map<string, VariantInventoryLink[]>()
+  for (const link of links) {
+    const list = linksByVariant.get(link.variant_id) ?? []
+    list.push(link)
+    linksByVariant.set(link.variant_id, list)
+  }
+
+  for (const [variantId, variantLinks] of linksByVariant) {
+    if (variantLinks.length === 1 && !variantLinks[0].inventory?.sku) {
+      continue
+    }
+    componentsByVariantId.set(
+      variantId,
+      variantLinks.map((link) => ({
+        sku: link.inventory?.sku ?? "",
+        requiredQuantity: Number(link.required_quantity) || 1,
+      }))
+    )
+  }
+
+  const kitSkus = new Set<string>()
+  for (const line of lines) {
+    const components = line.variant_id ? componentsByVariantId.get(line.variant_id) : undefined
+    if (line.variant_sku && isKit(line.variant_sku, components)) {
+      components!.forEach((component) => component.sku && kitSkus.add(component.sku))
+    }
+  }
+  if (!kitSkus.size) {
+    return componentsByVariantId
+  }
+
+  try {
+    const { data: variants } = await query.graph({
+      entity: "variant",
+      fields: [
+        "sku",
+        "prices.amount",
+        "prices.currency_code",
+        "prices.price_list_id",
+        "prices.rules_count",
+      ],
+      filters: { sku: [...kitSkus] },
+    })
+    const weightBySku = new Map<string, number>()
+    for (const variant of variants as VariantPrices[]) {
+      const basePrices = (variant.prices ?? []).filter(
+        (price) =>
+          price.currency_code?.toLowerCase() === currencyCode.toLowerCase() &&
+          !price.price_list_id &&
+          !(Number(price.rules_count) > 0)
+      )
+      if (variant.sku && basePrices.length) {
+        weightBySku.set(variant.sku, Math.min(...basePrices.map((price) => Number(price.amount))))
+      }
+    }
+    for (const components of componentsByVariantId.values()) {
+      for (const component of components) {
+        const weight = weightBySku.get(component.sku)
+        if (weight !== undefined) {
+          component.priceWeight = weight
+        }
+      }
+    }
+  } catch (error) {
+    logger.warn(
+      `[erp-sync] 查不到套裝零件的單買價格，改成平均分攤：${
+        error instanceof Error ? error.message : String(error)
+      }`
+    )
+  }
+
+  return componentsByVariantId
 }
 
 function hashInput(orderId: string, items: ErpOrderSyncItem[]): string {
@@ -125,7 +267,7 @@ const syncOrderToErpStep = createStep(
     })
 
     const order = orders[0] as
-      | { id: string; items: OrderLineItemSnapshot[] }
+      | { id: string; currency_code: string; items: OrderLineItemSnapshot[] }
       | undefined
 
     if (!order) {
@@ -156,11 +298,42 @@ const syncOrderToErpStep = createStep(
       })
     }
 
-    const items: ErpOrderSyncItem[] = order.items.map((item) => ({
-      sku: item.variant_sku as string,
-      quantity: Number(item.quantity),
-      unitPrice: item.unit_price !== null ? Number(item.unit_price) : undefined,
-    }))
+    // 套裝（組合庫存）拆成零件貨號送 ERP；同一個貨號合併成一行。
+    let items: ErpOrderSyncItem[]
+    try {
+      const logger = container.resolve<Logger>(ContainerRegistrationKeys.LOGGER)
+      const componentsByVariantId = await loadKitComponents(
+        query,
+        logger,
+        order.items,
+        order.currency_code ?? "twd"
+      )
+      items = buildErpItems(
+        order.items.map((item) => ({
+          variantId: item.variant_id ?? null,
+          variantSku: item.variant_sku as string,
+          quantity: Number(item.quantity),
+          unitPrice:
+            item.unit_price !== null && item.unit_price !== undefined
+              ? Number(item.unit_price)
+              : undefined,
+        })),
+        componentsByVariantId
+      )
+    } catch (error) {
+      const reason = `訂單 ${input.order_id} 的套裝品項無法換算成 ERP 貨號：${
+        error instanceof Error ? error.message : String(error)
+      }`
+      await recordResult(service, syncRecord.id, "failed", reason)
+      if (isFirstAttempt) {
+        await notifyAdminOfSyncFailure(container, input.order_id, reason)
+      }
+      return new StepResponse({
+        status: "failed",
+        order_id: input.order_id,
+        reason,
+      })
+    }
 
     const inputHash = hashInput(input.order_id, items)
 
