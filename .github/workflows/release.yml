@@ -377,8 +377,11 @@ jobs:
             echo "::warning::COOLIFY_API_TOKEN / COOLIFY_URL not set: deploy branch was updated, but the Coolify result is not tracked."
             exit 0
           fi
+          # The VPS network drops connections now and then. Every call has a time limit and is retried,
+          # and a failed call inside the polling loops only counts as "not yet": one bad request must
+          # not fail a release whose deployment actually succeeded (or hang until the job times out).
           api() {
-            curl -sS --retry 3 --retry-delay 5 \
+            curl -sS --connect-timeout 10 --max-time 30 --retry 5 --retry-delay 5 --retry-all-errors \
               -H "Authorization: Bearer $COOLIFY_TOKEN" -H 'Accept: application/json' \
               "$COOLIFY_URL/api/v1/$1"
           }
@@ -400,7 +403,7 @@ jobs:
                   | sort_by(.t) | last | .deployment_uuid // empty'
           }
           for u in $APP_UUIDS; do
-            info=$(api "applications/$u")
+            info=$(api "applications/$u" || echo '{}')
             name=$(jq -r '.name // "app"' <<<"$info")
             branch=$(jq -r '.git_branch // empty' <<<"$info")
             if [ -n "$branch" ] && [ "$branch" != "$DEPLOY_BRANCH" ]; then
@@ -415,7 +418,7 @@ jobs:
             #    several apps deploy from the same push, Coolify may queue one behind the other)
             dep=""
             for i in $(seq 1 60); do
-              dep=$(find_dep "$u")
+              dep=$(find_dep "$u" || true)
               [ -n "$dep" ] && break
               sleep 15
             done
@@ -434,12 +437,12 @@ jobs:
             # 2) wait until it finishes (up to ~40 minutes)
             status=""
             for i in $(seq 1 160); do
-              status=$(api "deployments/$dep" | jq -r '.status // "unknown"')
+              status=$(api "deployments/$dep" | jq -r '.status // "unknown"' || echo unknown)
               case "$status" in finished|failed|cancelled-by-user|cancelled) break ;; esac
               sleep 15
             done
             echo "Final status: $status"
-            path=$(api "deployments/$dep" | jq -r '.deployment_url // empty')
+            path=$(api "deployments/$dep" | jq -r '.deployment_url // empty' || true)
             [ -n "$path" ] && last_log="${COOLIFY_URL}${path}" && echo "Coolify log: $last_log"
             echo "- $name: **$status** (deployment \`$dep\`, commit \`${SHA:0:7}\`)" >> "$GITHUB_STEP_SUMMARY"
             if [ "$status" != "finished" ]; then
