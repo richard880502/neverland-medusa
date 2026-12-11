@@ -152,7 +152,9 @@ const syncStockFromErpStep = createStep<SyncStockFromErpInput, SyncStockFromErpR
           const existingCandidates = erp.items.length
             ? await service.listErpProductCandidates({ sku: erp.items.map((item) => item.sku) })
             : []
-          const candidateBySku = new Map(existingCandidates.map((item) => [item.sku, item]))
+          const candidateBySku = new Map<string, (typeof existingCandidates)[number]>(
+            existingCandidates.map((item) => [item.sku, item])
+          )
           for (const item of erp.items) {
             const existing = candidateBySku.get(item.sku)
             if (!existing) continue
@@ -197,7 +199,9 @@ const syncStockFromErpStep = createStep<SyncStockFromErpInput, SyncStockFromErpR
                 location_id: location.id,
               })
             : []
-          const levelByItem = new Map(levels.map((level) => [level.inventory_item_id, level]))
+          const levelByItem = new Map<string, (typeof levels)[number]>(
+            levels.map((level) => [level.inventory_item_id, level])
+          )
           const query = container.resolve<RemoteQueryFunction>(ContainerRegistrationKeys.QUERY)
           const unsyncedBySku = await loadUnsyncedBySku(container, query, logger)
           const adjustments = planStockSync(
