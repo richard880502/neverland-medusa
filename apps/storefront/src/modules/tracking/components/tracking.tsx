@@ -6,6 +6,7 @@ import {
   GTM_ID,
   META_PIXEL_ID,
 } from "@lib/tracking/config"
+import { IS_STAGING } from "@lib/util/site-env"
 import PageViewTracker from "./page-view-tracker"
 
 // 先把 dataLayer／gtag／fbq 的佇列建好，之後的事件（包含 React 水合時送的）
@@ -30,6 +31,10 @@ const gtmLoader = `(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':new
  * 只放在商店頁面的 layout（(main)、(checkout)），Plasmic 編輯器、API、feed 不載入。
  */
 export default function Tracking() {
+  // staging 不送任何追蹤：事件函式本身會檢查 gtag／fbq 是否存在，不載入就不會送出。
+  if (IS_STAGING) {
+    return null
+  }
   return (
     <>
       <script dangerouslySetInnerHTML={{ __html: bootstrap }} />
