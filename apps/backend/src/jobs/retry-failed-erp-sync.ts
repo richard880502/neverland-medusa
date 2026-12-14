@@ -1,9 +1,9 @@
 /**
  * 排程重試同步失敗的訂單到 ERP（stockflow-erp）。
  *
- * 失敗原因通常是暫時性的（ERP 剛好斷線、SKU 還沒被
- * subscribers/product-published.ts 補上），不需要人工介入，等下一輪
- * 排程自動重打就好——跟 expire-ecpay-async-orders.ts 同一種「掃描＋
+ * 失敗原因通常是暫時性的（ERP 剛好斷線），不需要人工介入，等下一輪
+ * 排程自動重打就好。ERP 找不到 SKU 不是暫時性的：貨號以 ERP 為準，
+ * 新站不會替 ERP 建商品，要在 ERP 建好貨號後才會成功——跟 expire-ecpay-async-orders.ts 同一種「掃描＋
  * 自我修復」的排程慣例。
  *
  * 也一併掃 `pending` 太久的列：正常情況下一筆 pending 會在同一次 workflow
