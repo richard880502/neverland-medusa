@@ -145,10 +145,12 @@ API 容器啟動前會自動跑 `npm run predeploy`（`medusa db:migrate --execu
 
 **注意：** 即使跳過了 unsafe 的變更，指令還是會印「Database already up-to-date」。這則訊息不能證明沒有變更待套用。
 
+**先上線、確認穩定，最後才套用 unsafe 變更。** 沒套用之前，新版程式照常運作，也能直接退回舊版；套用之後，predeploy 還是 `medusa db:migrate`（沒有旗標）的舊映像啟動時會停在選單等按鍵，退不回去（2026-12-15 用拋棄式資料庫演練 2.24 → 2.18 確認過）。
+
 Medusa 升級時照以下步驟手動做：
 
 1. 先備份資料庫。
-2. 在 API 容器內執行（`--execute-all-links` 會套用全部變更，包含 unsafe 的，只能手動跑，跑之前要先備份、先看過會改什麼）：
+2. 新版上線並確認穩定後，在 API 容器內執行（`--execute-all-links` 會套用全部變更，包含 unsafe 的，只能手動跑，跑之前要先備份、先看過會改什麼）：
 
    ```bash
    npx medusa db:migrate --execute-all-links
