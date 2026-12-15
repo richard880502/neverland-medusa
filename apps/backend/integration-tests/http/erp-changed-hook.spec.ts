@@ -2,7 +2,7 @@ import { createHmac } from "node:crypto"
 
 import { Modules } from "@medusajs/framework/utils"
 
-import { httpSuite, seedStore, waitFor } from "../helpers/store"
+import { httpSuite, waitFor } from "../helpers/store"
 import { outgoingRequests, stubOutgoing } from "../helpers/env"
 
 const HOOK_PATH = "/hooks/erp/changed"
@@ -81,10 +81,6 @@ httpSuite(({ api, getContainer }) => {
       getContainer().resolve(Modules.EVENT_BUS) as any,
       "emit"
     )
-
-    const fixture = await seedStore(getContainer())
-    await createAdmin(api, getContainer())
-    await registerCustomer(api, fixture, "erp-hook@example.com")
   })
 
   beforeEach(() => {
@@ -119,7 +115,7 @@ httpSuite(({ api, getContainer }) => {
     expect(erpEvents()).toHaveLength(0)
   })
 
-  it("用錯祕書的簽章不會成立", async () => {
+  it("用錯密鑰的簽章不會成立", async () => {
     const response = await postHook(
       { skus: ["TEST-M"] },
       { secret: "wrong-secret" }
@@ -193,7 +189,7 @@ httpSuite(({ api, getContainer }) => {
     expect(erpEvents()).toHaveLength(0)
   })
 
-  it("祕書為空時連空祕書簽章也拒收", async () => {
+  it("密鑰為空時連空密鑰簽章也拒收", async () => {
     const original = process.env.ERP_NOTIFY_SECRET
     process.env.ERP_NOTIFY_SECRET = ""
 

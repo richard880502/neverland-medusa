@@ -1,7 +1,10 @@
 import "./env"
 
 import Redis from "ioredis"
-import type { MedusaContainer } from "@medusajs/framework/types"
+import type {
+  MedusaContainer,
+  UpdateShippingOptionDTO,
+} from "@medusajs/framework/types"
 import {
   ContainerRegistrationKeys,
   ModuleRegistrationName,
@@ -304,10 +307,10 @@ export async function seedStore(
 
   await fulfillmentModuleService.updateShippingOptions(unimart.id, {
     metadata: { ecpay_logistics_sub_type: "UNIMARTC2C" },
-  })
+  } as UpdateShippingOptionDTO)
   await fulfillmentModuleService.updateShippingOptions(fami.id, {
     metadata: { ecpay_logistics_sub_type: "FAMIC2C" },
-  })
+  } as UpdateShippingOptionDTO)
 
   await linkSalesChannelsToStockLocationWorkflow(container).run({
     input: { id: stockLocation.id, add: [salesChannel.id] },
@@ -353,7 +356,7 @@ export async function seedStore(
       inventory_levels: [
         {
           location_id: stockLocation.id,
-          inventory_item_id: inventoryItem.id,
+          inventory_item_id: inventoryItem.inventory_item_id,
           stocked_quantity: 100,
         },
       ],
@@ -368,7 +371,7 @@ export async function seedStore(
     salesChannelId: salesChannel.id,
     productId: product.id,
     variantId: product.variants[0].id,
-    inventoryItemId: inventoryItem.id,
+    inventoryItemId: inventoryItem.inventory_item_id,
     stockLocationId: stockLocation.id,
     shippingOptionIds: {
       mainland: shippingOptions.find((option) => option.name === "宅配（本島）")!

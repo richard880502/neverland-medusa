@@ -1,10 +1,8 @@
-import type { MedusaContainer } from "@medusajs/framework/types"
 import { createProductCategoriesWorkflow } from "@medusajs/medusa/core-flows"
-import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils"
+import { Modules } from "@medusajs/framework/utils"
 import {
   PROVIDERS,
   completeCart,
-  createAdmin,
   createCart,
   httpSuite,
   registerCustomer,
@@ -22,27 +20,22 @@ const ORDER_CODE = /^NL\d{8}-/
 
 type AuthHeaders = Record<string, string>
 
-async function readOrder(
-  container: MedusaContainer,
+// 一定要走前台用的 HTTP 介面：欄位是在這一層被濾掉的，直接查資料庫看不出來
+async function readOrderDetail(
+  api: any,
   id: string,
-  fields: string
-): Promise<any> {
-  const { data } = await container
-    .resolve(ContainerRegistrationKeys.QUERY)
-    .graph({ entity: "order", fields, filters: { id } })
-
-  return data[0]
-}
-
-async function waitForOrderCode(
-  container: MedusaContainer,
-  id: string
+  headers: AuthHeaders
 ): Promise<any> {
   return waitFor(
-    () => readOrder(container, id, ORDER_DETAIL_FIELDS),
-    (order) =>
-      typeof order?.metadata?.order_code === "string" &&
-      ORDER_CODE.test(order.metadata.order_code)
+    async () => {
+      const { data } = await api.get(`/store/orders/${id}`, {
+        headers,
+        params: { fields: ORDER_DETAIL_FIELDS },
+      })
+
+      return data.order
+    },
+    (order) => ORDER_CODE.test(order.metadata?.order_code ?? "")
   )
 }
 
@@ -57,14 +50,13 @@ async function placeBankTransferOrder(
   })
 
   await selectPayment(api, fixture, cart.id, PROVIDERS.bankTransfer, { headers })
-  await completeCart(api, fixture, cart.id, headers)
+  const completed = await completeCart(api, fixture, cart.id, headers)
 
-  return cart.id
+  return completed.data.order.id
 }
 
 function expectOrderContract(order: any, fixture: StoreFixture): void {
-  expect(order).toBeDefined()
-  expect(order.metadata.order_code).toMatch(ORDER_CODE)
+  expect(order.metadata?.order_code).toMatch(ORDER_CODE)
   expect(order.total).toBe(600)
   expect(order.items[0].product_title).toBeTruthy()
   expect(order.items[0].variant.id).toBe(fixture.variantId)
@@ -81,20 +73,19 @@ describe("Store API 欄位契約", () => {
   httpSuite(({ api, getContainer }) => {
     beforeAll(async () => {
       fixture = await seedStore(getContainer())
-      await createAdmin(api, getContainer())
       member = await registerCustomer(api, fixture, "member@example.com")
     })
 
     it("會員訂單明細保留 order_code 與商品欄位", async () => {
       const orderId = await placeBankTransferOrder(api, fixture, member.headers)
-      const order = await waitForOrderCode(getContainer(), orderId)
+      const order = await readOrderDetail(api, orderId, member.headers)
 
       expectOrderContract(order, fixture)
     })
 
     it("訪客訂單明細保留 order_code 與商品欄位", async () => {
       const orderId = await placeBankTransferOrder(api, fixture)
-      const order = await waitForOrderCode(getContainer(), orderId)
+      const order = await readOrderDetail(api, orderId, fixture.storeHeaders)
 
       expectOrderContract(order, fixture)
     })
@@ -202,7 +193,7 @@ describe("Store API 欄位契約", () => {
       )
     })
 
-    it("購物車保留付款憑證資料", async () => {
+    it("購物車保留付款 session 資料", async () => {
       const cart = await createCart(api, fixture)
       await selectPayment(api, fixture, cart.id, PROVIDERS.bankTransfer)
 
@@ -221,7 +212,7 @@ describe("Store API 欄位契約", () => {
       expect(typeof session.data).toBe("object")
     })
 
-    it("運型選項保留 ECPay 物流子類型", async () => {
+    it("運送選項保留 ECPay 物流子類型", async () => {
       const cart = await createCart(api, fixture)
 
       const { data } = await api.get("/store/shipping-options", {

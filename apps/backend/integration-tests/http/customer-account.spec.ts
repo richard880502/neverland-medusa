@@ -45,24 +45,16 @@ httpSuite(({ api, getContainer }) => {
     })
   }
 
-  // 錢包回應的欄位名稱不是這份測試要釘的合約，用寬容讀法只認「有幾張、代碼是什麼」
-  const readWallet = async (headers: Headers): Promise<any[]> => {
-    const response = await api.get("/store/coupon-wallet", { headers })
-    const body = response.data
+  // 不分可用、用過、過期，全部攤平成一份清單
+  const readWallet = async (headers: Headers): Promise<{ code: string }[]> => {
+    const { data } = await api.get("/store/coupon-wallet", { headers })
+    const { available, used, expired } = data.wallet
 
-    if (Array.isArray(body)) {
-      return body
-    }
-
-    return body.coupons ?? body.wallet ?? body.entries ?? body.data ?? []
+    return [...available, ...used, ...expired]
   }
 
-  const walletCodes = (wallet: any[]): string[] =>
-    wallet.map((entry) =>
-      String(
-        entry.code ?? entry.promotion_code ?? entry.promotion?.code ?? ""
-      ).toUpperCase()
-    )
+  const walletCodes = (wallet: { code: string }[]): string[] =>
+    wallet.map((entry) => entry.code)
 
   const placeBankTransferOrder = async (
     member: Member,
