@@ -130,6 +130,52 @@ describe("admin chunk recovery", () => {
     expect(event.preventDefault).toHaveBeenCalledTimes(1)
   })
 
+  it("連線很慢又一直失敗：每次都隔 30 秒以上， fifth 次起不再重整", () => {
+    const clock: Clock = { now: 1_800_000_000_000 }
+    const storage = new Map<string, string>()
+    const first = createPage(storage, clock)
+
+    first.fail(new Error(CHUNK_ERROR))
+    expect(first.location.reload).toHaveBeenCalledTimes(1)
+
+    clock.now += 32_000
+    const second = createPage(storage, clock)
+    second.fail(new Error(CHUNK_ERROR))
+    expect(second.location.reload).toHaveBeenCalledTimes(1)
+
+    clock.now += 32_000
+    const third = createPage(storage, clock)
+    const thirdEvent = third.fail(new Error(CHUNK_ERROR))
+    expect(third.location.reload).not.toHaveBeenCalled()
+    expect(thirdEvent.preventDefault).not.toHaveBeenCalled()
+
+    clock.now += 32_000
+    const fourth = createPage(storage, clock)
+    const fourthEvent = fourth.fail(new Error(CHUNK_ERROR))
+    expect(fourth.location.reload).not.toHaveBeenCalled()
+    expect(fourthEvent.preventDefault).not.toHaveBeenCalled()
+  })
+
+  it("5 分鐘後再斷線可以再重整", () => {
+    const clock: Clock = { now: 1_800_000_000_000 }
+    const storage = new Map<string, string>()
+    const first = createPage(storage, clock)
+
+    first.fail(new Error(CHUNK_ERROR))
+
+    clock.now += 32_000
+    const second = createPage(storage, clock)
+    second.fail(new Error(CHUNK_ERROR))
+    expect(second.location.reload).toHaveBeenCalledTimes(1)
+
+    clock.now += 300_000
+    const third = createPage(storage, clock)
+    const event = third.fail(new Error(CHUNK_ERROR))
+
+    expect(third.location.reload).toHaveBeenCalledTimes(1)
+    expect(event.preventDefault).toHaveBeenCalledTimes(1)
+  })
+
   it("與載入無關的錯誤不重整也不寫 storage", () => {
     const clock: Clock = { now: 1_800_000_000_000 }
     const storage = new Map<string, string>()
@@ -170,6 +216,30 @@ describe("admin chunk recovery", () => {
 
     expect(page.location.reload).not.toHaveBeenCalled()
     expect(event.preventDefault).not.toHaveBeenCalled()
+  })
+
+  it("storage 內容壞掉時不重整", () => {
+    const clock: Clock = { now: 1_800_000_000_000 }
+
+    const brokenStorage = new Map<string, string>([
+      ["neverland-admin-chunk-reload-at", "not json"],
+    ])
+    const broken = createPage(brokenStorage, clock)
+
+    const brokenEvent = broken.fail(new Error(CHUNK_ERROR))
+
+    expect(broken.location.reload).not.toHaveBeenCalled()
+    expect(brokenEvent.preventDefault).not.toHaveBeenCalled()
+
+    const numericStorage = new Map<string, string>([
+      ["neverland-admin-chunk-reload-at", "123"],
+    ])
+    const numeric = createPage(numericStorage, clock)
+
+    const numericEvent = numeric.fail(new Error(CHUNK_ERROR))
+
+    expect(numeric.location.reload).not.toHaveBeenCalled()
+    expect(numericEvent.preventDefault).not.toHaveBeenCalled()
   })
 
   it("plugin 只在 head-prepend 注入一支 script", () => {
