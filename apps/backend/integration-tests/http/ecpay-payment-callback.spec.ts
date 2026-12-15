@@ -14,6 +14,7 @@ import {
   seedStore,
   selectPayment,
   waitFor,
+  waitUntilIdle,
   type StoreFixture,
 } from "../helpers/store"
 
@@ -66,7 +67,7 @@ httpSuite(({ api, getContainer }) => {
   }
 
   // 路由先回應才處理，要等一下才能斷定「什麼都沒發生」
-  const settle = () => new Promise((resolve) => setTimeout(resolve, 800))
+  const settle = () => waitUntilIdle(getContainer())
 
   const captured = (order: any): number[] =>
     order.payment_collections.flatMap((collection: any) =>

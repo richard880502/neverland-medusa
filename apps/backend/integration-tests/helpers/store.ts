@@ -58,6 +58,36 @@ export type StoreFixture = {
 const ADMIN_EMAIL = "admin@example.com"
 const ADMIN_PASSWORD = "test-password-1"
 
+/**
+ * 等背景工作（通知信、物流單、ERP 同步、先回應再處理的綠界回呼）做完。
+ *
+ * 伺服器 300 毫秒沒有碰資料庫就算做完。固定等幾百毫秒在慢的機器上不夠：測試框架
+ * 會在工作還沒做完時還原資料庫，上一個測試的訂單就跑進下一個測試。
+ */
+export async function waitUntilIdle(container: MedusaContainer): Promise<void> {
+  const pg = container.resolve(ContainerRegistrationKeys.PG_CONNECTION)
+  const deadline = Date.now() + 30_000
+  let wait = 300 // 先等一輪：有些路由回應之後才開始碰資料庫
+
+  while (Date.now() < deadline) {
+    await new Promise((resolve) => setTimeout(resolve, wait))
+    const { rows } = await pg.raw(`
+      select coalesce(
+        extract(epoch from clock_timestamp() - max(
+          case when state = 'active' then clock_timestamp() else state_change end
+        )) * 1000, 300)::float as idle_ms
+      from pg_stat_activity
+      where datname = current_database()
+        and query not like '%pg_stat_activity%'
+    `)
+    const idleMs = Number(rows[0].idle_ms)
+    if (idleMs >= 300) return
+    wait = 310 - Math.max(0, idleMs)
+  }
+
+  throw new Error("背景工作 30 秒內沒有做完")
+}
+
 /** Wrapper around medusaIntegrationTestRunner. Every spec uses this and nothing else. */
 export function httpSuite(
   suite: (options: { api: any; getContainer: () => MedusaContainer }) => void
@@ -98,6 +128,8 @@ export function httpSuite(
         outgoingRequests.length = 0
         stubOutgoing(null)
       })
+
+      afterEach(() => waitUntilIdle(getContainer()))
 
       afterAll(async () => {
         if (redis) {

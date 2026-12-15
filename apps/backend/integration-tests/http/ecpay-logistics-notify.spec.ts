@@ -2,7 +2,7 @@ import { ECPAY_LOGISTICS } from "../../src/modules/ecpay-logistics"
 import type EcpayLogisticsModuleService from "../../src/modules/ecpay-logistics/service"
 import { calculateCheckMacValue } from "../../src/modules/ecpay-payment/lib/checkmacvalue"
 import { TEST_ENV } from "../helpers/env"
-import { httpSuite } from "../helpers/store"
+import { httpSuite, waitUntilIdle } from "../helpers/store"
 
 const TRADE_NO = "LTEST0001"
 
@@ -53,7 +53,7 @@ httpSuite(({ api, getContainer }) => {
       { headers: { "content-type": "application/x-www-form-urlencoded" } }
     )
     expect(response.data).toBe("1|OK")
-    await new Promise((resolve) => setTimeout(resolve, 500))
+    await waitUntilIdle(getContainer())
 
     return (await service().findOrderByTradeNo(TRADE_NO))?.current_rtn_code
   }
