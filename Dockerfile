@@ -1,4 +1,4 @@
-FROM mirror.gcr.io/library/node:20-bookworm-slim AS builder
+FROM mirror.gcr.io/library/node:22-bookworm-slim AS builder
 
 WORKDIR /app
 COPY package.json package-lock.json ./
@@ -26,7 +26,7 @@ RUN --mount=type=cache,target=/root/.npm \
       --fetch-retries=6 --fetch-retry-mintimeout=20000 \
       --fetch-retry-maxtimeout=120000 --fetch-timeout=600000
 
-FROM mirror.gcr.io/library/node:20-bookworm-slim AS runtime
+FROM mirror.gcr.io/library/node:22-bookworm-slim AS runtime
 
 ENV NODE_ENV=production
 WORKDIR /app
