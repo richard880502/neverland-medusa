@@ -123,31 +123,40 @@ httpSuite(({ api, getContainer }) => {
     )
   })
 
-  it("選完本島運費再改成外島地址也不行", async () => {
-    await expectNeverAnOrder(async () => {
-      const cart = await createCart(api, fixture, {
-        shippingOptionId: fixture.shippingOptionIds.mainland,
-      })
-      await api.post(
-        `/store/carts/${cart.id}`,
-        {
-          shipping_address: {
-            first_name: "小明",
-            last_name: "王",
-            address_1: "中正路 1 號",
-            city: "澎湖縣",
-            country_code: "tw",
-            postal_code: "880",
-            phone: "0912345678",
+  // 選付款方式和結帳各有一道檢查，所以兩個時間點都要試
+  it.each(["選付款之前", "選付款之後"])(
+    "選完本島運費，%s改成外島地址也不行",
+    async (moment) => {
+      const moveToIsland = (cartId: string) =>
+        api.post(
+          `/store/carts/${cartId}`,
+          {
+            shipping_address: {
+              first_name: "小明",
+              last_name: "王",
+              address_1: "中正路 1 號",
+              city: "澎湖縣",
+              country_code: "tw",
+              postal_code: "880",
+              phone: "0912345678",
+            },
           },
-        },
-        { headers: fixture.storeHeaders }
-      )
-      await selectPayment(api, fixture, cart.id, PROVIDERS.bankTransfer)
-      const response = await completeCart(api, fixture, cart.id)
-      expect(response.status).toBe(400)
-    })
-  })
+          { headers: fixture.storeHeaders }
+        )
+
+      await expectNeverAnOrder(async () => {
+        const cart = await createCart(api, fixture, {
+          shippingOptionId: fixture.shippingOptionIds.mainland,
+        })
+        if (moment === "選付款之前") await moveToIsland(cart.id)
+        await selectPayment(api, fixture, cart.id, PROVIDERS.bankTransfer)
+        if (moment === "選付款之後") await moveToIsland(cart.id)
+
+        const response = await completeCart(api, fixture, cart.id)
+        expect(response.status).toBe(400)
+      })
+    }
+  )
 
   it("外島地址配外島運費可以成立訂單", async () => {
     const response = await checkout(PROVIDERS.bankTransfer, {
