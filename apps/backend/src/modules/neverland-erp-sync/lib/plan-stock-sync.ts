@@ -29,7 +29,7 @@ export function planStockSync(
   const getUnsynced = (sku: string) =>
     unsyncedBySku instanceof Map
       ? (unsyncedBySku.get(sku) ?? 0)
-      : (unsyncedBySku[sku] ?? 0)
+      : ((unsyncedBySku as Record<string, number>)[sku] ?? 0)
 
   return medusaItems.flatMap((item) => {
     const erp = erpBySku.get(item.sku)

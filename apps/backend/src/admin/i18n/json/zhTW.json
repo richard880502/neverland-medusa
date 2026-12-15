@@ -1,176 +1,43 @@
 {
-  "layout": {
-    "customizeTopbar": "自訂頂端列",
-    "customizeSidebar": "自訂側邊欄",
-    "customizeSettingsSidebar": "自訂設定側邊欄",
-    "customizePage": "自訂頁面",
-    "customizeLayout": "自訂版面",
-    "viewingPersonalLayout": "您正在檢視個人化版面",
-    "viewingSystemLayout": "您正在檢視系統版面",
-    "personalView": "個人化",
-    "defaultView": "預設",
-    "empty": "空白",
-    "dropToSectionEnd": "拖曳到這裡以移到最後",
-    "dragToReorder": "拖曳以重新排序",
-    "saveForEveryone": "儲存給所有人",
-    "saveForEveryoneTitle": "將版面儲存給所有人",
-    "saveForEveryoneDescription": "這會更新這個頁面對所有尚未自訂過版面的使用者顯示的預設版面，確定要這麼做嗎？",
-    "saveSuccess": "版面已儲存"
-  },
-  "products": {
-    "create": {
-      "variants": {
-        "selectValuesHint": "選擇每個選項要使用哪些值"
-      }
-    },
-    "options": {
-      "manage": {
-        "header": "管理商品選項",
-        "description": "將商品選項與這個商品建立或解除關聯。",
-        "label": "商品選項",
-        "hint": "選擇要與這個商品關聯的選項。",
-        "placeholder": "選擇選項",
-        "error": {
-          "noValues": "請至少為已新增的選項選擇一個值。"
-        }
-      }
-    }
-  },
-  "productOptions": {
-    "domain": "選項",
-    "subtitle": "管理商品選項及其對應的值。",
-    "values": {
-      "header": "值",
-      "list": {
-        "noRecords": "這個選項目前沒有任何值。"
-      },
-      "delete": {
-        "confirmation": "您即將刪除選項值「{{value}}」。此操作無法復原。",
-        "successToast": "選項值已成功刪除。"
-      }
-    },
-    "products": {
-      "list": {
-        "noRecords": "沒有商品使用這個選項。"
-      }
-    },
-    "create": {
-      "header": "建立商品選項",
-      "hint": "建立新的商品選項並管理其值。",
-      "successToast": "商品選項「{{title}}」已成功建立。",
-      "tabs": {
-        "details": "詳情",
-        "organize": "排序"
-      }
-    },
-    "manage": {
-      "exclusiveOption": "商品專屬選項"
-    },
-    "edit": {
-      "header": "編輯商品選項",
-      "description": "編輯商品選項以更新其詳情與關聯的值。",
-      "successToast": "商品選項「{{title}}」已成功更新。"
-    },
-    "delete": {
-      "confirmation": "您即將刪除商品選項「{{title}}」。此操作無法復原。",
-      "successToast": "商品選項已成功刪除。"
-    },
-    "fields": {
-      "title": {
-        "label": "標題",
-        "placeholder": "尺寸"
-      },
-      "values": {
-        "label": "值",
-        "placeholder": "S、M、L"
-      }
-    }
-  },
   "orders": {
-    "transfer": {
-      "guestSuccess": "訂單已轉移給訪客顧客：{{email}}。",
-      "ownerType": "帳戶類型",
-      "registered": "已註冊會員",
-      "registeredDescription": "轉移給已註冊的會員，對方必須接受此請求。",
-      "guest": "訪客",
-      "guestDescription": "以電子郵件轉移給訪客顧客，立即套用。",
-      "newGuestOwner": "新擁有者電子郵件",
-      "newGuestOwnerDescription": "要將此訂單轉移過去的訪客顧客電子郵件。若該顧客不存在，會自動建立一個訪客顧客。"
-    },
-    "payment": {
-      "pendingAuthorization": "付款正在等待金流服務商授權。",
-      "checkStatus": "檢查狀態",
-      "checkStatusSuccess": "付款已成功授權。",
-      "stillPending": "付款仍在等待授權。"
-    },
-    "claims": {
-      "carryOverPromotion": "沿用促銷",
-      "carryOverPromotionHint": "將訂單的促銷套用到索賞品項",
-      "carryOverPromotionTooltip": "只有分配方式為 EACH 的固定金額促銷，以及分配方式為 EACH 或 ACROSS 的百分比促銷，才能沿用到出庫的索賞品項。"
-    },
     "fulfillment": {
       "error": {
         "wrongQuantity_one": "只有一件商品可供出貨"
-      },
-      "status": {
-        "awaitingPickup": "等待取貨",
-        "awaitingShipping": "等待出貨",
-        "awaitingDelivery": "等待送達"
       }
     }
+  },
+  "general": {
+    "values_one": "{{count}} 個值"
   },
   "promotions": {
-    "list": {
-      "empty": {
-        "heading": "沒有促銷",
-        "description": "目前沒有可顯示的促銷。"
-      },
-      "filtered": {
-        "heading": "沒有結果",
-        "description": "沒有符合目前篩選條件的促銷。"
-      }
-    },
-    "templates": {
-      "amount_off_products": {
-        "title": "商品折抵金額",
-        "description": "折抵特定商品或商品系列的金額"
-      },
-      "amount_off_order": {
-        "title": "訂單折抵金額",
-        "description": "折抵訂單總金額"
-      },
-      "percentage_off_product": {
-        "title": "商品折抵百分比",
-        "description": "折抵所選商品的一定百分比"
-      },
-      "percentage_off_order": {
-        "title": "訂單折抵百分比",
-        "description": "折抵訂單總金額的一定百分比"
-      },
-      "buy_get": {
-        "title": "買 X 送 Y",
-        "description": "購買 X 件商品，即可獲得 Y 件商品"
-      },
-      "shipping_discount": {
-        "title": "免運費",
-        "description": "運費折抵 100%"
+    "form": {
+      "line_item_min_quantity": {
+        "title": "最低數量",
+        "description": "單一品項至少要有這個數量，才會套用這個促銷活動。"
       }
     }
   },
-  "login": {
-    "mfa": {
-      "title": "兩步驟驗證",
-      "description": "請輸入驗證器 App 上顯示的 6 位數驗證碼。",
-      "recoveryDescription": "請輸入其中一組備用復原碼。",
-      "recoveryCodePlaceholder": "復原碼",
-      "verify": "驗證",
-      "verifyError": "無法確認驗證碼。",
-      "completeError": "無法完成身分驗證。",
-      "backToLogin": "返回登入頁",
-      "useRecoveryCodePrompt": "無法存取您的驗證器 App？",
-      "useRecoveryCode": "改用復原碼",
-      "useAuthenticatorPrompt": "可以存取您的驗證器 App 嗎？",
-      "useAuthenticator": "改用驗證器驗證碼"
+  "roles": {
+    "delete": {
+      "descriptionWithUsers_one": "您即將刪除角色 {{name}}。有 {{count}} 位使用者擁有此角色，將失去它給予的存取權限。此操作無法復原。"
+    },
+    "users": {
+      "add": {
+        "successToast_one": "已成功將使用者加入角色。"
+      },
+      "remove": {
+        "title_one": "移除使用者",
+        "description_one": "您即將從角色中移除 {{count}} 位使用者。此操作無法復原。"
+      }
+    },
+    "permissions": {
+      "matrix": {
+        "lockedBadge_one": "{{count}} 個已鎖定",
+        "lockedNote_one": "此群組中有 {{count}} 個權限無法從您的帳號變更，因為您自己沒有這個權限。無存取權限、僅檢視和完整存取權限適用於其餘權限。",
+        "detail": {
+          "countOnly_one": "{{count}} 個權限"
+        }
+      }
     }
   }
 }

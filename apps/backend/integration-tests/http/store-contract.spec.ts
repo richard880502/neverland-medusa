@@ -185,7 +185,8 @@ describe("Store API 欄位契約", () => {
       ).data.cart
 
       expect(minimal.id).toBe(cart.id)
-      expect(minimal.total).toBe(500)
+      // 2.18 只查 total 時會漏算運費，2.24 起才是正確的 600
+      expect(minimal.total).toBe(600)
       expect(minimal.metadata.ecpay_cvs.store_id).toBe("131386")
       expect(minimal.shipping_address.address_1).toBe("測試路 1 號")
       expect(minimal.shipping_methods[0].shipping_option_id).toBe(

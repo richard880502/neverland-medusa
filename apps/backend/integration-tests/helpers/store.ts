@@ -77,7 +77,6 @@ export function httpSuite(
 
   medusaIntegrationTestRunner({
     cwd: process.cwd(),
-    inApp: true,
     env: TEST_ENV,
     hooks: {
       // 清掉上一個 spec 檔留下的事件，避免外洩到這個檔
@@ -229,17 +228,15 @@ export async function seedStore(
     fields: ["id", "name"],
   })
 
-  let shippingProfile = shippingProfiles.find(
+  let shippingProfileId = shippingProfiles.find(
     (profile) => profile.name === "default"
-  )
+  )?.id
 
-  if (!shippingProfile) {
-    const {
-      result: [createdProfile],
-    } = await createShippingProfilesWorkflow(container).run({
+  if (!shippingProfileId) {
+    const { result } = await createShippingProfilesWorkflow(container).run({
       input: { data: [{ name: "default", type: "default" }] },
     })
-    shippingProfile = createdProfile
+    shippingProfileId = result[0].id
   }
 
   const fulfillmentSet = await fulfillmentModuleService.createFulfillmentSets({
@@ -270,7 +267,7 @@ export async function seedStore(
     price_type: "flat" as const,
     provider_id: "manual_manual",
     service_zone_id: serviceZoneId,
-    shipping_profile_id: shippingProfile.id,
+    shipping_profile_id: shippingProfileId,
     type: { label: name, description: name, code },
     prices: [{ currency_code: "twd", amount }],
     rules: [
@@ -325,7 +322,7 @@ export async function seedStore(
           title: "測試上衣",
           handle: "test-shirt",
           status: ProductStatus.PUBLISHED,
-          shipping_profile_id: shippingProfile.id,
+          shipping_profile_id: shippingProfileId,
           options: [{ title: "尺寸", values: ["M"] }],
           variants: [
             {
@@ -349,14 +346,14 @@ export async function seedStore(
     filters: { id: product.variants[0].id },
   })
 
-  const inventoryItem = variants[0].inventory_items[0]
+  const inventoryItemId = variants[0].inventory_items![0]!.inventory_item_id
 
   await createInventoryLevelsWorkflow(container).run({
     input: {
       inventory_levels: [
         {
           location_id: stockLocation.id,
-          inventory_item_id: inventoryItem.inventory_item_id,
+          inventory_item_id: inventoryItemId,
           stocked_quantity: 100,
         },
       ],
@@ -371,7 +368,7 @@ export async function seedStore(
     salesChannelId: salesChannel.id,
     productId: product.id,
     variantId: product.variants[0].id,
-    inventoryItemId: inventoryItem.inventory_item_id,
+    inventoryItemId,
     stockLocationId: stockLocation.id,
     shippingOptionIds: {
       mainland: shippingOptions.find((option) => option.name === "宅配（本島）")!
