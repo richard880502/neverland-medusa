@@ -14,7 +14,7 @@
   ],
   "scripts": {
     "build": "medusa build",
-    "predeploy": "medusa db:migrate",
+    "predeploy": "medusa db:migrate --execute-safe-links",
     "start": "medusa start",
     "dev": "medusa develop",
     "lint": "medusa lint",

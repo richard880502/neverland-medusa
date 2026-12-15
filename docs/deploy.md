@@ -137,6 +137,31 @@ staging 後端的執行時環境變數和正式站的差別：
 
 **資料庫裡的「Neverland 設定」會蓋過環境變數。** 從正式站複製資料後，要先把綠界金流／物流改成測試帳號、清掉訂單通知收件人和 ERP 設定，才能啟動 staging 後端。做法和檢查清單在 issue #10 的「新的測試環境 staging」。
 
+## 資料庫更新（migration）
+
+API 容器啟動前會自動跑 `npm run predeploy`（`medusa db:migrate --execute-safe-links`）。worker 不會跑這個指令。
+
+`--execute-safe-links` 不會跳出互動式選單，所以容器不會卡在等按鍵的畫面。Medusa 升級時如果有 unsafe 的 link 表變更（`alter column`、`drop column`、砍表），這個旗標會套用安全的變更、跳過 unsafe 的。
+
+**注意：** 即使跳過了 unsafe 的變更，指令還是會印「Database already up-to-date」。這則訊息不能證明沒有變更待套用。
+
+Medusa 升級時照以下步驟手動做：
+
+1. 先備份資料庫。
+2. 在 API 容器內執行（`--execute-all-links` 會套用全部變更，包含 unsafe 的，只能手動跑，跑之前要先備份、先看過會改什麼）：
+
+   ```bash
+   npx medusa db:migrate --execute-all-links
+   ```
+
+3. 確認欄位型別：
+
+   ```sql
+   select data_type from information_schema.columns where table_name = 'product_variant_inventory_item' and column_name = 'required_quantity';
+   ```
+
+   升級到 2.24 後，`required_quantity` 的 `data_type` 預期是 `numeric`。
+
 ## 回滾
 
 - **最快：** 用 Coolify app 頁面的 Rollback。Coolify 會保留之前的本機映像。
