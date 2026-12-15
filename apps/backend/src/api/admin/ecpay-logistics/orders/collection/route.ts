@@ -21,7 +21,7 @@
  *
  * 不呼叫 recordEcpayLogisticsStatusWorkflow，也不寫入任何資料表——它只把
  * 綠界的回答翻譯成後台看得懂的欄位。回應只取 parseLogisticsCollection 挑
- * 出來的幾個欄位；綠界原始回應裡還有收件人姓名、電話等個資，一律不外傳，
+ * 出來的幾個欄位；綠界原始回應裡還有寄件人姓名、電話等個資，一律不外傳，
  * 也不寫進 log（失敗時只記錄錯誤訊息本身，不記錄原始回應）。
  *
  * 驗證由框架處理：Medusa 對整個 /admin 前綴掛了 authenticate，這裡不需要
