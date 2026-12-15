@@ -1,20 +1,12 @@
 name: CI
 
-# Lint for both apps, the backend unit tests, and the backend HTTP integration
-# tests run on every push and PR. The HTTP integration tests get their own
-# throwaway Postgres and Redis services.
-# Uses GitHub-hosted runners (free
-# tier minutes); revisit only if usage starts approaching the monthly quota
-# on this private repo.
-#
-# Storefront typecheck is intentionally NOT run here: this monorepo mixes
-# React 18 (apps/backend's admin dashboard) and React 19 (apps/storefront),
-# which produces real `tsc --noEmit` errors unrelated to any actual bug
-# (see apps/storefront/tsconfig.json's typeRoots + the @headlessui/react
-# override in the root package.json). next.config.js already sets
-# `typescript.ignoreBuildErrors: true` for the same reason - this workflow
-# matches that existing, deliberate choice instead of adding a new gate
-# that would start CI red on day one for a known, non-blocking issue.
+# Lint and typecheck for both apps, the backend unit tests, and the backend
+# HTTP integration tests run on every push and PR. The HTTP integration tests
+# get their own throwaway Postgres and Redis services. next.config.js skips
+# type errors during the image build, so the storefront typecheck here is the
+# only thing that stops them.
+# Uses GitHub-hosted runners (free tier minutes); revisit only if usage starts
+# approaching the monthly quota on this private repo.
 
 on:
   push:
@@ -42,6 +34,8 @@ jobs:
       - run: npm ci
       - run: npm run lint
         working-directory: apps/storefront
+      - run: npx tsc --noEmit
+        working-directory: apps/storefront
 
   backend-lint:
     runs-on: ubuntu-latest
@@ -54,6 +48,8 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run lint
+        working-directory: apps/backend
+      - run: npx tsc --noEmit
         working-directory: apps/backend
       - name: Unit tests
         run: npm run test:unit

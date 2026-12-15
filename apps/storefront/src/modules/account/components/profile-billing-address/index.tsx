@@ -1,7 +1,6 @@
 "use client"
 
-import React, { useEffect, useMemo } from "react"
-import { useFormState } from "react-dom"
+import React, { useActionState, useEffect, useMemo } from "react"
 
 import Input from "@modules/common/components/input"
 
@@ -36,7 +35,7 @@ const ProfileBillingAddress: React.FC<MyInformationProps> = ({
     initialState.addressId = billingAddress.id
   }
 
-  const [state, formAction] = useFormState(
+  const [state, formAction] = useActionState(
     billingAddress ? updateCustomerAddress : addCustomerAddress,
     initialState
   )

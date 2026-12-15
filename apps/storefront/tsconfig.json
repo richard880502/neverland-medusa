@@ -19,9 +19,6 @@
     "jsx": "react-jsx",
     "incremental": true,
     "baseUrl": "./src",
-    "typeRoots": [
-      "./node_modules/@types"
-    ],
     "paths": {
       "@lib/*": [
         "lib/*"

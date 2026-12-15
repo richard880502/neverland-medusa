@@ -1,9 +1,9 @@
+import { useActionState } from "react"
 import { login } from "@lib/data/customer"
 import { LOGIN_VIEW } from "@modules/account/templates/login-template"
 import ErrorMessage from "@modules/checkout/components/error-message"
 import { SubmitButton } from "@modules/checkout/components/submit-button"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
-import { useFormState } from "react-dom"
 
 type Props = {
   // 保留舊呼叫端傳入的 prop，不再使用
@@ -16,7 +16,7 @@ const inputClass =
 const labelClass = "mb-1.5 block text-[13px] font-semibold text-[#333]"
 
 const Login = (_props: Props) => {
-  const [message, formAction] = useFormState(login, null)
+  const [message, formAction] = useActionState(login, null)
 
   return (
     <div className="w-full" data-testid="login-page">

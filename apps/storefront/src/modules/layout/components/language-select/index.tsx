@@ -132,7 +132,6 @@ const LanguageSelect = ({
             {current && (
               <span className="txt-compact-small flex items-center gap-x-2">
                 {current.countryCode && (
-                  /* @ts-expect-error - ReactCountryFlag types conflict with this monorepo's duplicate @types/react (see apps/storefront/tsconfig.json) */
                   <ReactCountryFlag
                     svg
                     style={{
@@ -166,7 +165,6 @@ const LanguageSelect = ({
                   className="py-2 hover:bg-gray-200 px-3 cursor-pointer flex items-center gap-x-2"
                 >
                   {o.countryCode ? (
-                    /* @ts-expect-error - ReactCountryFlag types conflict with this monorepo's duplicate @types/react (see apps/storefront/tsconfig.json) */
                     <ReactCountryFlag
                       svg
                       style={{

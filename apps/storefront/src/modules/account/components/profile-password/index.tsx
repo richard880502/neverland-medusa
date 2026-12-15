@@ -1,7 +1,6 @@
 "use client"
 
-import React from "react"
-import { useFormState } from "react-dom"
+import React, { useActionState } from "react"
 
 import { requestPasswordReset } from "@lib/data/customer"
 import { HttpTypes } from "@medusajs/types"
@@ -17,7 +16,7 @@ type ProfilePasswordProps = {
  * 所以寄重設密碼信到會員自己的信箱，沿用忘記密碼的流程。
  */
 const ProfilePassword: React.FC<ProfilePasswordProps> = ({ customer }) => {
-  const [state, formAction] = useFormState(requestPasswordReset, null)
+  const [state, formAction] = useActionState(requestPasswordReset, null)
 
   return (
     <form
