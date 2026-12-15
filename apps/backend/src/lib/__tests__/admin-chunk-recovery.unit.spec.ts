@@ -130,7 +130,7 @@ describe("admin chunk recovery", () => {
     expect(event.preventDefault).toHaveBeenCalledTimes(1)
   })
 
-  it("連線很慢又一直失敗：每次都隔 30 秒以上， fifth 次起不再重整", () => {
+  it("連線很慢又一直失敗：每次都隔 30 秒以上，第三次起不再重整", () => {
     const clock: Clock = { now: 1_800_000_000_000 }
     const storage = new Map<string, string>()
     const first = createPage(storage, clock)
