@@ -1,6 +1,7 @@
 name: CI
 
-# Lint for both apps on every push and PR. Uses GitHub-hosted runners (free
+# Lint for both apps and the backend unit tests run on every push and PR.
+# Uses GitHub-hosted runners (free
 # tier minutes); revisit only if usage starts approaching the monthly quota
 # on this private repo.
 #
@@ -51,4 +52,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run lint
+        working-directory: apps/backend
+      - name: Unit tests
+        run: npm run test:unit
         working-directory: apps/backend
