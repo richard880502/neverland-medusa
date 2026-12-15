@@ -1,4 +1,4 @@
-import { defineMiddlewares } from "@medusajs/framework/http"
+import { allowFields, defineMiddlewares } from "@medusajs/framework/http"
 import type {
   MedusaNextFunction,
   MedusaRequest,
@@ -235,6 +235,17 @@ export default defineMiddlewares({
       matcher: "/store/coupon-wallet/claim",
       method: ["POST"],
       middlewares: [couponClaimRateLimit],
+    },
+    {
+      /**
+       * Medusa 2.24 起，Store API 只回傳官方清單上的欄位，其他的會默默拿掉，
+       * 不會報錯。對外訂單編號（order_code）存在訂單的 metadata，少了這條
+       * 前台的訂單頁就看不到編號。
+       *
+       * 這條不能寫 method：寫了之後規則不會生效。
+       */
+      matcher: "/store/orders/:id",
+      middlewares: [allowFields("metadata")],
     },
   ],
 })

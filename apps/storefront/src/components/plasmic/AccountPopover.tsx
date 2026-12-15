@@ -1,7 +1,7 @@
 "use client"
 
-import { useEffect, useState } from "react"
-import { useFormState, useFormStatus } from "react-dom"
+import { useActionState, useEffect, useState } from "react"
+import { useFormStatus } from "react-dom"
 import { useRouter } from "next/navigation"
 import {
   login,
@@ -42,7 +42,7 @@ export default function AccountPopover(props: AccountPopoverProps) {
   )
   const [reloadKey, setReloadKey] = useState(0)
   const [signingOut, setSigningOut] = useState(false)
-  const [state, formAction] = useFormState(login, null)
+  const [state, formAction] = useActionState(login, null)
 
   // 開啟（或登入成功）時重新抓取會員摘要
   useEffect(() => {

@@ -1,4 +1,5 @@
 "use client"
+import { useActionState } from "react"
 import { setTaiwanAddresses } from "@lib/data/cart"
 import { isCvsAddress } from "@lib/util/taiwan-address"
 import { CheckCircleSolid } from "@medusajs/icons"
@@ -7,7 +8,6 @@ import Divider from "@modules/common/components/divider"
 import { Heading, Text } from "@modules/common/components/ui"
 import Spinner from "@modules/common/icons/spinner"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
-import { useFormState } from "react-dom"
 import ErrorMessage from "../error-message"
 import ShippingAddress from "../shipping-address"
 import { SubmitButton } from "../submit-button"
@@ -31,7 +31,7 @@ const Addresses = ({
     router.push(pathname + "?step=address")
   }
 
-  const [message, formAction] = useFormState(setTaiwanAddresses, null)
+  const [message, formAction] = useActionState(setTaiwanAddresses, null)
 
   return (
     <div className="bg-white">

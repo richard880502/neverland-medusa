@@ -1,18 +1,12 @@
 name: CI
 
-# Lint for both apps and the backend unit tests run on every push and PR.
-# Uses GitHub-hosted runners (free
-# tier minutes); revisit only if usage starts approaching the monthly quota
-# on this private repo.
-#
-# Storefront typecheck is intentionally NOT run here: this monorepo mixes
-# React 18 (apps/backend's admin dashboard) and React 19 (apps/storefront),
-# which produces real `tsc --noEmit` errors unrelated to any actual bug
-# (see apps/storefront/tsconfig.json's typeRoots + the @headlessui/react
-# override in the root package.json). next.config.js already sets
-# `typescript.ignoreBuildErrors: true` for the same reason - this workflow
-# matches that existing, deliberate choice instead of adding a new gate
-# that would start CI red on day one for a known, non-blocking issue.
+# Lint and typecheck for both apps, the backend unit tests, and the backend
+# HTTP integration tests run on every push and PR. The HTTP integration tests
+# get their own throwaway Postgres and Redis services. next.config.js skips
+# type errors during the image build, so the storefront typecheck here is the
+# only thing that stops them.
+# Uses GitHub-hosted runners (free tier minutes); revisit only if usage starts
+# approaching the monthly quota on this private repo.
 
 on:
   push:
@@ -35,10 +29,12 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           cache: npm
       - run: npm ci
       - run: npm run lint
+        working-directory: apps/storefront
+      - run: npx tsc --noEmit
         working-directory: apps/storefront
 
   backend-lint:
@@ -48,11 +44,54 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           cache: npm
       - run: npm ci
       - run: npm run lint
         working-directory: apps/backend
+      - run: npx tsc --noEmit
+        working-directory: apps/backend
       - name: Unit tests
         run: npm run test:unit
+        working-directory: apps/backend
+
+  backend-integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DB_HOST: localhost
+      DB_PORT: 5432
+      DB_USERNAME: postgres
+      DB_PASSWORD: postgres
+      TEST_REDIS_URL: redis://localhost:6379/9
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: HTTP integration tests
+        run: npm run test:integration:http
         working-directory: apps/backend

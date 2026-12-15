@@ -1,7 +1,7 @@
 "use client"
 
-import { useFormState } from "react-dom"
 
+import { useActionState } from "react"
 import { requestPasswordReset } from "@lib/data/customer"
 import ErrorMessage from "@modules/checkout/components/error-message"
 import { SubmitButton } from "@modules/checkout/components/submit-button"
@@ -9,7 +9,7 @@ import Input from "@modules/common/components/input"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
 
 const ForgotPassword = () => {
-  const [state, formAction] = useFormState(requestPasswordReset, null)
+  const [state, formAction] = useActionState(requestPasswordReset, null)
 
   return (
     <div

@@ -42,6 +42,29 @@ Visit the [Quickstart Guide](https://docs.medusajs.com/learn/installation) to se
 
 Visit the [Docs](https://docs.medusajs.com/learn/installation#get-started) to learn more about our system requirements.
 
+## Tests
+
+Unit tests need no external services:
+
+```bash
+npm run test:unit
+```
+
+The HTTP integration tests (`npm run test:integration:http`) need a real Postgres and Redis, so start throwaway containers first:
+
+```bash
+docker run -d --name dtc-test-postgres -e POSTGRES_PASSWORD=local -p 127.0.0.1:55480:5432 postgres:16-alpine
+docker run -d --name dtc-test-redis -p 127.0.0.1:56480:6379 redis:7-alpine
+```
+
+Then point the suite at them:
+
+```bash
+DB_HOST=localhost DB_PORT=55480 DB_USERNAME=postgres DB_PASSWORD=local TEST_REDIS_URL=redis://localhost:56480/9 npm run test:integration:http
+```
+
+Each spec file creates and drops its own database, so specs never share state and the containers can be reused across runs. Requests leaving the machine are blocked, so nothing reaches a real third-party service.
+
 ## What is Medusa
 
 Medusa is a set of commerce modules and tools that allow you to build rich, reliable, and performant commerce applications without reinventing core commerce logic. The modules can be customized and used to build advanced ecommerce stores, marketplaces, or any product that needs foundational commerce primitives. All modules are open-source and freely available on npm.

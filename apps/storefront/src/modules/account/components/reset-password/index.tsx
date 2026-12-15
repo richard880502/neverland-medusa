@@ -1,6 +1,6 @@
 "use client"
 
-import { useFormState } from "react-dom"
+import { useActionState } from "react"
 import { useSearchParams } from "next/navigation"
 
 import { resetPassword } from "@lib/data/customer"
@@ -11,7 +11,7 @@ import LocalizedClientLink from "@modules/common/components/localized-client-lin
 
 const ResetPassword = () => {
   const token = useSearchParams().get("token") ?? ""
-  const [state, formAction] = useFormState(resetPassword, null)
+  const [state, formAction] = useActionState(resetPassword, null)
 
   return (
     <div

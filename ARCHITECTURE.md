@@ -76,14 +76,9 @@ WordPress 前台**並行比對**，不是要立刻取代它——WordPress 服�
 - 內建功能：商品瀏覽、購物車、多步驟結帳、會員中心/訂單歷史，透過
   `@medusajs/js-sdk` 直接打 Medusa Store API，不用再經過 WordPress 那層 PHP
   橋接外掛。
-- 已知的 monorepo 坑：`apps/backend` 的 admin dashboard 需要 React 18，
-  storefront 需要 React 19——npm workspaces 會把 `@headlessui/react` 這類
-  storefront 專用套件 hoist 到根目錄，型別解析到錯的 React 版本。已在根
-  `package.json` 的 `overrides` 裡針對 `@headlessui/react` 強制指定
-  react/react-dom 19.0.5，並在 `apps/storefront/tsconfig.json` 加
-  `typeRoots` 限制只讀自己的 `node_modules/@types`。`next build`
-  （Turbopack）本身不受影響，只是 `npx tsc --noEmit` 單獨跑可能還會報幾個
-  殘留的型別衝突——不影響實際 build/dev，之後要徹底乾淨可以再查。
+- React 版本：2.24 起 `apps/backend` 的 admin dashboard 和 storefront 都用
+  React 19，整個 repo 只裝一份。以前兩邊版本不同時需要的 `overrides`、
+  `typeRoots` 都已移除，型別檢查由 CI 把關。
 - 已驗證（本機 Docker）：`Dockerfile.storefront`（根目錄，build context 用
   repo 根目錄，只 COPY `apps/storefront`，不會把整個 monorepo 的依賴一起裝進
   image）接上 staging 真實的 `https://medusa.neverland-shop.com` +

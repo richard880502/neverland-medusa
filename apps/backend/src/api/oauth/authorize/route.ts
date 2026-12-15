@@ -55,7 +55,7 @@ export const GET = async (
 
     res.redirect(`/app/mcp-authorize/${result.id}`)
   } catch (error) {
-    if (error instanceof MedusaError) {
+    if (MedusaError.isMedusaError(error)) {
       res.status(400).json({
         error: "invalid_request",
         error_description: error.message,

@@ -71,7 +71,7 @@ export const POST = async (
 
     res.json(result)
   } catch (error) {
-    if (error instanceof MedusaError) {
+    if (MedusaError.isMedusaError(error)) {
       res.status(400).json({ error: "invalid_grant" })
       return
     }

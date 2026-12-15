@@ -35,7 +35,7 @@ export const POST = async (
       response_types: ["code"],
     })
   } catch (error) {
-    if (error instanceof MedusaError) {
+    if (MedusaError.isMedusaError(error)) {
       res.status(400).json({
         error: "invalid_client_metadata",
         error_description: error.message,

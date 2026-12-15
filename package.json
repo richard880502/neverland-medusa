@@ -3,7 +3,7 @@
   "private": false,
   "packageManager": "npm@11.6.2",
   "engines": {
-    "node": ">=20"
+    "node": ">=22.22.0"
   },
   "scripts": {
     "dev": "turbo dev",
@@ -21,7 +21,7 @@
     "media:rollback": "node scripts/media-migration.cjs rollback"
   },
   "devDependencies": {
-    "@medusajs/eslint-plugin": "2.18.0",
+    "@medusajs/eslint-plugin": "2.24.0",
     "eslint": "^9.39.4",
     "jiti": "^2.7.0",
     "prettier": "^3.2.5",
@@ -38,6 +38,9 @@
     },
     "@eslint/eslintrc": {
       "ajv": "^6.12.4"
+    },
+    "posthog-node": {
+      "@react-email/render": "2.0.6"
     }
   }
 }

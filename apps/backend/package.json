@@ -14,7 +14,7 @@
   ],
   "scripts": {
     "build": "medusa build",
-    "predeploy": "medusa db:migrate",
+    "predeploy": "medusa db:migrate --execute-safe-links",
     "start": "medusa start",
     "dev": "medusa develop",
     "lint": "medusa lint",
@@ -23,53 +23,59 @@
     "test:unit": "TEST_TYPE=unit NODE_OPTIONS=--experimental-vm-modules jest --silent --runInBand --forceExit"
   },
   "dependencies": {
-    "@medusajs/admin-sdk": "2.18.0",
-    "@medusajs/admin-shared": "2.18.0",
-    "@medusajs/caching": "2.18.0",
-    "@medusajs/cli": "2.18.0",
-    "@medusajs/dashboard": "2.18.0",
-    "@medusajs/draft-order": "2.18.0",
-    "@medusajs/file-s3": "2.18.0",
-    "@medusajs/framework": "2.18.0",
-    "@medusajs/js-sdk": "2.18.0",
-    "@medusajs/medusa": "2.18.0",
-    "@medusajs/ui": "4.2.0",
+    "@medusajs/admin-sdk": "2.24.0",
+    "@medusajs/admin-shared": "2.24.0",
+    "@medusajs/caching": "2.24.0",
+    "@medusajs/cli": "2.24.0",
+    "@medusajs/dashboard": "2.24.0",
+    "@medusajs/draft-order": "2.24.0",
+    "@medusajs/file-s3": "2.24.0",
+    "@medusajs/framework": "2.24.0",
+    "@medusajs/js-sdk": "2.24.0",
+    "@medusajs/medusa": "2.24.0",
+    "@medusajs/ui": "4.3.3",
     "@modelcontextprotocol/sdk": "^1.30.0",
     "@react-email/components": "1.0.12",
-    "@tanstack/react-query": "5.64.2",
+    "@tanstack/react-query": "5.107.1",
     "@tiptap/extension-image": "^3.30.2",
     "@tiptap/extension-text-align": "^3.30.2",
     "@tiptap/react": "^3.30.2",
     "@tiptap/starter-kit": "^3.30.2",
-    "ioredis": "^5.11.1",
+    "express": "^5.3.0",
+    "ioredis": "^6.2.0",
     "ipaddr.js": "^1.9.1",
     "nodemailer": "9.0.5",
-    "react-i18next": "13.5.0",
-    "react-router-dom": "6.30.4",
+    "react-i18next": "18.0.1",
+    "react-router-dom": "7.18.5",
     "resend": "6.20.0",
     "undici": "^7.29.0",
-    "zod": "4.2.0"
+    "zod": "4.6.7"
   },
   "devDependencies": {
-    "@medusajs/test-utils": "2.18.0",
+    "@medusajs/test-utils": "2.24.0",
     "@swc/core": "^1.7.28",
     "@swc/jest": "^0.2.36",
     "@types/jest": "^29.5.13",
-    "@types/node": "^20.12.11",
+    "@types/node": "^22.0.0",
     "@types/nodemailer": "8.0.1",
-    "@types/react": "^18.3.2",
-    "@types/react-dom": "^18.2.25",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
     "jest": "^29.7.0",
     "prop-types": "^15.8.1",
-    "react": "^18.3.1",
-    "react-dom": "^18.3.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
     "ts-node": "^10.9.2",
     "typescript": "^5.6.2",
-    "vite": "^5.4.14",
+    "vite": "^8.3.8",
     "yalc": "^1.0.0-pre.53"
   },
   "engines": {
-    "node": ">=20"
+    "node": ">=22.22.0"
   },
-  "packageManager": "npm@11.6.2"
+  "packageManager": "npm@11.6.2",
+  "overrides": {
+    "posthog-node": {
+      "@react-email/render": "2.0.6"
+    }
+  }
 }

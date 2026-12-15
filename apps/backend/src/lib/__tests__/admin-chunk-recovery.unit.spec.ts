@@ -49,7 +49,11 @@ const createPage = (
   })
 
   const fail = (payload: unknown) => {
-    const event = { payload, preventDefault: jest.fn() }
+    const event = {
+      payload,
+      preventDefault: jest.fn(),
+      stopImmediatePropagation: jest.fn(),
+    }
     const handler = handlers.get("vite:preloadError")
     handler?.(event)
     return event
@@ -80,6 +84,19 @@ describe("admin chunk recovery", () => {
     expect(page.location.reload).toHaveBeenCalledTimes(1)
     expect(event.preventDefault).toHaveBeenCalledTimes(1)
   })
+
+  it.each([["檔案載入失敗", CHUNK_ERROR], ["其他錯誤", "x is not a function"]])(
+    "%s時擋下 Medusa 內建、沒有次數上限的重整",
+    (_kind, message) => {
+      const page = createPage(new Map<string, string>(), {
+        now: 1_800_000_000_000,
+      })
+
+      const event = page.fail(new Error(message))
+
+      expect(event.stopImmediatePropagation).toHaveBeenCalledTimes(1)
+    }
+  )
 
   it("持續斷線時 30 秒內不重整，把錯誤留著給使用者看", () => {
     const clock: Clock = { now: 1_800_000_000_000 }
