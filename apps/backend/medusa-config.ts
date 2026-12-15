@@ -1,4 +1,5 @@
 import { loadEnv, defineConfig, Modules } from "@medusajs/framework/utils"
+import { adminChunkRecoveryPlugin } from "./src/lib/admin-chunk-recovery"
 
 loadEnv(process.env.NODE_ENV || "development", process.cwd())
 
@@ -43,6 +44,8 @@ module.exports = defineConfig({
   admin: {
     disable: process.env.DISABLE_MEDUSA_ADMIN === "true",
     backendUrl: process.env.MEDUSA_BACKEND_URL,
+    // 分檔載入失敗（斷線、部署後舊分頁）時自動重新載入一次，見 lib/admin-chunk-recovery.ts。
+    vite: () => ({ plugins: [adminChunkRecoveryPlugin()] }),
   },
   modules: [
     {
