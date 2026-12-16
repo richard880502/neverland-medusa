@@ -24,19 +24,15 @@
 
 import type { IPaymentModuleService, Logger, MedusaContainer } from "@medusajs/framework/types"
 import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils"
-import {
-  authorizePaymentSessionForOrderWorkflow,
-  cancelOrderWorkflow,
-  updateOrderWorkflow,
-} from "@medusajs/medusa/core-flows"
+import { cancelOrderWorkflow, updateOrderWorkflow } from "@medusajs/medusa/core-flows"
 
-import { NEVERLAND_SETTINGS } from "../modules/neverland-settings"
-import type NeverlandSettingsModuleService from "../modules/neverland-settings/service"
 import { parseExpireDate } from "../modules/ecpay-payment/lib/expire-date"
+import { loadEcpayQueryOptions } from "../modules/ecpay-payment/lib/load-query-options"
+import { ECPAY_PROVIDER_ID } from "../modules/ecpay-payment/lib/provider-id"
 import { queryTradeInfo } from "../modules/ecpay-payment/lib/query-trade-info"
 import { getOrderIdForSessionWorkflow } from "../workflows/ecpay/get-order-id-for-session"
-
-const ECPAY_PROVIDER_ID = "pp_ecpay_ecpay"
+import { settleEcpayPayment } from "../workflows/ecpay/settle-payment"
+import { describeError } from "../lib/describe-error"
 
 /**
  * 只掃「有可能還沒過期」的合理時間窗，不是撈整張 payment_session 資料表——
@@ -54,38 +50,9 @@ export default async function expireEcpayAsyncOrdersJob(container: MedusaContain
   const logger = container.resolve<Logger>(ContainerRegistrationKeys.LOGGER)
   const paymentModule = container.resolve<IPaymentModuleService>(Modules.PAYMENT)
 
-  let ecpaySettings: Record<string, unknown> = {}
-  try {
-    const settings =
-      container.resolve<NeverlandSettingsModuleService>(NEVERLAND_SETTINGS)
-    ecpaySettings = await settings.getGroup("ecpay")
-  } catch (error) {
-    logger.warn(
-      `[ecpay-expire-job] 讀取後台設定失敗，改用環境變數：${
-        error instanceof Error ? error.message : String(error)
-      }`
-    )
-  }
+  const queryOptions = await loadEcpayQueryOptions(container)
 
-  const merchantId =
-    (typeof ecpaySettings.merchant_id === "string" && ecpaySettings.merchant_id) ||
-    process.env.ECPAY_MERCHANT_ID
-  const hashKey =
-    (typeof ecpaySettings.hash_key === "string" && ecpaySettings.hash_key) ||
-    process.env.ECPAY_HASH_KEY
-  const hashIv =
-    (typeof ecpaySettings.hash_iv === "string" && ecpaySettings.hash_iv) ||
-    process.env.ECPAY_HASH_IV
-  const environment =
-    ((typeof ecpaySettings.environment === "string" && ecpaySettings.environment) ||
-      process.env.ECPAY_ENVIRONMENT) === "production"
-      ? "production"
-      : "stage"
-
-  if (!merchantId || !hashKey || !hashIv) {
-    logger.error(
-      "[ecpay-expire-job] 綠界設定不完整（缺 merchant_id/hash_key/hash_iv），本輪排程略過。"
-    )
+  if (!queryOptions) {
     return
   }
 
@@ -146,12 +113,7 @@ export default async function expireEcpayAsyncOrdersJob(container: MedusaContain
     }
 
     // 先問綠界一次「這筆真的沒付嗎」，查詢失敗或不明確一律跳過、等下一輪。
-    const queryResult = await queryTradeInfo(merchantTradeNo, {
-      merchantId,
-      hashKey,
-      hashIv,
-      environment,
-    })
+    const queryResult = await queryTradeInfo(merchantTradeNo, queryOptions)
 
     if (!queryResult.ok) {
       logger.warn(
@@ -178,25 +140,35 @@ export default async function expireEcpayAsyncOrdersJob(container: MedusaContain
     }
 
     if (queryResult.tradeStatus === "1") {
-      // 綠界說其實已經付款——回呼大概率遺失了。補跑一次授權流程，
-      // 不是照樣取消一筆已經收到錢的訂單。
+      // 綠界說其實已經付款——回呼大概率遺失了。走與 ReturnURL 同一條結算流程，
+      // capture、物流、ERP 與通知信才不會漏掉。
       logger.warn(
-        `[ecpay-expire-job] 本地紀錄未付款，但 QueryTradeInfo 顯示已付款，回呼可能遺失，補跑授權：` +
+        `[ecpay-expire-job] 本地紀錄未付款，但 QueryTradeInfo 顯示已付款，回呼可能遺失，改走結算流程：` +
           `session=${session.id}｜order=${orderLookup.orderId}｜MerchantTradeNo=${merchantTradeNo}`
       )
 
-      await paymentModule.updatePaymentSession({
-        id: session.id,
-        amount: session.amount,
-        currency_code: "twd",
-        data: { ...data, paid: true, ecpay_reconciled_at: now.toISOString() },
-      })
+      try {
+        await settleEcpayPayment(container, {
+          sessionId: session.id,
+          merchantTradeNo,
+          ecpayTradeNo: queryResult.raw.TradeNo,
+          amount: Number(queryResult.raw.TradeAmt),
+          rtnCode: "1",
+          rtnMsg: "主動查詢確認已付款",
+          paidAt: queryResult.raw.PaymentDate,
+          paymentType: queryResult.raw.PaymentType,
+        })
 
-      await authorizePaymentSessionForOrderWorkflow(container).run({
-        input: { payment_session_id: session.id },
-      })
+        reconciledCount++
+      } catch (error) {
+        // 一筆結算失敗不能中斷整輪排程，其餘訂單仍要處理完。
+        logger.error(
+          `[ecpay-expire-job] 補結算失敗，需人工處理！session=${session.id}｜` +
+            `MerchantTradeNo=${merchantTradeNo}｜${describeError(error)}`
+        )
+        skippedCount++
+      }
 
-      reconciledCount++
       continue
     }
 
@@ -226,7 +198,7 @@ export default async function expireEcpayAsyncOrdersJob(container: MedusaContain
 
   logger.info(
     `[ecpay-expire-job] 本輪執行完畢：掃描=${sessions.length}｜過期候選=${expiredCount}｜` +
-      `已取消=${canceledCount}｜補跑授權（回呼遺失)=${reconciledCount}｜略過=${skippedCount}`
+      `已取消=${canceledCount}｜補結算（回呼遺失）=${reconciledCount}｜略過=${skippedCount}`
   )
 }
 
