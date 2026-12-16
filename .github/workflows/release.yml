@@ -478,6 +478,16 @@ jobs:
                 tag -a "$name" "$SHA" -F -
           git push origin "refs/tags/$name"
           echo "- Production version: \`$name\`" >> "$GITHUB_STEP_SUMMARY"
+          # Keep only the 2 newest tags of this Medusa version: the live one and the one to roll back to.
+          # Tags of other Medusa versions are never touched. Names start with the date, so refname order is time order.
+          old=$(git tag --list "prod-*-medusa-$version" --sort=-refname | tail -n +3)
+          for tag in $old; do
+            if git push origin --delete "refs/tags/$tag"; then
+              echo "- Removed old production tag: \`$tag\` (\`$(git rev-parse --short=7 "$tag^{commit}")\`)" >> "$GITHUB_STEP_SUMMARY"
+            else
+              echo "::warning::Could not delete the old production tag $tag; it is left in place."
+            fi
+          done
 
       - name: Create GitHub App token (for the final status)
         id: app2
