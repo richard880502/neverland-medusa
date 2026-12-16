@@ -11,7 +11,7 @@ import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 import { NEVERLAND_SETTINGS } from "../../neverland-settings"
 import type NeverlandSettingsModuleService from "../../neverland-settings/service"
 import type { QueryTradeInfoOptions } from "./query-trade-info"
-import { describeError } from "../../lib/describe-error"
+import { describeError } from "../../../lib/describe-error"
 
 export async function loadEcpayQueryOptions(
   container: MedusaContainer

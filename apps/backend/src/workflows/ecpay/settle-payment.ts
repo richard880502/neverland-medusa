@@ -21,7 +21,7 @@ import { getPaymentIdForSessionWorkflow } from "./get-payment-id-for-session"
 import { recordEcpayPaymentResultWorkflow } from "./record-payment-result"
 import { syncOrderToErpWorkflow } from "../neverland-erp-sync/sync-order-to-erp"
 import { sendOrderConfirmationWorkflow } from "../send-order-confirmation"
-import { describeError } from "../lib/describe-error"
+import { describeError } from "../../lib/describe-error"
 
 export type SettleEcpayPaymentInput = {
   sessionId: string
@@ -53,7 +53,7 @@ export async function settleEcpayPayment(
   const logger = container.resolve<Logger>(ContainerRegistrationKeys.LOGGER)
   const query =
     container.resolve<RemoteQueryFunction>(ContainerRegistrationKeys.QUERY)
-  const locking = container.resolve<ILockingModuleService>(Modules.LOCKING)
+  const locking = container.resolve<ILockingModule>(Modules.LOCKING)
 
   return await locking.execute(
     `ecpay-settle:${input.sessionId}`,
