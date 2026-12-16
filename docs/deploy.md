@@ -164,16 +164,43 @@ Medusa 升級時照以下步驟手動做：
 
    升級到 2.24 後，`required_quantity` 的 `data_type` 預期是 `numeric`。
 
+## 正式站版本（tag）
+
+每個真的上線過的版本都有一個 tag，名稱是 `prod-<台灣日期>-<時間>-medusa-<版本>`：
+
+| tag | 說明 |
+|---|---|
+| `prod-20261215-1454-medusa-2.18.0` | 升級到 2.24 之前的最後一版 |
+| `prod-20261215-1836-medusa-2.24.0` | 升級到 2.24（PR #71） |
+
+之後的版本由 `release.yml` 在 Coolify 部署成功後自動加上，不用手動打。只改文件或 workflow、沒有部署任何 app 的合併不會有 tag。推 tag 不會觸發部署。
+
+看全部版本（最新的在最上面）：
+
+```bash
+git fetch --tags && git tag --list 'prod-*' --sort=-refname -n1
+```
+
 ## 回滾
 
-- **最快：** 用 Coolify app 頁面的 Rollback。Coolify 會保留之前的本機映像。
-- **或把 `deploy` 分支移回舊 commit**，再到 Coolify 按 Redeploy：
+1. **選版本。** 用上面的指令找到要退回的 tag。
+2. **把 `deploy` 分支移到那個 tag**（把 `<tag>` 換成實際名稱，`^{commit}` 要保留）：
 
-  ```bash
-  git push --force origin <舊 commit sha>:refs/heads/deploy
-  ```
+   ```bash
+   git push --force origin '<tag>^{commit}:refs/heads/deploy'
+   ```
 
-  下次合併到 `main` 時，workflow 會再把 `deploy` 移到新的 commit。
+3. **到 Coolify 對三個 app 按 Redeploy**：`staging-medusa-api`、`staging-medusa-worker`、`staging-storefront`。映像已經在 GHCR，不用重新建置。
+4. **確認**首頁、商品頁、購物車和後台登入正常。
+
+只想退一個 app 時，也可以用 Coolify app 頁面的 Rollback。Coolify 會保留最近幾個版本的本機映像，但 API 和 worker 一定要退到同一版。
+
+**注意：**
+
+- **tag 只退程式，不退資料庫。** 訂單和會員資料會留在最新狀態。
+- **退回 2.18：** 先在 Coolify 停止 `staging-medusa-worker`，等 API 換好再啟動。2.23 換了背景工作佇列的版本，新舊不能同時處理同一個佇列。資料庫不用還原（2026-12-15 已用本機和正式站資料的副本演練過）。
+- **在正式站跑過 `--execute-all-links` 之後，就不能直接退回 2.18**，原因見上面「資料庫更新」。
+- 下次合併到 `main` 時，workflow 會再把 `deploy` 移到新的 commit。有問題的改動要先在 `main` 上 revert，否則會跟著再上線一次。
 
 ## 失敗時看哪裡
 
