@@ -3,14 +3,14 @@
 現況快照（2026-08-21，staging 環境）。細節異動快，若發現跟實際狀況不符，以
 Zeabur 後台／程式碼為準，並回頭更新這份文件。
 
-> **⚠️ 本文件大部分內容已過時（截至 2026-11-04）**：平台已經從 Zeabur 整組搬到
-> 自架 Coolify VPS（107.149.104.100，Coolify project `neverland`，
-> uuid `2gn5garhdictgjq0bv5zxfgz`），**正式站 neverland-shop.com 也已完成切換**
-> （plain WooCommerce，跟這個 repo 的 Medusa 橋接是 staging-only 的不同東西）；
-> staging 的 Medusa 後台現在在 `https://medusa.neverland-shop.com`，WordPress
-> 在 `https://staging.neverland-shop.com`。下面「平台」那張服務表、目錄結構裡
-> 「Zeabur 部署用的 Template YAML」都是舊的，還沒有人回頭整份重寫——需要的話
-> 之後另外處理，不要照抄這份文件的 Zeabur 細節。
+> **⚠️ 下面的內容是切換前的舊架構，只留作紀錄（2026-12-16 註記）。** 現況：
+>
+> - 正式站 `neverland-shop.com` 從 2026-12-11 起由這個 repo 的 Next.js 前台和 Medusa 後端
+>   服務，已經沒有 WordPress。後台在 `https://medusa.neverland-shop.com/app`。
+> - 全部跑在自架的 Coolify（主機 `104.233.167.117`，2026-12-15 換過 IP；project `neverland`，
+>   uuid `2gn5garhdictgjq0bv5zxfgz`），不再使用 Zeabur。Coolify 上的資源名稱仍是 `staging-*`，
+>   但它們就是正式站；測試站的資源是 `stg-*`。
+> - 部署、正式站版本和回滾方式見 [docs/deploy.md](./docs/deploy.md)。
 
 ## 平台
 
@@ -94,7 +94,7 @@ WordPress 前台**並行比對**，不是要立刻取代它——WordPress 服�
   `feature/nextjs-storefront-scaffold` 分支（PR #4 尚未合併到 main，合併後要
   把分支改回 main），Dockerfile 用 `/Dockerfile.storefront`，對外埠 8000，目前
   只有 Coolify 自動產生的臨時網址
-  `http://kznznicu2jtdgtzxqprjrsbm.107.149.104.100.sslip.io`（還沒配正式
+  `http://kznznicu2jtdgtzxqprjrsbm.<主機 IP>.sslip.io`（還沒配正式
   子網域），現有 `staging-wordpress`/`staging-medusa-api` 完全沒動。部署後
   實際 curl 驗證過首頁與商品頁都是 200、真實商品資料正常顯示。
 - 還沒做：跟正式站逐頁視覺比對、商品頁以外頁面套用 Tailwind token 化的

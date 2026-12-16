@@ -386,6 +386,7 @@ jobs:
               "$COOLIFY_URL/api/v1/$1"
           }
           fail=0
+          finished=0
           last_log=""
           pushed_epoch=0
           if [ -n "${PUSHED_AT:-}" ]; then
@@ -445,14 +446,38 @@ jobs:
             path=$(api "deployments/$dep" | jq -r '.deployment_url // empty' || true)
             [ -n "$path" ] && last_log="${COOLIFY_URL}${path}" && echo "Coolify log: $last_log"
             echo "- $name: **$status** (deployment \`$dep\`, commit \`${SHA:0:7}\`)" >> "$GITHUB_STEP_SUMMARY"
-            if [ "$status" != "finished" ]; then
+            if [ "$status" = "finished" ]; then
+              finished=$((finished + 1))
+            else
               echo "::error::$name deployment ended as '$status'"
               fail=1
             fi
             echo "::endgroup::"
           done
           echo "log_url=$last_log" >> "$GITHUB_OUTPUT"
+          echo "finished=$finished" >> "$GITHUB_OUTPUT"
           exit $fail
+
+      # Gives every version that really went live a readable name, so a rollback does not start with
+      # hunting for a commit SHA (docs/deploy.md, "回滾"). Pushing a tag starts no workflow and no
+      # Coolify deployment. The site is already live here, so a failed tag must not turn the release red.
+      - name: Tag this commit as a production version
+        if: env.TARGET == 'production' && steps.wait.outputs.finished > 0
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          existing=$(git tag --list 'prod-*' --points-at "$SHA" | head -n 1)
+          if [ -n "$existing" ]; then
+            echo "Already tagged: $existing"
+            exit 0
+          fi
+          version=$(jq -r '.dependencies["@medusajs/medusa"]' apps/backend/package.json | tr -cd '0-9A-Za-z.-')
+          name="prod-$(TZ=Asia/Taipei date +%Y%m%d-%H%M)-medusa-$version"
+          git log -1 --format=%B "$SHA" \
+            | git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+                tag -a "$name" "$SHA" -F -
+          git push origin "refs/tags/$name"
+          echo "- Production version: \`$name\`" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Create GitHub App token (for the final status)
         id: app2
