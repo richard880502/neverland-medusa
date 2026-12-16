@@ -43,6 +43,8 @@ export const sendCvsArrivedEmailWorkflow = createWorkflow(
 
       return {
         order,
+        // 重建物流單會有新的寄貨編號，那是另一封信
+        emailKey: `cvs-arrived:${order.id}:${data.cvsPaymentNo ?? ""}`,
         orderCode,
         customerName: customerName || null,
         trackingNumbers: data.cvsPaymentNo ? [data.cvsPaymentNo] : [],
@@ -59,6 +61,9 @@ export const sendCvsArrivedEmailWorkflow = createWorkflow(
             to: emailData.order.email!,
             channel: "email",
             template: "order-shipped",
+            idempotency_key: emailData.emailKey,
+            resource_id: emailData.order.id,
+            resource_type: "order",
             data: {
               orderCode: emailData.orderCode,
               customerName: emailData.customerName,

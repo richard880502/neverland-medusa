@@ -27,6 +27,7 @@ const orderId = "order_example"
 const orderCode = "NL20261210-ABC234"
 const createNotifications = jest.fn()
 const warn = jest.fn()
+const error = jest.fn()
 const graph = jest.fn()
 const listPaymentSessions = jest.fn()
 
@@ -34,7 +35,7 @@ const dependencies = {
   [Modules.NOTIFICATION]: { createNotifications },
   [Modules.PAYMENT]: { listPaymentSessions },
   [ContainerRegistrationKeys.QUERY]: { graph },
-  [ContainerRegistrationKeys.LOGGER]: { warn },
+  [ContainerRegistrationKeys.LOGGER]: { warn, error },
 }
 
 const args = {
@@ -87,4 +88,23 @@ it("continues to send emails if creating the feed notification fails", async () 
     input: { id: orderId, isAwaitingPayment: false },
   })
   expect(mockConfirmationEmail).toHaveBeenCalledWith({ input: { id: orderId } })
+})
+
+it("sends the customer email before the admin alert", async () => {
+  await orderPlacedHandler(args)
+
+  expect(mockConfirmationEmail.mock.invocationCallOrder[0]).toBeLessThan(
+    mockAdminEmail.mock.invocationCallOrder[0]
+  )
+})
+
+it("still alerts the admin when the customer email cannot be recorded", async () => {
+  mockConfirmationEmail.mockRejectedValue(new Error("Database unavailable"))
+
+  await orderPlacedHandler(args)
+
+  expect(error).toHaveBeenCalledWith(
+    expect.stringContaining("Database unavailable")
+  )
+  expect(mockAdminEmail).toHaveBeenCalledTimes(1)
 })

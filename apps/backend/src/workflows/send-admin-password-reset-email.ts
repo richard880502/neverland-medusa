@@ -8,6 +8,7 @@
  * 而不是共用同一個。
  */
 
+import { emailKeyFromToken } from "../lib/email-key"
 import {
   createWorkflow,
   transform,
@@ -30,11 +31,16 @@ export const sendAdminPasswordResetEmailWorkflow = createWorkflow(
       )}`
     })
 
+    const emailKey = transform({ token }, (data) =>
+      emailKeyFromToken("admin-reset-password", data.token)
+    )
+
     const notification = sendNotificationStep([
       {
         to: email,
         channel: "email",
         template: "admin-reset-password",
+        idempotency_key: emailKey,
         data: { resetUrl },
       },
     ])

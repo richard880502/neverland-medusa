@@ -101,6 +101,7 @@ export const sendOrderConfirmationWorkflow = createWorkflow(
 
       return {
         order,
+        emailKey: `order-placed:${order.id}`,
         trackOrderUrl: order.email
           ? buildTrackOrderLink(orderCode, order.email)
           : "",
@@ -114,6 +115,9 @@ export const sendOrderConfirmationWorkflow = createWorkflow(
             to: emailData.order.email!,
             channel: "email",
             template: "order-placed",
+            idempotency_key: emailData.emailKey,
+            resource_id: emailData.order.id,
+            resource_type: "order",
             data: {
               order: emailData.order,
               trackOrderUrl: emailData.trackOrderUrl,

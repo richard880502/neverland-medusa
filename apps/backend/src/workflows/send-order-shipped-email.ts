@@ -106,6 +106,11 @@ export const sendOrderShippedEmailWorkflow = createWorkflow(
       }
     })
 
+    const emailKey = transform(
+      { fulfillmentId },
+      (data) => `order-shipped:${data.fulfillmentId}`
+    )
+
     const notification = when(
       { emailData },
       (data) => !!data.emailData.order && !!data.emailData.order.email
@@ -116,6 +121,9 @@ export const sendOrderShippedEmailWorkflow = createWorkflow(
             to: emailData.order!.email!,
             channel: "email",
             template: "order-shipped",
+            idempotency_key: emailKey,
+            resource_id: emailData.order!.id,
+            resource_type: "order",
             data: {
               orderCode: emailData.orderCode,
               customerName: emailData.customerName,

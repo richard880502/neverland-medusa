@@ -19,6 +19,7 @@ import {
   createStep,
   createWorkflow,
   StepResponse,
+  transform,
   when,
   WorkflowResponse,
 } from "@medusajs/framework/workflows-sdk"
@@ -98,6 +99,8 @@ export const sendAwaitPaymentEmailWorkflow = createWorkflow(
 
     const paymentInfo = getEcpayPaymentInfoForOrderStep({ orderId: id })
 
+    const emailKey = transform({ id }, (data) => `await-payment:${data.id}`)
+
     const notification = when(
       { orders, paymentInfo },
       (data) => !!data.orders[0].email && !!data.paymentInfo
@@ -107,6 +110,9 @@ export const sendAwaitPaymentEmailWorkflow = createWorkflow(
           to: orders[0].email!,
           channel: "email",
           template: "await-payment",
+          idempotency_key: emailKey,
+          resource_id: orders[0].id,
+          resource_type: "order",
           data: {
             order: orders[0],
             paymentInfo,

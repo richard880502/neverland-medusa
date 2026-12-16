@@ -57,6 +57,7 @@ TTL 的 key，滿了拒絕寫入而不是默默丟工作）。
   選店 UI，還沒有真正走過這條路）。
 - **通知信**：統一走 `neverland-notification` 模組（Resend 或 SMTP
   二選一），涵蓋訂單確認/待付款/忘記密碼/Email 驗證/庫存警示。
+  寄不出去會自動補寄，見 `docs/customer-emails.md`。
 - **訂單編號**：對外顯示（信件、確認頁、會員訂單列表）一律用
   `metadata.order_code`（「日期 + 隨機碼」格式，不依序、猜不到規律）；
   Medusa 內建的 `display_id`（資料庫自增序列）只留後台內部看，不對外

@@ -11,6 +11,7 @@
  */
 
 import { buildPasswordResetLink } from "../lib/customer-links"
+import { emailKeyFromToken } from "../lib/email-key"
 import {
   createWorkflow,
   transform,
@@ -36,11 +37,16 @@ export const sendPasswordResetEmailWorkflow = createWorkflow(
       return buildPasswordResetLink(data.token)
     })
 
+    const emailKey = transform({ token }, (data) =>
+      emailKeyFromToken("reset-password", data.token)
+    )
+
     const notification = sendNotificationStep([
       {
         to: email,
         channel: "email",
         template: "reset-password",
+        idempotency_key: emailKey,
         data: { resetUrl },
       },
     ])

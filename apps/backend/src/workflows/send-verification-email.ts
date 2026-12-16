@@ -9,6 +9,7 @@
  */
 
 import { buildVerifyEmailLink } from "../lib/customer-links"
+import { emailKeyFromToken } from "../lib/email-key"
 import {
   createWorkflow,
   transform,
@@ -31,11 +32,16 @@ export const sendVerificationEmailWorkflow = createWorkflow(
       return buildVerifyEmailLink(data.code)
     })
 
+    const emailKey = transform({ code }, (data) =>
+      emailKeyFromToken("verify-email", data.code)
+    )
+
     const notification = sendNotificationStep([
       {
         to: email,
         channel: "email",
         template: "verify-email",
+        idempotency_key: emailKey,
         data: { verifyUrl },
       },
     ])

@@ -30,7 +30,6 @@ import type {
   ProviderSendNotificationDTO,
   ProviderSendNotificationResultsDTO,
 } from "@medusajs/framework/types"
-import { Resend } from "resend"
 import nodemailer, { type Transporter } from "nodemailer"
 import { render } from "@react-email/components"
 
@@ -43,6 +42,11 @@ import { resetPasswordEmail } from "./emails/reset-password"
 import { stockAlertEmail } from "./emails/stock-alert"
 import { verifyEmail } from "./emails/verify-email"
 import { getNotificationRuntimeConfig } from "./lib/runtime-config"
+import {
+  SMTP_TIMEOUTS,
+  sendWithResend,
+  type OutgoingEmail,
+} from "./lib/send-email"
 
 export interface NeverlandNotificationOptions {
   provider?: "resend" | "smtp"
@@ -50,6 +54,9 @@ export interface NeverlandNotificationOptions {
   from_email?: string
   reply_to?: string
   resend_api_key?: string
+  /** 只有測試或演練斷線時才需要改，平常留空 */
+  resend_api_url?: string
+  resend_smtp_url?: string
   smtp_host?: string
   smtp_port?: string
   smtp_secure?: string
@@ -124,7 +131,6 @@ class NeverlandNotificationProviderService extends AbstractNotificationProviderS
 
   private options: NeverlandNotificationOptions
   private logger: Logger
-  private resendClientCache: { apiKey: string; client: Resend } | null = null
   private smtpTransporterCache: { key: string; transporter: Transporter } | null = null
 
   constructor({ logger }: InjectedDependencies, options: NeverlandNotificationOptions) {
@@ -174,15 +180,6 @@ class NeverlandNotificationProviderService extends AbstractNotificationProviderS
     }
   }
 
-  private getResendClient(apiKey: string): Resend {
-    if (this.resendClientCache?.apiKey === apiKey) {
-      return this.resendClientCache.client
-    }
-    const client = new Resend(apiKey)
-    this.resendClientCache = { apiKey, client }
-    return client
-  }
-
   /**
    * Transporter 快取用 host/port/user/password 組出的 key，設定一改（例如
    * 後台切換 SMTP 帳號）就會建立新的 transporter，不會沿用舊連線設定。
@@ -201,52 +198,84 @@ class NeverlandNotificationProviderService extends AbstractNotificationProviderS
         user: config.smtpUser,
         pass: config.smtpPassword,
       },
+      ...SMTP_TIMEOUTS,
     })
 
     this.smtpTransporterCache = { key, transporter }
     return transporter
   }
 
+  /**
+   * 寄不出去一律 throw：Medusa 只有在 provider 丟出錯誤時才會把這封信記成
+   * failure，補寄排程（jobs/retry-failed-emails.ts）靠這個狀態找信。以前回傳
+   * 空物件，失敗的信全部被記成 success。錯誤不會影響訂單流程，
+   * workflows/steps/send-notification.ts 會接住。
+   */
   async send(
     notification: ProviderSendNotificationDTO
   ): Promise<ProviderSendNotificationResultsDTO> {
     const template = templates[notification.template ?? ""]
 
     if (!template) {
-      this.logger.error(
+      throw new MedusaError(
+        MedusaError.Types.INVALID_DATA,
         `[neverland-notification] 找不到範本：${notification.template}`
       )
-      return {}
     }
 
     const config = this.resolveConfig()
 
     if (!config.fromEmail) {
-      this.logger.error(
+      throw new MedusaError(
+        MedusaError.Types.INVALID_DATA,
         "[neverland-notification] 缺少寄件地址（from_email）。請到後台「訂單通知信」設定頁填寫。"
       )
-      return {}
     }
 
-    // 先統一 render 成 HTML 字串：Resend SDK 可以直接吃 React 節點自己 render，
-    // 但 Nodemailer 只吃字串，統一先轉換讓兩條寄信路徑共用同一份渲染結果，
-    // 保證不管後台選哪一種寄信方式，客人收到的信件內容都完全一致。
-    const html = await render(template(notification.data))
-    const subject = this.getSubject(notification.template ?? "", notification.data)
+    // 補寄時的資料是從資料庫讀回來的 JSON，第一次寄也先轉成一樣的格式，兩次的
+    // 信件內容才會完全相同——Resend 對同一個 key 但內容不同的信會直接拒絕。
+    const data = JSON.parse(JSON.stringify(notification.data ?? {}))
 
-    try {
-      if (config.provider === "smtp") {
-        return await this.sendViaSmtp(notification.to, subject, html, config)
-      }
-      return await this.sendViaResend(notification.to, subject, html, config)
-    } catch (error) {
-      this.logger.error(
-        `[neverland-notification] 寄信失敗（${config.provider}）：${
-          error instanceof Error ? error.message : String(error)
-        }`
+    // Medusa 傳進來的是整筆紀錄，但型別沒有列出這兩個欄位
+    const { id, idempotency_key } = notification as {
+      id?: string
+      idempotency_key?: string | null
+    }
+
+    const email: OutgoingEmail = {
+      from: config.fromHeader,
+      to: notification.to,
+      subject: this.getSubject(notification.template ?? "", data),
+      // 先統一 render 成 HTML 字串，不管後台選哪一種寄信方式，客人收到的內容
+      // 都完全一致。
+      html: await render(template(data)),
+      replyTo: config.replyTo,
+      idempotencyKey: idempotency_key ?? id,
+    }
+
+    if (config.provider === "smtp") {
+      return this.sendViaSmtp(email, config)
+    }
+
+    if (!config.resendApiKey) {
+      throw new MedusaError(
+        MedusaError.Types.INVALID_DATA,
+        "寄信方式選了 Resend，但缺少 Resend API Key。請到後台「訂單通知信」設定頁填寫。"
       )
-      return {}
     }
+
+    return sendWithResend(
+      email,
+      {
+        apiKey: config.resendApiKey,
+        apiUrl: this.options.resend_api_url,
+        smtpUrl: this.options.resend_smtp_url,
+      },
+      (reason) =>
+        this.logger.warn(
+          `[neverland-notification] 連不上 Resend API（${reason}），改走 SMTP 寄送 ${id}`
+        )
+    )
   }
 
   private getSubject(template: string, data: unknown): string {
@@ -298,43 +327,8 @@ class NeverlandNotificationProviderService extends AbstractNotificationProviderS
     }
   }
 
-  private async sendViaResend(
-    to: string,
-    subject: string,
-    html: string,
-    config: ResolvedConfig
-  ): Promise<ProviderSendNotificationResultsDTO> {
-    if (!config.resendApiKey) {
-      throw new MedusaError(
-        MedusaError.Types.INVALID_DATA,
-        "寄信方式選了 Resend，但缺少 Resend API Key。請到後台「訂單通知信」設定頁填寫。"
-      )
-    }
-
-    const client = this.getResendClient(config.resendApiKey)
-
-    const { data, error } = await client.emails.send({
-      from: config.fromHeader,
-      to: [to],
-      subject,
-      html,
-      ...(config.replyTo ? { replyTo: config.replyTo } : {}),
-    })
-
-    if (error || !data) {
-      throw new MedusaError(
-        MedusaError.Types.UNEXPECTED_STATE,
-        error?.message ?? "Resend 回應沒有內容"
-      )
-    }
-
-    return { id: data.id }
-  }
-
   private async sendViaSmtp(
-    to: string,
-    subject: string,
-    html: string,
+    email: OutgoingEmail,
     config: ResolvedConfig
   ): Promise<ProviderSendNotificationResultsDTO> {
     if (!config.smtpHost || !config.smtpPort || !config.smtpUser || !config.smtpPassword) {
@@ -347,11 +341,11 @@ class NeverlandNotificationProviderService extends AbstractNotificationProviderS
     const transporter = this.getSmtpTransporter(config)
 
     const info = await transporter.sendMail({
-      from: config.fromHeader,
-      to,
-      subject,
-      html,
-      ...(config.replyTo ? { replyTo: config.replyTo } : {}),
+      from: email.from,
+      to: email.to,
+      subject: email.subject,
+      html: email.html,
+      ...(email.replyTo ? { replyTo: email.replyTo } : {}),
     })
 
     return { id: info.messageId }

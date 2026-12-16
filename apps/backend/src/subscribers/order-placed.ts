@@ -100,36 +100,39 @@ export default async function orderPlacedHandler({
   const isAwaitingPayment =
     resolvePaymentSessionStatus(sessionData) === "pending_authorization"
 
-  // 管理員內部通知——跟下面寄給客人的信完全獨立（見
-  // workflows/notify-admin-of-new-order.ts 的說明），失敗或沒設定都不該
-  // 讓客人那封訂單信跟著出問題，所以包一層 try/catch，只記 log。
+  const logger = container.resolve<Logger>(ContainerRegistrationKeys.LOGGER)
+
+  // 客人的信先寄，管理員通知最後：後者走另一台 SMTP，連不上時要等到逾時，
+  // 不該讓客人跟著等。兩者互不影響，其中一個失敗另一個照寄。
+  try {
+    if (isAwaitingPayment) {
+      await sendAwaitPaymentEmailWorkflow(container).run({
+        input: { id: data.id },
+      })
+    } else {
+      await sendOrderConfirmationWorkflow(container).run({
+        input: { id: data.id },
+      })
+    }
+  } catch (error) {
+    logger.error(
+      `[order-placed] 客人的訂單信沒有寄出，也沒有留下可補寄的紀錄（order ${data.id}）：${
+        error instanceof Error ? error.message : String(error)
+      }`
+    )
+  }
+
   try {
     await notifyAdminOfNewOrderWorkflow(container).run({
       input: { id: data.id, isAwaitingPayment },
     })
   } catch (error) {
-    const logger = container.resolve<Logger>(ContainerRegistrationKeys.LOGGER)
     logger.warn(
       `[notify-admin-of-new-order] 新訂單管理員通知失敗（order ${data.id}）：${
         error instanceof Error ? error.message : String(error)
       }`
     )
   }
-
-  if (isAwaitingPayment) {
-    await sendAwaitPaymentEmailWorkflow(container).run({
-      input: {
-        id: data.id,
-      },
-    })
-    return
-  }
-
-  await sendOrderConfirmationWorkflow(container).run({
-    input: {
-      id: data.id,
-    },
-  })
 }
 
 export const config: SubscriberConfig = {
