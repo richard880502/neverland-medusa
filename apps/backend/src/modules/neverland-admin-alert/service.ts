@@ -13,8 +13,10 @@
  * 跟 neverland-notification/service.ts 一致，這裡不重複贅述。
  */
 
-import { AbstractNotificationProviderService } from "@medusajs/framework/utils"
-import type { Logger } from "@medusajs/framework/types"
+import {
+  AbstractNotificationProviderService,
+  MedusaError,
+} from "@medusajs/framework/utils"
 import type {
   ProviderSendNotificationDTO,
   ProviderSendNotificationResultsDTO,
@@ -35,10 +37,6 @@ export interface NeverlandAdminAlertOptions {
   smtp_password?: string
 }
 
-type InjectedDependencies = {
-  logger: Logger
-}
-
 enum Templates {
   NEW_ORDER_ALERT = "new-order-alert",
 }
@@ -56,13 +54,11 @@ class NeverlandAdminAlertProviderService extends AbstractNotificationProviderSer
   static identifier = "neverland-admin-alert"
 
   private options: NeverlandAdminAlertOptions
-  private logger: Logger
   private smtpTransporterCache: { key: string; transporter: Transporter } | null = null
 
-  constructor({ logger }: InjectedDependencies, options: NeverlandAdminAlertOptions) {
+  constructor(_: unknown, options: NeverlandAdminAlertOptions) {
     super()
     this.options = options
-    this.logger = logger
   }
 
   /**
@@ -106,6 +102,9 @@ class NeverlandAdminAlertProviderService extends AbstractNotificationProviderSer
         user: config.smtpUser,
         pass: config.smtpPassword,
       },
+      connectionTimeout: 10_000,
+      greetingTimeout: 10_000,
+      socketTimeout: 15_000,
     })
 
     this.smtpTransporterCache = { key, transporter }
@@ -116,10 +115,10 @@ class NeverlandAdminAlertProviderService extends AbstractNotificationProviderSer
     notification: ProviderSendNotificationDTO
   ): Promise<ProviderSendNotificationResultsDTO> {
     if (notification.template !== Templates.NEW_ORDER_ALERT) {
-      this.logger.error(
+      throw new MedusaError(
+        MedusaError.Types.INVALID_DATA,
         `[neverland-admin-alert] 找不到範本：${notification.template}`
       )
-      return {}
     }
 
     const config = this.resolveConfig()
@@ -131,31 +130,25 @@ class NeverlandAdminAlertProviderService extends AbstractNotificationProviderSer
     }
 
     if (!config.fromHeader || !config.smtpPort || !config.smtpUser || !config.smtpPassword) {
-      this.logger.warn(
-        "[neverland-admin-alert] SMTP 主機已填但其他欄位（寄件地址／連接埠／帳號／密碼）不完整，略過本次通知。請至後台「新訂單管理員通知」設定頁補齊。"
+      throw new MedusaError(
+        MedusaError.Types.INVALID_DATA,
+        "[neverland-admin-alert] SMTP 主機已填但其他欄位（寄件地址／連接埠／帳號／密碼）不完整。請至後台「新訂單管理員通知」設定頁補齊。"
       )
-      return {}
     }
 
     const html = await render(newOrderAlertEmail(notification.data as never))
 
-    try {
-      const transporter = this.getSmtpTransporter(config)
-      const info = await transporter.sendMail({
-        from: config.fromHeader,
-        to: notification.to,
-        subject: `新訂單通知 #${(notification.data as { orderCode?: string })?.orderCode ?? ""}`,
-        html,
-      })
-      return { id: info.messageId }
-    } catch (error) {
-      this.logger.error(
-        `[neverland-admin-alert] 寄信失敗：${
-          error instanceof Error ? error.message : String(error)
-        }`
-      )
-      return {}
-    }
+    // 寄不出去就讓錯誤往外丟，Medusa 才會把這筆記成 failure；
+    // subscribers/order-placed.ts 會接住，不影響訂單。
+    const transporter = this.getSmtpTransporter(config)
+    const info = await transporter.sendMail({
+      from: config.fromHeader,
+      to: notification.to,
+      subject: `新訂單通知 #${(notification.data as { orderCode?: string })?.orderCode ?? ""}`,
+      html,
+    })
+
+    return { id: info.messageId }
   }
 }
 

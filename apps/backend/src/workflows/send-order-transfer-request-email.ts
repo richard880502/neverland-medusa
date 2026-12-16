@@ -60,7 +60,7 @@ export const sendOrderTransferRequestEmailWorkflow = createWorkflow(
       filters: { id },
     }).config({ name: "order-query" })
 
-    const emailData = transform({ orderChanges, orders, id }, (data) => {
+    const emailData = transform({ orderChanges, orders, id, order_change_id }, (data) => {
       const orderChange = (data.orderChanges[0] ?? null) as TransferOrderChange | null
       const transferAction = orderChange?.actions.find(
         (action) => action.action === ChangeActionType.TRANSFER_CUSTOMER
@@ -74,6 +74,7 @@ export const sendOrderTransferRequestEmailWorkflow = createWorkflow(
         data.id
 
       return {
+        emailKey: `order-transfer:${data.order_change_id}`,
         to: originalEmail,
         orderCode,
         acceptUrl: token
@@ -91,6 +92,9 @@ export const sendOrderTransferRequestEmailWorkflow = createWorkflow(
           to: emailData.to!,
           channel: "email",
           template: "order-transfer-request",
+          idempotency_key: emailData.emailKey,
+          resource_id: id,
+          resource_type: "order",
           data: {
             orderCode: emailData.orderCode,
             acceptUrl: emailData.acceptUrl,

@@ -240,6 +240,9 @@ module.exports = defineConfig({
               from_email: process.env.NOTIFICATION_FROM_EMAIL,
               reply_to: process.env.NOTIFICATION_REPLY_TO,
               resend_api_key: process.env.RESEND_API_KEY,
+              // 只有測試或演練斷線時才設定，留空就是 Resend 的正式位址
+              resend_api_url: process.env.RESEND_API_URL || undefined,
+              resend_smtp_url: process.env.RESEND_SMTP_URL || undefined,
               smtp_host: process.env.SMTP_HOST,
               smtp_port: process.env.SMTP_PORT,
               smtp_secure: process.env.SMTP_SECURE,

@@ -26,6 +26,9 @@ export const TEST_ENV: Record<string, string> = {
   // 留空，讓開發者自己的 .env 永遠無法真的寄信或打 ERP
   NOTIFICATION_PROVIDER: "",
   RESEND_API_KEY: "",
+  // 指向本機，寄信測試才不會碰到真的 Resend
+  RESEND_API_URL: "http://127.0.0.1:45871",
+  RESEND_SMTP_URL: "smtp://127.0.0.1:45872",
   SMTP_HOST: "",
   SMTP_USER: "",
   SMTP_PASSWORD: "",
