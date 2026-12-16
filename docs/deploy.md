@@ -171,9 +171,10 @@ Medusa 升級時照以下步驟手動做：
 | tag | 說明 |
 |---|---|
 | `prod-20261215-1454-medusa-2.18.0` | 升級到 2.24 之前的最後一版 |
-| `prod-20261215-1836-medusa-2.24.0` | 升級到 2.24（PR #71） |
 
 之後的版本由 `release.yml` 在 Coolify 部署成功後自動加上，不用手動打。只改文件或 workflow、沒有部署任何 app 的合併不會有 tag。推 tag 不會觸發部署。
+
+同一個 Medusa 版本只保留最新 2 個 tag（目前上線的，和退回用的上一版），部署成功後會自動刪掉更舊的；其他 Medusa 版本的 tag 不會動。刪 tag 不會刪程式：被刪的 tag 和 commit 編號會寫在那次 Release 的執行摘要，需要時仍可用 commit 編號退回。
 
 看全部版本（最新的在最上面）：
 
@@ -189,6 +190,8 @@ git fetch --tags && git tag --list 'prod-*' --sort=-refname -n1
    ```bash
    git push --force origin '<tag>^{commit}:refs/heads/deploy'
    ```
+
+   沒有 tag 的舊版本，把 `'<tag>^{commit}'` 換成完整的 commit 編號即可。
 
 3. **到 Coolify 對三個 app 按 Redeploy**：`staging-medusa-api`、`staging-medusa-worker`、`staging-storefront`。映像已經在 GHCR，不用重新建置。
 4. **確認**首頁、商品頁、購物車和後台登入正常。
