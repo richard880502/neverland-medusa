@@ -42,6 +42,7 @@ export default function ProductActions({
   const [options, setOptions] = useState<Record<string, string | undefined>>({})
   const [isUrlVariantApplied, setIsUrlVariantApplied] = useState(false)
   const [isAdding, setIsAdding] = useState(false)
+  const [addError, setAddError] = useState<string | null>(null)
   const countryCode = useParams().countryCode as string
 
   const selectedVariant = useMemo(() => {
@@ -57,6 +58,7 @@ export default function ProductActions({
 
   // 更新單一選項
   const setOptionValue = (optionId: string, value: string) => {
+    setAddError(null)
     setOptions((prev) => ({
       ...prev,
       [optionId]: value,
@@ -64,7 +66,10 @@ export default function ProductActions({
   }
 
   // 清除所有選項
-  const clearOptions = () => setOptions({})
+  const clearOptions = () => {
+    setAddError(null)
+    setOptions({})
+  }
 
   // 是否已選取任何選項
   const hasAnyOption = useMemo(
@@ -140,27 +145,38 @@ export default function ProductActions({
   const inView = useIntersection(actionsRef, "0px")
 
   // add the selected variant to the cart
-  const handleAddToCart = async () => {
-    if (!selectedVariant?.id) return null
+  const handleAddToCart = async (): Promise<boolean> => {
+    if (!selectedVariant?.id) return false
 
+    setAddError(null)
     setIsAdding(true)
 
-    await addToCart({
-      variantId: selectedVariant.id,
-      quantity: 1,
-      countryCode,
-    })
-    trackAddToCart(variantToTrackItem(product, selectedVariant, 1))
-    notifyCartUpdated()
+    try {
+      await addToCart({
+        variantId: selectedVariant.id,
+        quantity: 1,
+        countryCode,
+      })
+      trackAddToCart(variantToTrackItem(product, selectedVariant, 1))
+      notifyCartUpdated()
 
-    setIsAdding(false)
+      return true
+    } catch {
+      setAddError("加入購物車失敗，請稍後再試一次。")
+
+      return false
+    } finally {
+      setIsAdding(false)
+    }
   }
 
   // 加入購物車後前往結帳
   const handleBuyNow = async () => {
     if (!selectedVariant?.id) return
 
-    await handleAddToCart()
+    const added = await handleAddToCart()
+    if (!added) return
+
     router.push(`/${countryCode}/checkout?step=address`)
   }
 
@@ -267,6 +283,15 @@ export default function ProductActions({
             >
               立即結帳
             </Button>
+            {addError && (
+              <p
+                role="alert"
+                className="text-[13px] text-[#c0392b]"
+                data-testid="add-to-cart-error"
+              >
+                {addError}
+              </p>
+            )}
           </div>
         </form>
         <MobileActions
@@ -276,6 +301,7 @@ export default function ProductActions({
           updateOptions={setOptionValue}
           inStock={inStock}
           handleAddToCart={handleAddToCart}
+          addError={addError}
           isAdding={isAdding}
           show={!inView}
           optionsDisabled={!!disabled || isAdding}

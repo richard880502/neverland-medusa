@@ -2,6 +2,7 @@
 
 import { sdk } from "@lib/config"
 import medusaError from "@lib/util/medusa-error"
+import { FetchError } from "@medusajs/js-sdk"
 import { HttpTypes } from "@medusajs/types"
 import { revalidateTag } from "next/cache"
 import { redirect } from "next/navigation"
@@ -19,7 +20,7 @@ import { getLocale } from "./locale-actions"
 /**
  * Retrieves a cart by its ID. If no ID is provided, it will use the cart ID from the cookies.
  * @param cartId - optional - The ID of the cart to retrieve.
- * @returns The cart object if found, or null if not found.
+ * @returns The cart object if found, or null if not found or if the cart is already completed.
  */
 export async function retrieveCart(cartId?: string, fields?: string) {
   const id = cartId || (await getCartId())
@@ -48,8 +49,42 @@ export async function retrieveCart(cartId?: string, fields?: string) {
       next,
       cache: "force-cache",
     })
-    .then(({ cart }: { cart: HttpTypes.StoreCart }) => cart)
+    .then(({ cart }: { cart: HttpTypes.StoreCart }) =>
+      cart.completed_at ? null : cart
+    )
     .catch(() => null)
+}
+
+/**
+ * Reads the cart bypassing the cache: the cached copy can be up to 60 seconds
+ * old and miss that the backend already completed the cart. A 404 means the
+ * cart is gone and is treated as "no cart"; any other failure is rethrown so a
+ * network problem can't silently replace the shopper's cart with an empty one.
+ */
+async function retrieveOpenCart(cartId: string) {
+  const headers = {
+    ...(await getAuthHeaders()),
+  }
+
+  try {
+    const { cart } = await sdk.client.fetch<HttpTypes.StoreCartResponse>(
+      `/store/carts/${cartId}`,
+      {
+        method: "GET",
+        query: { fields: "id,region_id,completed_at" },
+        headers,
+        cache: "no-store",
+      }
+    )
+
+    return cart.completed_at ? null : cart
+  } catch (error) {
+    if (error instanceof FetchError && error.status === 404) {
+      return null
+    }
+
+    throw error
+  }
 }
 
 export async function getOrSetCart(countryCode: string) {
@@ -59,7 +94,11 @@ export async function getOrSetCart(countryCode: string) {
     throw new Error(`Region not found for country code: ${countryCode}`)
   }
 
-  let cart = await retrieveCart(undefined, "id,region_id")
+  const cartId = await getCartId()
+
+  let cart: HttpTypes.StoreCart | null = cartId
+    ? await retrieveOpenCart(cartId)
+    : null
 
   const headers = {
     ...(await getAuthHeaders()),

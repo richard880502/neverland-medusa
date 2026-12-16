@@ -17,7 +17,8 @@ type MobileActionsProps = {
   options: Record<string, string | undefined>
   updateOptions: (title: string, value: string) => void
   inStock?: boolean
-  handleAddToCart: () => void
+  handleAddToCart: () => void | Promise<unknown>
+  addError?: string | null
   isAdding?: boolean
   show: boolean
   optionsDisabled: boolean
@@ -30,6 +31,7 @@ const MobileActions: React.FC<MobileActionsProps> = ({
   updateOptions,
   inStock,
   handleAddToCart,
+  addError,
   isAdding,
   show,
   optionsDisabled,
@@ -132,6 +134,14 @@ const MobileActions: React.FC<MobileActionsProps> = ({
                   : "加入購物車"}
               </Button>
             </div>
+            {addError && (
+              <p
+                className="text-[13px] text-[#c0392b]"
+                data-testid="mobile-add-to-cart-error"
+              >
+                {addError}
+              </p>
+            )}
           </div>
         </Transition>
       </div>
