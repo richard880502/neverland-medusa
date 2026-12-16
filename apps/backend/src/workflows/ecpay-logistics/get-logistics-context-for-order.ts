@@ -30,6 +30,8 @@ export type LogisticsShippingAddress = {
 export type GetLogisticsContextForOrderResult = {
   /** 這筆訂單已經建過物流單時的 id；有值代表其餘欄位都不會查，呼叫端應直接視為冪等略過 */
   alreadyCreatedId: string | null
+  /** 訂單已取消，不該再建物流單 */
+  orderCanceled: boolean
   /** 選店資料；null 代表這不是超商取貨訂單（例如郵局宅配），呼叫端應靜默略過 */
   storeSelection: StoreSelection | null
   /** 見 LogisticsOrderContext.shippingSubType（resolve-order-input.ts） */
@@ -81,6 +83,7 @@ const getLogisticsContextForOrderStep = createStep(
     if (existing.length) {
       return new StepResponse<GetLogisticsContextForOrderResult>({
         alreadyCreatedId: existing[0].id,
+        orderCanceled: false,
         storeSelection: null,
         email: null,
         total: null,
@@ -90,7 +93,7 @@ const getLogisticsContextForOrderStep = createStep(
 
     const orderModule = container.resolve<IOrderModuleService>(Modules.ORDER)
     const order = await orderModule.retrieveOrder(input.orderId, {
-      select: ["id", "email", "total", "metadata"],
+      select: ["id", "email", "total", "metadata", "canceled_at"],
       relations: ["shipping_address", "shipping_methods"],
     })
 
@@ -112,6 +115,7 @@ const getLogisticsContextForOrderStep = createStep(
 
     return new StepResponse<GetLogisticsContextForOrderResult>({
       alreadyCreatedId: null,
+      orderCanceled: Boolean(order.canceled_at),
       storeSelection,
       shippingSubType,
       email: order.email ?? null,

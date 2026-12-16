@@ -398,6 +398,18 @@ describe("呼叫建單 API", () => {
     ).rejects.toThrow(/HTTP 500/)
   })
 
+  it("HTTP 500 但內容是 0|原因 時，當成綠界的明確拒絕", async () => {
+    const result = await requestCreateLogisticsOrder(
+      "stage",
+      { MerchantID: "2000933" },
+      { hashKey: HASH_KEY, hashIv: HASH_IV },
+      { fetchImpl: fakeFetch(500, "0|找不到訂單") }
+    )
+
+    expect(result.success).toBe(false)
+    expect(result.errorMessage).toBe("找不到訂單")
+  })
+
   it("連線失敗會包成可讀的錯誤", async () => {
     const failing = (async () => {
       throw new Error("ETIMEDOUT")
