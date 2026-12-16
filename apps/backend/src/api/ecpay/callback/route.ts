@@ -56,11 +56,8 @@
  * 要收運費，太早建（客人都還沒付款）會產生一張沒人付錢的物流單；所以要
  * 等到這裡——付款真的完成的這一刻——才是觸發建單的正確時機。
  *
- * 建單失敗（例如門市代碼超過 6 碼，見 ecpay-logistics/lib/sanitize.ts 的
- * RECEIVER_STORE_ID_MAX_LENGTH 說明）不影響付款本身，只記錄 error 讓人工
- * 事後處理——物流單一旦在綠界那邊建立就沒有補償機制（見
- * workflows/ecpay-logistics/create-logistics-order.ts 的說明），跟請款
- * 失敗是同一種容錯態度。
+ * 建單失敗不影響付款本身：連不到綠界會自動重試，被綠界拒絕則通知店家處理，
+ * 見 workflows/ecpay-logistics/create-logistics-for-order.ts。
  *
  * 我們把 PaymentInfoURL 也指向這個端點（見 lib/ecpay-aio.ts 的 buildCheckoutParams），
  * 由 parseCallback 依 RtnCode 分流。兩種通知都會驗 CheckMacValue，也都是冪等的。
@@ -82,15 +79,13 @@ import {
   processPaymentWorkflow,
 } from "@medusajs/medusa/core-flows"
 
-import { resolveLogisticsOrderInput } from "../../../modules/ecpay-logistics/lib/resolve-order-input"
 import {
   ECPAY_CALLBACK_ACK,
   parseCallback,
 } from "../../../modules/ecpay-payment/lib/ecpay-aio"
 import { NEVERLAND_SETTINGS } from "../../../modules/neverland-settings"
 import type NeverlandSettingsModuleService from "../../../modules/neverland-settings/service"
-import { createEcpayLogisticsOrderWorkflow } from "../../../workflows/ecpay-logistics/create-logistics-order"
-import { getEcpayLogisticsContextForOrderWorkflow } from "../../../workflows/ecpay-logistics/get-logistics-context-for-order"
+import { createLogisticsForOrderWorkflow } from "../../../workflows/ecpay-logistics/create-logistics-for-order"
 import { getOrderIdForSessionWorkflow } from "../../../workflows/ecpay/get-order-id-for-session"
 import { getPaymentIdForSessionWorkflow } from "../../../workflows/ecpay/get-payment-id-for-session"
 import { recordEcpayPaymentInfoWorkflow } from "../../../workflows/ecpay/record-payment-info"
@@ -397,65 +392,25 @@ async function captureEcpayPayment(
 }
 
 /**
- * 付款完成後，如果這筆訂單有超商取貨的選店資料，嘗試自動建立真實物流單。
+ * 付款完成後，如果這筆訂單是超商取貨，自動建立真實物流單。
  * 見檔頭「為什麼付款完成後還要嘗試建立真實物流單」的說明。
  *
- * 這裡每一步失敗都只記錄、不往外拋——建物流單失敗不該讓已經確認成功的
- * 付款回呼跟著回報失敗，物流單本來就需要能夠事後人工補建。
+ * 沒建成會留下紀錄並自動重試（見 create-logistics-for-order.ts），這裡不往外拋：
+ * 物流單的問題不該讓已經確認成功的付款回呼跟著回報失敗。
  */
 async function maybeCreateEcpayLogisticsOrder(
   scope: MedusaRequest["scope"],
   orderId: string,
-  logger: { info: (message: string) => void; error: (message: string) => void }
+  logger: { error: (message: string) => void }
 ): Promise<void> {
-  const { result: context } = await getEcpayLogisticsContextForOrderWorkflow(
-    scope
-  ).run({ input: { orderId } })
-
-  if (context.alreadyCreatedId) {
-    logger.info(
-      "[ecpay-logistics] 這筆訂單已經建過物流單（綠界重送回呼屬正常現象），略過：" +
-        `order=${orderId}｜logistics_order=${context.alreadyCreatedId}`
-    )
-    return
-  }
-
-  const resolved = resolveLogisticsOrderInput(context)
-
-  if (resolved.status === "not_applicable") {
-    // 不是超商取貨訂單（例如郵局宅配），靜默略過，不算錯誤、不用記 log。
-    return
-  }
-
-  if (resolved.status === "invalid") {
-    logger.error(
-      `[ecpay-logistics] 訂單無法自動建立物流單，需人工處理！order=${orderId}｜` +
-        `原因=${resolved.reason}`
-    )
-    return
-  }
-
   try {
-    const { result } = await createEcpayLogisticsOrderWorkflow(scope).run({
-      input: {
-        orderId,
-        // 不傳 isCollection：預設 false -> IsCollection "N"，不代收——
-        // Neverland 只有線上先付款，沒有貨到付款這種商業模式。
-        ...resolved.input,
-      },
+    await createLogisticsForOrderWorkflow(scope).run({
+      input: { orderId, trigger: "auto" },
     })
-
-    logger.info(
-      "[ecpay-logistics] 自動建立物流單成功：" +
-        `order=${orderId}｜物流子類型=${resolved.input.logisticsSubType}｜` +
-        `門市=${resolved.input.receiverStoreName ?? "-"}｜` +
-        `綠界物流交易編號=${result.allPayLogisticsId}`
-    )
   } catch (error) {
     logger.error(
-      "[ecpay-logistics] 自動建立物流單失敗，綠界端可能已產生孤兒物流單，需人工核對！" +
-        `order=${orderId}｜物流子類型=${resolved.input.logisticsSubType}｜` +
-        `門市=${resolved.input.receiverStoreName ?? "-"}｜錯誤=${describeError(error)}`
+      "[ecpay-logistics] 自動建立物流單時發生未預期錯誤，請到訂單頁手動建立！" +
+        `order=${orderId}｜錯誤=${describeError(error)}`
     )
   }
 }

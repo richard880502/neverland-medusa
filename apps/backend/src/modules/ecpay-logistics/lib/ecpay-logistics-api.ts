@@ -484,7 +484,8 @@ export async function requestCreateLogisticsOrder(
 
   const raw = await response.text()
 
-  if (!response.ok) {
+  // 綠界有些明確的拒絕（`0|原因`）會用 HTTP 500 回，那是答覆，不是故障
+  if (!response.ok && !raw.startsWith("0|")) {
     throw new MedusaError(
       MedusaError.Types.UNEXPECTED_STATE,
       `綠界建單 API 回應 HTTP ${response.status}：${raw.slice(0, 200)}`

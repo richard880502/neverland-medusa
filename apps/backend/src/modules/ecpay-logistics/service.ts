@@ -1,5 +1,6 @@
 import { MedusaService } from "@medusajs/framework/utils"
 
+import EcpayLogisticsAttempt from "./models/logistics-attempt"
 import EcpayLogisticsMapNonce from "./models/map-nonce"
 import EcpayLogisticsOrder from "./models/logistics-order"
 import EcpayLogisticsStatusLog from "./models/logistics-status-log"
@@ -68,6 +69,7 @@ class EcpayLogisticsModuleService extends MedusaService({
   EcpayLogisticsOrder,
   EcpayLogisticsStatusLog,
   EcpayLogisticsMapNonce,
+  EcpayLogisticsAttempt,
 }) {
   /** 發一組選店短碼（同時決定要送給綠界的 MerchantTradeNo） */
   async issueMapNonce(input: IssueMapNonceInput): Promise<IssuedMapNonce> {

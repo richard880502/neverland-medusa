@@ -52,6 +52,9 @@
  * 7-ELEVEN 店到店有取消 API，所以按鈕只在 UNIMARTC2C、還沒到店、還沒取消時
  * 出現；全家等其他超商只顯示一行說明。按下去先跳確認框，因為取消後寄貨編號
  * 就作廢、不能復原。
+ *
+ * 2026-12-16：沒有物流單時改顯示「建立物流單」，因為主機連不到綠界時自動
+ * 建單會失敗，需要看得到原因也能手動補建。
  */
 
 import { useState } from "react"
@@ -61,6 +64,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query"
 import type { AdminOrder, DetailWidgetProps } from "@medusajs/types"
 
 import { sdk } from "../lib/sdk"
+import { CreateLogisticsOrder } from "../components/create-logistics-order"
 
 interface EcpayLogisticsOrder {
   id: string
@@ -299,9 +303,12 @@ const OrderEcpayLogisticsWidget = ({ data: order }: DetailWidgetProps<AdminOrder
             </div>
           </div>
         ) : (
-          <Text size="small" className="text-ui-fg-subtle">
-            此訂單目前沒有超商取貨物流單。
-          </Text>
+          <CreateLogisticsOrder
+            orderId={order.id}
+            onCreated={() =>
+              queryClient.invalidateQueries({ queryKey })
+            }
+          />
         )}
       </div>
     </Container>
