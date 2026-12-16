@@ -9,6 +9,7 @@ import { calculateCheckMacValue } from "../../src/modules/ecpay-payment/lib/chec
 import { ECPAY_PAYMENT_ATTEMPTS } from "../../src/modules/ecpay-payment-attempts"
 import type EcpayPaymentAttemptsModuleService from "../../src/modules/ecpay-payment-attempts/service"
 import reconcileEcpayPaymentsJob from "../../src/jobs/reconcile-ecpay-payments"
+import { settleEcpayPayment } from "../../src/workflows/ecpay/settle-payment"
 import { TEST_ENV, outgoingRequests, stubOutgoing } from "../helpers/env"
 import { listOrders } from "../helpers/place-order"
 import {
@@ -361,5 +362,28 @@ httpSuite(({ api, getContainer }) => {
     expect(orders).toHaveLength(1)
     expect(captured(orders[0])).toEqual([600])
     expect(await attemptOf(no)).toMatchObject({ status: "settled" })
+  })
+
+  it("同一筆付款同時處理兩次：只有一次真的執行", async () => {
+    const session = await startPayment()
+    const input = {
+      sessionId: session.id,
+      merchantTradeNo: session.data.params.MerchantTradeNo,
+      ecpayTradeNo: "2412150000000001",
+      amount: 600,
+      rtnCode: "1",
+      rtnMsg: "交易成功",
+    }
+
+    const results = await Promise.all([
+      settleEcpayPayment(getContainer(), input),
+      settleEcpayPayment(getContainer(), input),
+    ])
+
+    expect(results.map((result) => result.alreadySettled).sort()).toEqual([
+      false,
+      true,
+    ])
+    expect(results[0].orderId).toBe(results[1].orderId)
   })
 })
