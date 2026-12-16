@@ -93,3 +93,19 @@ include another trusted source, pass
 - Retain the migration manifest and matching database backup through
   post-launch validation.
 - Monitor MinIO health, disk capacity, backup age, and public image HTTP errors.
+
+## 上傳圖片時的處理
+
+後台上傳的圖片存檔前會先轉檔和縮小，網站不保留原始大圖，**原檔請店家自己留著**。
+
+| 上傳的檔案 | 存下來的 |
+|---|---|
+| HEIC（iPhone 照片） | JPG；轉不出來會請使用者先轉好再上傳 |
+| JPG、不透明的 PNG 和 WebP | 長邊最多 2000 像素的 JPG，清掉拍攝資訊（可能含 GPS 位置） |
+| 有透明背景的圖、SVG、GIF、動圖、其他檔案 | 不變 |
+
+用 JPG 而不是 WebP，是因為訂單確認信會放商品圖，有些信箱不能顯示 WebP。
+
+要改尺寸或畫質，只改 `apps/backend/src/lib/compress-image.ts` 的 `IMAGE_LIMITS`；流程在
+`apps/backend/src/api/middlewares/prepare-image-uploads.ts`。只影響之後上傳的圖，也只處理後台的
+上傳；用 MCP 工具加的圖片不經過這裡。

@@ -13,6 +13,9 @@ export type CompressedImage = {
 const SUPPORTED_FORMATS: readonly string[] = ["jpeg", "png", "webp"]
 
 export async function compressImage(input: Buffer): Promise<CompressedImage | null> {
+  // sharp 遇到空檔會直接拋錯，不會走到下面的 catch
+  if (input.length === 0) return null
+
   // 格式只從位元組判斷，不看檔名，也不看上傳時宣告的 mimetype
   const metadata = await sharp(input)
     .metadata()

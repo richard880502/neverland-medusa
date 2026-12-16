@@ -16,31 +16,15 @@ const iphoneP3 = readFileSync(
   join(process.cwd(), "integration-tests", "fixtures", "iphone-p3.heic")
 )
 
-// 送給路由的是 base64 字串，存檔模組收到的是解回來的位元組
-type Upload = {
-  filename: string
-  mimeType: string
-  content: string
-  access: "public"
-}
-
-type StoredFile = {
-  filename: string
-  mimeType: string
-  content: Buffer
-  access: "public"
-}
+type Upload = { filename: string; mimeType: string; content: Buffer }
+/** Medusa 的上傳路由把內容編成 base64 再交給檔案模組 */
+type StoredFile = { filename: string; mimeType: string; content: string }
 
 const uploadOf = (
   filename: string,
   mimeType: string,
-  buffer: Buffer
-): Upload => ({
-  filename,
-  mimeType,
-  content: buffer.toString("base64"),
-  access: "public",
-})
+  content: Buffer
+): Upload => ({ filename, mimeType, content })
 
 httpSuite(({ api, getContainer }) => {
   let admin: { userId: string; headers: Headers }
@@ -78,7 +62,7 @@ httpSuite(({ api, getContainer }) => {
     for (const file of files) {
       form.append(
         "files",
-        new Blob([new Uint8Array(Buffer.from(file.content, "base64"))], {
+        new Blob([new Uint8Array(file.content)], {
           type: file.mimeType,
         }),
         file.filename
@@ -91,7 +75,10 @@ httpSuite(({ api, getContainer }) => {
     })
   }
 
-  const sentFile = (call = 0): StoredFile => createFiles.mock.calls[call][0][0]
+  const sentFile = (): Upload => {
+    const stored: StoredFile = createFiles.mock.calls[0][0][0]
+    return { ...stored, content: Buffer.from(stored.content, "base64") }
+  }
 
   it("iPhone 的 HEIC 換成 JPEG，ICC 色彩描述檔留著", async () => {
     const response = await upload([
