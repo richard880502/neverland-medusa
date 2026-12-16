@@ -8,6 +8,7 @@ import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 import { urlencoded } from "express"
 
 import { recordEcpayPaymentAttempt } from "./middlewares/record-ecpay-payment-attempt"
+import { prepareImageUploads } from "./middlewares/prepare-image-uploads"
 import { setEcpayRuntimeConfig } from "../modules/ecpay-payment/lib/runtime-config"
 import {
   getOauthAuthorizationServerMetadata,
@@ -236,6 +237,16 @@ export default defineMiddlewares({
       matcher: "/store/coupon-wallet/claim",
       method: ["POST"],
       middlewares: [couponClaimRateLimit],
+    },
+    {
+      /**
+       * Medusa 內建的 multer 先跑，這裡拿到的是已經在記憶體裡的檔案；
+       * 先把 iPhone 的 HEIC 轉成 JPG（Chrome 顯示不出來），再依全站上限
+       * 壓成適合網頁的大小，之後的存檔流程完全不用改。
+       */
+      matcher: "/admin/uploads",
+      method: ["POST"],
+      middlewares: [prepareImageUploads],
     },
     {
       /**
