@@ -2,7 +2,11 @@ import type { IProductModuleService } from "@medusajs/framework/types"
 import { createHash } from "node:crypto"
 
 import { updateProductsWorkflow, uploadFilesWorkflow } from "@medusajs/core-flows"
-import { MedusaError, Modules } from "@medusajs/framework/utils"
+import {
+  ContainerRegistrationKeys,
+  MedusaError,
+  Modules,
+} from "@medusajs/framework/utils"
 import {
   createStep,
   createWorkflow,
@@ -10,6 +14,7 @@ import {
   WorkflowResponse,
 } from "@medusajs/framework/workflows-sdk"
 
+import { prepareImage, type ImageFile } from "../../lib/prepare-image"
 import { NEVERLAND_MCP } from "../../modules/neverland-mcp"
 import {
   fromJsonArray,
@@ -57,6 +62,8 @@ function hashInput(productId: string, imageUrls: string[]): string {
  * 全部下載成功才會上傳/更新商品——刻意不做部分成功，任何一張圖片下載
  * 失敗、格式不符、超過大小上限，整批直接失敗，不留下「商品只更新了一半
  * 圖片」的中途狀態。
+ *
+ * 存檔前跟後台上傳一樣會縮小圖片，見 ../../lib/prepare-image.ts。
  */
 const attachProductMediaStep = createStep(
   "attach-product-media",
@@ -159,12 +166,20 @@ const attachProductMediaStep = createStep(
         result.ok
     )
 
+    const logger = container.resolve(ContainerRegistrationKeys.LOGGER)
+    const images: ImageFile[] = []
+    for (const { filename, mime, buffer } of successfulDownloads) {
+      images.push(
+        await prepareImage({ filename, mimeType: mime, buffer }, logger)
+      )
+    }
+
     const { result: uploadedFiles } = await uploadFilesWorkflow(container).run({
       input: {
-        files: successfulDownloads.map((download) => ({
-          filename: download.filename,
-          mimeType: download.mime,
-          content: download.buffer.toString("base64"),
+        files: images.map((image) => ({
+          filename: image.filename,
+          mimeType: image.mimeType,
+          content: image.buffer.toString("base64"),
           access: "public",
         })),
       },
