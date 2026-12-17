@@ -96,7 +96,7 @@ include another trusted source, pass
 
 ## 上傳圖片時的處理
 
-後台上傳的圖片存檔前會先轉檔和縮小，網站不保留原始大圖，**原檔請店家自己留著**。
+圖片存檔前會先轉檔和縮小，網站不保留原始大圖，**原檔請店家自己留著**。
 
 | 上傳的檔案 | 存下來的 |
 |---|---|
@@ -106,6 +106,7 @@ include another trusted source, pass
 
 用 JPG 而不是 WebP，是因為訂單確認信會放商品圖，有些信箱不能顯示 WebP。
 
-要改尺寸或畫質，只改 `apps/backend/src/lib/compress-image.ts` 的 `IMAGE_LIMITS`；流程在
-`apps/backend/src/api/middlewares/prepare-image-uploads.ts`。只影響之後上傳的圖，也只處理後台的
-上傳；用 MCP 工具加的圖片不經過這裡。
+要改尺寸或畫質，只改 `apps/backend/src/lib/compress-image.ts` 的 `IMAGE_LIMITS`。處理流程在
+`apps/backend/src/lib/prepare-image.ts`，後台上傳（`prepare-image-uploads.ts`）和用 MCP 工具加的圖片
+（`attach-product-media.ts`）共用。MCP 不接受 HEIC 和 SVG。只影響之後加的圖；在 Plasmic 編輯器裡上傳的
+圖不經過這裡。
