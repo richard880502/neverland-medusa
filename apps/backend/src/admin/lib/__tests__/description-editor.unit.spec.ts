@@ -17,7 +17,7 @@ const extensions = descriptionEditorExtensions()
 // （test:unit 本來就開了 --experimental-vm-modules）。
 const importEsm = new Function("specifier", "return import(specifier)") as (
   specifier: string
-) => Promise<typeof import("happy-dom")>
+) => Promise<{ Window: new () => { document: unknown; close?: () => void } }>
 
 beforeAll(async () => {
   const { Window } = await importEsm("happy-dom")
