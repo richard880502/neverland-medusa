@@ -155,6 +155,13 @@ module.exports = defineConfig({
       resolve: "./src/modules/ecpay-logistics",
     },
     {
+      // 綠界金流的付款嘗試紀錄：每個送出的 MerchantTradeNo 都先存下來，
+      // 回呼遺失時用 QueryTradeInfo 補查（Medusa 會刪掉舊的付款 session，
+      // 所以編號要存在自己的表格）。容器解析 key 是
+      // "ecpay_payment_attempts"（見該模組的 index.ts）。
+      resolve: "./src/modules/ecpay-payment-attempts",
+    },
+    {
       // 會員優惠券錢包：追蹤每個顧客領取（自己輸入代碼、或後台直接發送）
       // 了哪些 Medusa Promotion，以及是否已在某筆訂單用掉。容器解析 key
       // 是 "neverland_coupon_wallet"（見該模組的 index.ts）。

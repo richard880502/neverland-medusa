@@ -7,6 +7,7 @@ import type {
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 import { urlencoded } from "express"
 
+import { recordEcpayPaymentAttempt } from "./middlewares/record-ecpay-payment-attempt"
 import { setEcpayRuntimeConfig } from "../modules/ecpay-payment/lib/runtime-config"
 import {
   getOauthAuthorizationServerMetadata,
@@ -147,7 +148,7 @@ export default defineMiddlewares({
       // 建立付款 session 時（結帳流程）需要最新的綠界設定
       matcher: "/store/payment-collections/*/payment-sessions",
       method: ["POST"],
-      middlewares: [hydrateEcpaySettings],
+      middlewares: [hydrateEcpaySettings, recordEcpayPaymentAttempt],
     },
     {
       /**
