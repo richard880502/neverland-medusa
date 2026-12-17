@@ -17,16 +17,26 @@
 
 import { useEffect, useRef, useState } from "react"
 import { defineWidgetConfig } from "@medusajs/admin-sdk"
-import { Button, Container, Heading, IconButton, Text, toast } from "@medusajs/ui"
-import { ListBullet, Photo } from "@medusajs/icons"
+import {
+  Button,
+  Container,
+  Heading,
+  IconButton,
+  Input,
+  Text,
+  toast,
+} from "@medusajs/ui"
+import { Link, ListBullet, Photo } from "@medusajs/icons"
 import { useQueryClient } from "@tanstack/react-query"
 import type { AdminProduct, DetailWidgetProps } from "@medusajs/types"
 import { EditorContent, useEditor } from "@tiptap/react"
-import StarterKit from "@tiptap/starter-kit"
-import Image from "@tiptap/extension-image"
-import TextAlign from "@tiptap/extension-text-align"
 
 import { sdk } from "../lib/sdk"
+import { descriptionEditorExtensions } from "../lib/description-editor-extensions"
+import {
+  DESCRIPTION_LINK_PRESETS,
+  normalizeLinkUrl,
+} from "../lib/description-link-presets"
 
 const ProductDescriptionEditorWidget = ({
   data: product,
@@ -36,18 +46,39 @@ const ProductDescriptionEditorWidget = ({
   const [isSaving, setIsSaving] = useState(false)
   const [isUploading, setIsUploading] = useState(false)
   const [isDirty, setIsDirty] = useState(false)
+  // 游標所在圖片的 href（沒選到圖片、或那張圖沒有連結時是 null）。
+  // 「圖片連結」按鈕能不能按、面板裡要預填什麼，都靠這個狀態。
+  const [selectedImageHref, setSelectedImageHref] = useState<string | null>(
+    null
+  )
+  const [isLinkPanelOpen, setIsLinkPanelOpen] = useState(false)
+  const [linkUrl, setLinkUrl] = useState("")
 
   const initialHtml =
     (product.metadata?.description_html as string | undefined) ?? ""
 
+  // 游標／選取變動時重新算一次目前圖片的 href；游標離開圖片就把面板收起來，
+  // 避免對錯誤的節點下 updateAttributes。
+  const syncImageLinkState = () => {
+    const attrs = editor?.getAttributes("image")
+    if (!attrs) {
+      setSelectedImageHref(null)
+      setIsLinkPanelOpen(false)
+      return
+    }
+    setSelectedImageHref((attrs.href as string | null) ?? null)
+  }
+
   const editor = useEditor({
-    extensions: [
-      StarterKit,
-      Image,
-      TextAlign.configure({ types: ["heading", "paragraph"] }),
-    ],
+    extensions: descriptionEditorExtensions(),
     content: initialHtml,
-    onUpdate: () => setIsDirty(true),
+    onUpdate: () => {
+      setIsDirty(true)
+      syncImageLinkState()
+    },
+    onSelectionUpdate: () => {
+      syncImageLinkState()
+    },
   })
 
   // 商品資料重新整理（例如另一個分頁存檔後這裡的 query 被 invalidate）時，
@@ -95,6 +126,43 @@ const ProductDescriptionEditorWidget = ({
     } finally {
       setIsUploading(false)
     }
+  }
+
+  // 點「圖片連結」：開面板時把目前圖片已有的 href 填進網址列
+  const handleLinkButtonClick = () => {
+    if (!editor) {
+      return
+    }
+    if (isLinkPanelOpen) {
+      setIsLinkPanelOpen(false)
+      return
+    }
+    const attrs = editor.getAttributes("image")
+    setLinkUrl((attrs?.href as string | null) ?? "")
+    setIsLinkPanelOpen(true)
+  }
+
+  const handleApplyLink = () => {
+    if (!editor) {
+      return
+    }
+    const url = normalizeLinkUrl(linkUrl)
+    if (!url) {
+      toast.error("網址格式不對，請貼完整網址或 @IG帳號")
+      return
+    }
+    editor.chain().focus().updateAttributes("image", { href: url }).run()
+    setIsDirty(true)
+    setIsLinkPanelOpen(false)
+  }
+
+  const handleRemoveLink = () => {
+    if (!editor) {
+      return
+    }
+    editor.chain().focus().updateAttributes("image", { href: null }).run()
+    setIsDirty(true)
+    setIsLinkPanelOpen(false)
   }
 
   const handleSave = async () => {
@@ -146,7 +214,8 @@ const ProductDescriptionEditorWidget = ({
       <div className="px-6 py-4">
         <Text size="small" className="text-ui-fg-subtle mb-4">
           前台商品頁「描述」分頁會直接顯示這裡的內容（含圖片）。留空則會改顯示標準
-          Description 欄位的純文字。
+          Description 欄位的純文字。點選圖片後按「圖片連結」可以加上 IG 等網址，前台
+          會用新分頁開啟。
         </Text>
 
         <div className="flex items-center gap-x-1 border rounded-t-md border-ui-border-base bg-ui-bg-subtle px-2 py-1">
@@ -218,6 +287,16 @@ const ProductDescriptionEditorWidget = ({
           >
             <Photo />
           </IconButton>
+          <IconButton
+            type="button"
+            size="small"
+            variant="transparent"
+            aria-label="圖片連結"
+            disabled={!editor || !editor.isActive("image")}
+            onClick={handleLinkButtonClick}
+          >
+            <Link />
+          </IconButton>
           <input
             ref={fileInputRef}
             type="file"
@@ -226,6 +305,55 @@ const ProductDescriptionEditorWidget = ({
             onChange={handleFileSelected}
           />
         </div>
+
+        {isLinkPanelOpen && editor?.isActive("image") && (
+          <div className="flex flex-wrap items-center gap-2 border border-ui-border-base bg-ui-bg-subtle px-2 py-2">
+            {DESCRIPTION_LINK_PRESETS.map((preset) => (
+              <Button
+                key={preset.url}
+                type="button"
+                size="small"
+                variant="secondary"
+                onClick={() => setLinkUrl(preset.url)}
+              >
+                {preset.label}
+              </Button>
+            ))}
+            <Input
+              size="small"
+              className="flex-1 min-w-[200px]"
+              value={linkUrl}
+              placeholder="貼上網址，或輸入 @IG帳號"
+              onChange={(event) => setLinkUrl(event.target.value)}
+            />
+            <Button
+              type="button"
+              size="small"
+              variant="primary"
+              onClick={handleApplyLink}
+            >
+              套用
+            </Button>
+            {selectedImageHref && (
+              <Button
+                type="button"
+                size="small"
+                variant="secondary"
+                onClick={handleRemoveLink}
+              >
+                移除連結
+              </Button>
+            )}
+            <Button
+              type="button"
+              size="small"
+              variant="transparent"
+              onClick={() => setIsLinkPanelOpen(false)}
+            >
+              取消
+            </Button>
+          </div>
+        )}
 
         <EditorContent
           editor={editor}

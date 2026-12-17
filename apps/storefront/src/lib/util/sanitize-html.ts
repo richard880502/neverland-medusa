@@ -7,6 +7,8 @@
  * Pure string code (no DOM) so it runs in server components and in tests.
  */
 
+import { isExternalHref } from "./external-link"
+
 const VOID_TAGS = new Set(["br", "hr", "img"])
 
 const ALLOWED_TAGS = new Set([
@@ -102,6 +104,7 @@ const sanitizeAttrs = (tag: string, rawAttrs: string): string => {
   const seen: Record<string, boolean> = {}
   const out: string[] = []
   let opensNewWindow = false
+  let acceptedHref: string | null = null
   let match: RegExpExecArray | null
 
   ATTR_PATTERN.lastIndex = 0
@@ -136,8 +139,23 @@ const sanitizeAttrs = (tag: string, rawAttrs: string): string => {
 
     if (value !== null) {
       seen[name] = true
+      if (tag === "a" && name === "href") {
+        acceptedHref = value
+      }
       out.push(`${name}="${escapeAttr(value)}"`)
     }
+  }
+
+  // 外站連結（例如商品說明裡包著圖片的 Instagram 連結）一律開新分頁，
+  // 顧客才不會離開商店；原本就寫了 target="_blank" 的照舊。
+  if (
+    tag === "a" &&
+    acceptedHref !== null &&
+    isExternalHref(acceptedHref) &&
+    !opensNewWindow
+  ) {
+    opensNewWindow = true
+    out.push('target="_blank"')
   }
 
   if (tag === "a" && opensNewWindow) {
