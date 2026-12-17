@@ -1,5 +1,4 @@
-import { Metadata } from "next"
-
+import { createPageMetadata } from "@lib/util/canonical"
 import { STORE_NAME } from "@lib/util/site"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
 import { PolicyPage } from "@modules/policies/templates"
@@ -7,10 +6,10 @@ import { PolicyPage } from "@modules/policies/templates"
 export const dynamic = "force-static"
 export const revalidate = 60
 
-export const metadata: Metadata = {
+export const generateMetadata = createPageMetadata("/terms", {
   title: "購物須知",
   description: `${STORE_NAME} 購物須知：下單前確認、七日鑑賞期及收貨後的聯絡方式。`,
-}
+})
 
 export default function TermsPage() {
   return (

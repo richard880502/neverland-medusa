@@ -1,14 +1,14 @@
-import { Metadata } from "next"
+import { createPageMetadata } from "@lib/util/canonical"
 
 import { PolicyPage } from "@modules/policies/templates"
 
 export const dynamic = "force-static"
 export const revalidate = 60
 
-export const metadata: Metadata = {
+export const generateMetadata = createPageMetadata("/returns", {
   title: "退換貨政策",
   description: "Neverland 退換貨規則、退貨方式與退款方式說明。",
-}
+})
 
 export default function ReturnsPage() {
   return (

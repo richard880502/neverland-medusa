@@ -1,15 +1,14 @@
-import { Metadata } from "next"
-
+import { createPageMetadata } from "@lib/util/canonical"
 import { STORE_NAME } from "@lib/util/site"
 import { PolicyPage } from "@modules/policies/templates"
 
 export const dynamic = "force-static"
 export const revalidate = 60
 
-export const metadata: Metadata = {
+export const generateMetadata = createPageMetadata("/contact", {
   title: "聯絡我們",
   description: `如何聯絡 ${STORE_NAME}。`,
-}
+})
 
 export default function ContactPage() {
   return (

@@ -55,6 +55,7 @@ export const LEGACY_PAGE_MAP: Record<string, string> = {
   "refund-returns": "/returns",
   "terms-and-conditions": "/terms",
   shipping: "/shipping",
+  payment: "/shipping",
   shop: "/store",
   "new-arrivals": "/store?sortBy=created_at",
   selection: "/categories/select",
@@ -63,6 +64,7 @@ export const LEGACY_PAGE_MAP: Record<string, string> = {
   cart: "/cart",
   checkout: "/checkout",
   "my-account": "/account",
+  login: "/account",
   "wishlist": "/store",
 }
 
@@ -80,11 +82,19 @@ const safeDecode = (value: string) => {
 
 const trimSlashes = (value: string) => value.replace(/^\/+|\/+$/g, "")
 
+// Old WordPress list URLs end in /page/N (/shop/page/5/, /page/2/). The page
+// numbers do not match the new site, so drop the suffix and resolve the rest
+// like page 1.
+const stripPageNumber = (value: string) =>
+  value.replace(/(^|\/)page\/\d+$/i, "")
+
 export function resolveLegacyRedirect(
   pathname: string,
   searchParams: URLSearchParams
 ): LegacyRedirect | null {
-  const path = safeDecode(trimSlashes(pathname))
+  const decoded = safeDecode(trimSlashes(pathname))
+  const path = stripPageNumber(decoded)
+  const hadPage = path !== decoded
   const lower = path.toLowerCase()
   const segments = lower.split("/")
   const first = segments[0]
@@ -122,8 +132,13 @@ export function resolveLegacyRedirect(
     return { type: "path", path: LEGACY_PAGE_MAP[lower] }
   }
 
-  // /product-tag/..., /page/2/, /?post_type=product etc. -> shop
+  // /product-tag/... and unknown /product-category/... -> shop
   if (first === "product-tag" || first === "product-category") {
+    return { type: "path", path: "/store" }
+  }
+
+  // A dropped /page/N suffix or /?post_type=product on an empty path -> shop
+  if (path === "" && (hadPage || searchParams.get("post_type") === "product")) {
     return { type: "path", path: "/store" }
   }
 

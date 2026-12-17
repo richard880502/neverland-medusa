@@ -1,14 +1,14 @@
-import { Metadata } from "next"
+import { createPageMetadata } from "@lib/util/canonical"
 
 import { PolicyPage } from "@modules/policies/templates"
 
 export const dynamic = "force-static"
 
-export const metadata: Metadata = {
+export const generateMetadata = createPageMetadata("/shipping", {
   title: "付款與運送方式",
   description:
     "Neverland 的運費、外島運費、出貨時間與付款方式：超商取貨、郵局宅配、信用卡、ATM、超商代碼／條碼、銀行轉帳與取貨付款。",
-}
+})
 
 // 內容照舊站（WooCommerce）的實際設定：運送區域「台灣本島」「台灣外島」的運費、
 // 免運門檻、BACS 銀行轉帳與等待收款信的出貨說明。舊站沒有這一頁（頁尾連結 /payment/

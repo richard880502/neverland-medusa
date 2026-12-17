@@ -1,14 +1,14 @@
-import { Metadata } from "next"
+import { createPageMetadata } from "@lib/util/canonical"
 
 import { PolicyPage } from "@modules/policies/templates"
 
 export const dynamic = "force-static"
 export const revalidate = 60
 
-export const metadata: Metadata = {
+export const generateMetadata = createPageMetadata("/privacy", {
   title: "隱私權政策",
   description: "了解 Neverland 如何蒐集、處理及利用您的個人資料。",
-}
+})
 
 export default function PrivacyPage() {
   return (

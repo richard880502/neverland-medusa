@@ -1,17 +1,17 @@
-import { Metadata } from "next"
 import { notFound } from "next/navigation"
 
 import { getRegion } from "@lib/data/regions"
+import { createPageMetadata } from "@lib/util/canonical"
 import { parseOptionValueIds } from "@lib/util/product-option-filters"
 import StoreTemplate from "@modules/store/templates"
 import { SortOptions } from "@modules/store/components/refinement-list/sort-products"
 import { PLASMIC } from "@lib/plasmic/plasmic-init"
 import PlasmicClientRoot from "../../../../components/plasmic/PlasmicClientRoot"
 
-export const metadata: Metadata = {
+export const generateMetadata = createPageMetadata("/store", {
   title: "商店 - Neverland",
   description: "Explore all of our products.",
-}
+})
 
 // 跟 /categories/[...category] 不同，這個路由沒有動態路由參數，Next.js
 // 預設會把它當成完全靜態頁面在 build time 就算好快取——但這頁現在要看
