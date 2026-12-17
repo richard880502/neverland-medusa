@@ -8,6 +8,7 @@ import {
   type ProductListingSortKey,
 } from "@lib/plasmic/medusa-fetch"
 import { decodeHandleSegments } from "@lib/util/decode-handle"
+import { productListingQueryKey } from "@lib/plasmic/listing-query"
 import {
   CardStyleProps,
   FULL_BLEED,
@@ -96,7 +97,7 @@ export default function ProductListingGrid({
 
   // 資料只跟 handle 與排序有關，每頁數量與分頁都在用戶端處理
   const { data, error } = usePlasmicQueryData(
-    `product-listing-${handle}-${sortBy}`,
+    productListingQueryKey(handle, sortBy),
     () => fetchProductListing(handle, sortBy)
   )
 
