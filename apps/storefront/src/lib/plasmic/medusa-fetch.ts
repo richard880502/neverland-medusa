@@ -2,6 +2,7 @@ import { HttpTypes } from "@medusajs/types"
 import { getProductPrice } from "@lib/util/get-product-price"
 import { convertToLocale } from "@lib/util/money"
 import { getSalePercent } from "@lib/util/sale-percent"
+import { STORE_DATA_REVALIDATE_SECONDS } from "@lib/util/store-data-cache"
 
 // Client-side fetch helpers for Plasmic code components (rendered in the
 // Studio canvas and in the published site's browser bundle), mirroring
@@ -11,6 +12,12 @@ const BACKEND_URL =
   process.env.NEXT_PUBLIC_MEDUSA_BACKEND_URL || "http://localhost:9000"
 const PUBLISHABLE_KEY = process.env.NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY || ""
 const STORE_HEADERS = { "x-publishable-api-key": PUBLISHABLE_KEY }
+// 這些函式也會在伺服器端預先抓商品列表（prefetch-product-listing.ts），
+// 靜態頁裡的 fetch 沒設到期會被永久快取，所以統一帶到期時間；瀏覽器會忽略 next 選項。
+const STORE_FETCH_INIT = {
+  headers: STORE_HEADERS,
+  next: { revalidate: STORE_DATA_REVALIDATE_SECONDS },
+}
 // 商品查詢固定欄位：含庫存、metadata（wc_menu_order）與建立時間
 const PRODUCT_FIELDS =
   "id,title,handle,thumbnail,created_at,*variants.calculated_price,+variants.inventory_quantity,+variants.manage_inventory,+metadata"
@@ -61,9 +68,7 @@ function parseMenuOrder(value: unknown): number | null {
 }
 
 export async function fetchRegion() {
-  const res = await fetch(`${BACKEND_URL}/store/regions`, {
-    headers: STORE_HEADERS,
-  })
+  const res = await fetch(`${BACKEND_URL}/store/regions`, STORE_FETCH_INIT)
   return (await res.json()).regions?.[0] ?? null
 }
 
@@ -74,7 +79,7 @@ export async function fetchCategoryIdByHandle(
     `${BACKEND_URL}/store/product-categories?handle=${encodeURIComponent(
       handle
     )}&fields=id`,
-    { headers: STORE_HEADERS }
+    STORE_FETCH_INIT
   )
   return (await res.json()).product_categories?.[0]?.id ?? null
 }
@@ -152,7 +157,7 @@ async function fetchProducts(
 
   const res = await fetch(
     `${BACKEND_URL}/store/products?region_id=${region.id}&fields=${PRODUCT_FIELDS}&${queryString}`,
-    { headers: STORE_HEADERS }
+    STORE_FETCH_INIT
   )
   const products = (await res.json()).products as
     | HttpTypes.StoreProduct[]
@@ -230,7 +235,7 @@ async function fetchCategoryByHandle(
     `${BACKEND_URL}/store/product-categories?handle=${encodeURIComponent(
       handle
     )}&fields=id,name,description,+metadata`,
-    { headers: STORE_HEADERS }
+    STORE_FETCH_INIT
   )
   const category = (await res.json()).product_categories?.[0]
   if (!category) {
@@ -260,7 +265,7 @@ async function fetchProductsPage(
 
   const res = await fetch(
     `${BACKEND_URL}/store/products?region_id=${region.id}&fields=${PRODUCT_FIELDS}&${queryString}`,
-    { headers: STORE_HEADERS }
+    STORE_FETCH_INIT
   )
   const json = await res.json()
   const products = (json.products ?? []) as HttpTypes.StoreProduct[]
