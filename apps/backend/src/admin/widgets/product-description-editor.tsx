@@ -29,7 +29,7 @@ import {
 import { Link, ListBullet, Photo } from "@medusajs/icons"
 import { useQueryClient } from "@tanstack/react-query"
 import type { AdminProduct, DetailWidgetProps } from "@medusajs/types"
-import { EditorContent, useEditor } from "@tiptap/react"
+import { EditorContent, useEditor, type Editor } from "@tiptap/react"
 
 import { sdk } from "../lib/sdk"
 import { descriptionEditorExtensions } from "../lib/description-editor-extensions"
@@ -46,8 +46,9 @@ const ProductDescriptionEditorWidget = ({
   const [isSaving, setIsSaving] = useState(false)
   const [isUploading, setIsUploading] = useState(false)
   const [isDirty, setIsDirty] = useState(false)
-  // 游標所在圖片的 href（沒選到圖片、或那張圖沒有連結時是 null）。
-  // 「圖片連結」按鈕能不能按、面板裡要預填什麼，都靠這個狀態。
+  // 目前是否選到圖片、那張圖的 href。TipTap v3 的 useEditor 預設不會在每次
+  // 游標移動時重新渲染，所以「圖片連結」按鈕能不能按要靠這兩個狀態觸發更新。
+  const [isImageSelected, setIsImageSelected] = useState(false)
   const [selectedImageHref, setSelectedImageHref] = useState<string | null>(
     null
   )
@@ -59,25 +60,30 @@ const ProductDescriptionEditorWidget = ({
 
   // 游標／選取變動時重新算一次目前圖片的 href；游標離開圖片就把面板收起來，
   // 避免對錯誤的節點下 updateAttributes。
-  const syncImageLinkState = () => {
-    const attrs = editor?.getAttributes("image")
-    if (!attrs) {
+  // 用回呼傳進來的 editor：這個函式在 useEditor 建立時就被記住，外面的
+  // `editor` 變數那時還是 null。
+  const syncImageLinkState = (current: Editor) => {
+    if (!current.isActive("image")) {
+      setIsImageSelected(false)
       setSelectedImageHref(null)
       setIsLinkPanelOpen(false)
       return
     }
-    setSelectedImageHref((attrs.href as string | null) ?? null)
+    setIsImageSelected(true)
+    setSelectedImageHref(
+      (current.getAttributes("image").href as string | null) ?? null
+    )
   }
 
   const editor = useEditor({
     extensions: descriptionEditorExtensions(),
     content: initialHtml,
-    onUpdate: () => {
+    onUpdate: ({ editor: current }) => {
       setIsDirty(true)
-      syncImageLinkState()
+      syncImageLinkState(current)
     },
-    onSelectionUpdate: () => {
-      syncImageLinkState()
+    onSelectionUpdate: ({ editor: current }) => {
+      syncImageLinkState(current)
     },
   })
 
@@ -142,11 +148,11 @@ const ProductDescriptionEditorWidget = ({
     setIsLinkPanelOpen(true)
   }
 
-  const handleApplyLink = () => {
+  const handleApplyLink = (input: string) => {
     if (!editor) {
       return
     }
-    const url = normalizeLinkUrl(linkUrl)
+    const url = normalizeLinkUrl(input)
     if (!url) {
       toast.error("網址格式不對，請貼完整網址或 @IG帳號")
       return
@@ -292,7 +298,7 @@ const ProductDescriptionEditorWidget = ({
             size="small"
             variant="transparent"
             aria-label="圖片連結"
-            disabled={!editor || !editor.isActive("image")}
+            disabled={!editor || !isImageSelected}
             onClick={handleLinkButtonClick}
           >
             <Link />
@@ -306,7 +312,7 @@ const ProductDescriptionEditorWidget = ({
           />
         </div>
 
-        {isLinkPanelOpen && editor?.isActive("image") && (
+        {isLinkPanelOpen && isImageSelected && (
           <div className="flex flex-wrap items-center gap-2 border border-ui-border-base bg-ui-bg-subtle px-2 py-2">
             {DESCRIPTION_LINK_PRESETS.map((preset) => (
               <Button
@@ -314,7 +320,7 @@ const ProductDescriptionEditorWidget = ({
                 type="button"
                 size="small"
                 variant="secondary"
-                onClick={() => setLinkUrl(preset.url)}
+                onClick={() => handleApplyLink(preset.url)}
               >
                 {preset.label}
               </Button>
@@ -325,12 +331,18 @@ const ProductDescriptionEditorWidget = ({
               value={linkUrl}
               placeholder="貼上網址，或輸入 @IG帳號"
               onChange={(event) => setLinkUrl(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") {
+                  event.preventDefault()
+                  handleApplyLink(linkUrl)
+                }
+              }}
             />
             <Button
               type="button"
               size="small"
               variant="primary"
-              onClick={handleApplyLink}
+              onClick={() => handleApplyLink(linkUrl)}
             >
               套用
             </Button>

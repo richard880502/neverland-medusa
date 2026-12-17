@@ -16,7 +16,7 @@ const DOMAIN_PATTERN = /^[a-z0-9-]+(\.[a-z0-9-]+)+([/?#].*)?$/i
 /**
  * 把 staff 隨手輸入的網址轉成可以存進商品說明的完整網址。
  * 回傳 null 代表格式不可信（例如 javascript:alert(1)、含空格的字串），
- * 呼叫端應該擋下来並提示使用者。
+ * 呼叫端應該擋下來並提示使用者。
  */
 export function normalizeLinkUrl(input: string): string | null {
   const value = input.trim()

@@ -12,6 +12,26 @@ import { normalizeLinkUrl } from "../description-link-presets"
 
 const extensions = descriptionEditorExtensions()
 
+// 編輯器解析 HTML 需要 DOM。happy-dom 只有 ES module 版，而這裡的 jest 會把
+// `import()` 轉成 require()，所以用 new Function 保留原生的動態 import
+// （test:unit 本來就開了 --experimental-vm-modules）。
+const importEsm = new Function("specifier", "return import(specifier)") as (
+  specifier: string
+) => Promise<typeof import("happy-dom")>
+
+beforeAll(async () => {
+  const { Window } = await importEsm("happy-dom")
+  const window = new Window()
+  Object.assign(globalThis, { window, document: window.document })
+})
+
+afterAll(() => {
+  const g = globalThis as { window?: { close?: () => void } }
+  g.window?.close?.()
+  delete (globalThis as Record<string, unknown>).window
+  delete (globalThis as Record<string, unknown>).document
+})
+
 const roundTrip = (html: string) =>
   generateHTML(generateJSON(html, extensions), extensions)
 
