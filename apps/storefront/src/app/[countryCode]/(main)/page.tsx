@@ -10,6 +10,7 @@ import {
 import { listRegions } from "@lib/data/regions"
 import { toJsonLd } from "@lib/util/product-structured-data"
 import { getSiteOrigin, listCountryCodes, STORE_NAME } from "@lib/util/site"
+import { getPageUrl } from "@lib/util/canonical"
 import { buildRegionsReturnPolicies } from "@lib/util/store-policies"
 import { PLASMIC } from "@lib/plasmic/plasmic-init"
 import PlasmicClientRoot from "../../../components/plasmic/PlasmicClientRoot"
@@ -27,7 +28,7 @@ export async function generateMetadata(props: {
     title: STORE_NAME,
     description: "Neverland",
     alternates: {
-      canonical: `${origin}/${countryCode}`,
+      canonical: await getPageUrl(countryCode),
       languages: {
         ...Object.fromEntries(
           listCountryCodes(regions).map((code) => [

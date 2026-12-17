@@ -5,7 +5,7 @@ import { getCategoryByHandle } from "@lib/data/categories"
 import CategoryTemplate from "@modules/categories/templates"
 import { SortOptions } from "@modules/store/components/refinement-list/sort-products"
 import { parseOptionValueIds } from "@lib/util/product-option-filters"
-import { getSiteOrigin } from "@lib/util/site"
+import { getPageUrl } from "@lib/util/canonical"
 import { PLASMIC } from "@lib/plasmic/plasmic-init"
 import PlasmicClientRoot from "../../../../../components/plasmic/PlasmicClientRoot"
 
@@ -25,7 +25,6 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
   try {
     const productCategory = await getCategoryByHandle(params.category)
 
-    const origin = await getSiteOrigin()
     // 正式站分類頁的 <title> 就是頁面大標（存在 metadata.page_title）
     const pageTitle = productCategory.metadata?.page_title
     const title =
@@ -39,7 +38,10 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
       title,
       description,
       alternates: {
-        canonical: `${origin}/${params.countryCode}/categories/${params.category.join("/")}`,
+        canonical: await getPageUrl(
+          params.countryCode,
+          `/categories/${params.category.join("/")}`
+        ),
       },
     }
   } catch {

@@ -11,6 +11,7 @@ import {
   toJsonLd,
 } from "@lib/util/product-structured-data"
 import { getSiteOrigin, listCountryCodes, STORE_NAME } from "@lib/util/site"
+import { getPageUrl } from "@lib/util/canonical"
 import TrackViewItem from "@modules/tracking/components/track-view-item"
 import { productToTrackItem } from "@lib/tracking/items"
 import { decodeParam } from "@lib/util/decode-param"
@@ -45,7 +46,7 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
 
   const [origin, regions] = await Promise.all([getSiteOrigin(), listRegions()])
   const path = `/products/${product.handle}`
-  const productUrl = `${origin}/${params.countryCode}${path}`
+  const productUrl = await getPageUrl(params.countryCode, path)
   const description = product.description || product.title
 
   return {
