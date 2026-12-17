@@ -57,6 +57,7 @@ Coolify 部署時的建置容器會讀主機的 `/root/.docker/config.json`，�
 | Dockerfile Location | `/Dockerfile.backend-release` | `/Dockerfile.backend-release` | `/Dockerfile.storefront-release` |
 | Include Source Commit in Build | 開 | 開 | 開 |
 | Watch Paths | 後端清單 | 後端清單 | 前台清單 |
+| Custom Docker Options | 不設 | 不設 | `--add-host medusa.neverland-shop.com:host-gateway`（見下方「前台在主機內部連後端」） |
 
 後端清單（API、worker）：
 
@@ -83,6 +84,30 @@ package-lock.json
 打開 Include Source Commit in Build 後，Coolify 會把 commit sha 當成 build arg `SOURCE_COMMIT` 傳進去，`Dockerfile.*-release` 用它決定要拉哪個標籤。
 
 切換前（app 還在追 `main` 時），workflow 照樣建映像、移動 `deploy` 分支，但不會影響 Coolify。Coolify 會照舊自己建置，workflow 會在結果頁註明「not tracked」。
+
+### 前台在主機內部連後端
+
+前台伺服器和後端在同一台主機上，但程式用的是後端的公開網址。不另外設定的話，每次讀商品、購物車都會
+繞出去經過 Cloudflare 再回來：比較慢，主機對外線路不通時也會跟著失敗（2026-12-17 斷線時，前台 log
+有多次 522）。
+
+`--add-host <後端網域>:host-gateway` 讓前台容器把後端網域指到主機本身，請求直接進 Coolify 的 proxy。
+2026-12-17 實測每次約從 700 毫秒降到 35 毫秒。
+
+- **只影響前台容器。** 瀏覽器、後台、綠界通知還是走公開網址，程式和 `NEXT_PUBLIC_*` 都不用改。
+- **為什麼不直接連後端容器：** 容器名稱每次部署都會變，而且部署途中新舊容器會同時存在；經過 proxy
+  就和平常的流量走同一套切換。
+- **後端換網域時要一起改**，否則前台會悄悄變回繞路。
+- **憑證由 proxy 自己的 Let's Encrypt 提供**，連線照常驗證。憑證過期時前台會連不到後端。
+- 在 Coolify 的 app → General → Custom Docker Options 設定，改完按 Redeploy 才生效。
+
+確認有沒有生效（在主機上執行，應該看到一行內部 IP）：
+
+```bash
+docker exec <前台容器名稱> grep medusa /etc/hosts
+```
+
+要還原，清空這個欄位再 Redeploy。
 
 ## staging（測試環境）
 
@@ -126,6 +151,7 @@ git push --force origin HEAD:staging
 | Dockerfile Location | `/Dockerfile.backend-release` | `/Dockerfile.storefront-staging-release` |
 | Include Source Commit in Build | 開 | 開 |
 | Watch Paths | 不設 | 不設 |
+| Custom Docker Options | 不設 | `--add-host medusa-staging.neverland-shop.com:host-gateway` |
 | 其他 | `MEDUSA_WORKER_MODE=shared`：API 和 worker 合成一個容器，省記憶體 | 開 HTTP Basic Auth：整站要密碼 |
 
 staging 後端的執行時環境變數和正式站的差別：
