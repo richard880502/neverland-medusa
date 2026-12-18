@@ -4,7 +4,7 @@
  * 會保留其設定，但本次不送出。Discord 先送，因為它很快；SMTP 可能等到連線超時才結束，
  * Discord 失敗也不影響 Email。
  *
- * 沒有設定任何通知管道（to_email 與 Discord Webhook 都空白）就直接跳過，
+ * 某條管道關掉或沒填（Discord 沒網址、Email 沒收件人）就略過那一條，
  * 不呼叫 provider——避免在管理員還沒設定這個功能時，每筆新訂單都在 log 留一筆
  * 「找不到收件人」之類的雜訊。
  */
@@ -34,13 +34,15 @@ export const sendAdminOrderAlertStep = createStep(
 
     let toEmail: string | undefined
     let discordWebhookUrl: string | undefined
+    let discordOn = false
+    let emailOn = false
 
     try {
       const settings =
         container.resolve<NeverlandSettingsModuleService>(NEVERLAND_SETTINGS)
       const stored = await settings.getGroup("admin_order_alert")
-      const discordOn = isSwitchOn("admin_order_alert", "discord_enabled", stored.discord_enabled)
-      const emailOn = isSwitchOn("admin_order_alert", "email_enabled", stored.email_enabled)
+      discordOn = isSwitchOn("admin_order_alert", "discord_enabled", stored.discord_enabled)
+      emailOn = isSwitchOn("admin_order_alert", "email_enabled", stored.email_enabled)
       setAdminOrderAlertRuntimeConfig(stored)
       discordWebhookUrl = resolveDiscordWebhookUrl(stored)
       toEmail = (stored.to_email as string | undefined) || process.env.ADMIN_ORDER_ALERT_TO_EMAIL
@@ -63,11 +65,7 @@ export const sendAdminOrderAlertStep = createStep(
       }
     }
 
-    if (!emailOn) {
-      return new StepResponse(null)
-    }
-
-    if (!toEmail) {
+    if (!emailOn || !toEmail) {
       return new StepResponse(null)
     }
 

@@ -444,7 +444,7 @@ export const SETTINGS_SCHEMA: SettingGroup[] = [
         type: "text",
         env: "ADMIN_ORDER_ALERT_TO_EMAIL",
         placeholder: "neverland1332@gmail.com",
-        description: "Email 通知要寄給誰，新訂單通知要寄給誰，可以跟下面的寄件帳號相同。",
+        description: "Email 通知要寄給誰，可以跟下面的寄件帳號相同。",
       },
       {
         key: "from_name",

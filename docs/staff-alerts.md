@@ -9,8 +9,9 @@
 | Discord | 「Discord Webhook 網址」 | 主機直接 POST 到 Discord（`lib/discord-webhook.ts`） |
 | Email | 收件人＋寄件地址＋SMTP 主機／連接埠／帳號／密碼 | 這組自己的 SMTP 帳號，不走 Resend（`modules/neverland-admin-alert`） |
 
-- 可以只填一條，或兩條都填；都沒填就不通知，也不影響客人收到的訂單信。
-- 設定頁收合時的狀態圖示：Discord 網址有值，或 Email 六個欄位（收件人、寄件地址、SMTP 主機／連接埠／帳號／密碼）都有值，就顯示完成（`settings-schema.ts` 的 `completeWhenAnyOf`）。
+- 兩條線路各有開關（「啟用 Discord 通知」「啟用 Email 通知」），**預設開啟**；關掉時不送，但網址與 SMTP 設定會保留。開關沒存過時視為開啟（`settings-schema.ts` 的 `defaultValue`，讀取一律用 `isSwitchOn()`），設定頁會標「預設」。
+- 可以只開一條，或兩條都開；都關或都沒填就不通知，也不影響客人收到的訂單信。
+- 設定頁收合時的狀態圖示看 `channels`：開著的線路都填好（Discord 網址；或 Email 的收件人、寄件地址、SMTP 主機／連接埠／帳號／密碼）就打勾，有開但沒填完是進行中，兩條都關是未開始。
 - 順序：**先送 Discord，再寄 Email**。SMTP 連不上時要等到逾時，不該拖到 Discord。
 - 任一條失敗只記 warning（`[neverland-admin-alert]`），不影響訂單、客人的信或另一條管道。沒有重送；後台鈴鐺仍會有「新訂單成立」。
 - 主機商擋了 SMTP 的 465／587 埠，所以目前 Email 這條實際上寄不出去，Discord 是主要管道。
