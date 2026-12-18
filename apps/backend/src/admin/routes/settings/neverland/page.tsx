@@ -51,11 +51,12 @@ interface SettingField {
   placeholder?: string
   options?: Array<{ value: string; label: string }>
   required?: boolean
+  defaultValue?: string
 }
 
 interface ResolvedValue {
   value: string
-  source: "database" | "env" | "empty"
+  source: "database" | "env" | "default" | "empty"
 }
 
 interface SettingGroup {
@@ -63,6 +64,7 @@ interface SettingGroup {
   label: string
   description?: string
   fields: SettingField[]
+  channels?: Array<{ switchKey: string; fields: string[] }>
   values: Record<string, ResolvedValue>
 }
 
@@ -79,22 +81,42 @@ interface ErpStockSyncRun {
 const SOURCE_LABEL: Record<ResolvedValue["source"], string> = {
   database: "已儲存",
   env: "來自環境變數",
+  default: "預設",
   empty: "未設定",
 }
 
 /**
  * 收合狀態下用來提示「這組設定大概填得如何」的狀態：
- * - completed：所有必填欄位都有值（不分來源是資料庫還是環境變數）
- * - in-progress：部分必填欄位有值
- * - not-started：完全沒有必填欄位、或必填欄位都是空的
+ * - completed：所有必填欄位都有值（不分來源是資料庫還是環境變數）；
+ *   有 channels 的群組則是所有 switch 為 "true" 的通道欄位都填好
+ * - in-progress：部分必填欄位有值（有 channels 時只看開啟的通道）
+ * - not-started：完全沒有必填欄位、或必填欄位都是空的；有 channels 時沒有開啟通道也算
  */
 function computeGroupStatus(group: SettingGroup): "completed" | "in-progress" | "not-started" {
+  const isFilled = (key: string) => Boolean((group.values[key]?.value ?? "").trim())
+
+  if (group.channels) {
+    const enabledChannels = group.channels.filter(
+      (channel) => group.values[channel.switchKey]?.value === "true"
+    )
+
+    if (enabledChannels.length === 0) {
+      return "not-started"
+    }
+    if (enabledChannels.every((channel) => channel.fields.every(isFilled))) {
+      return "completed"
+    }
+    return enabledChannels.some((channel) => channel.fields.some(isFilled))
+      ? "in-progress"
+      : "not-started"
+  }
+
   const required = group.fields.filter((f) => f.required)
   if (required.length === 0) {
     return "not-started"
   }
 
-  const filledCount = required.filter((f) => (group.values[f.key]?.value ?? "").trim()).length
+  const filledCount = required.filter((f) => isFilled(f.key)).length
 
   if (filledCount === 0) {
     return "not-started"

@@ -1,9 +1,10 @@
 /**
  * 送出「新訂單管理員通知」——推送後台設定進 neverland-admin-alert provider
- * 讀得到的行程內快取。Email 與 Discord 是兩條獨立管道，可以各自設定或同時使用。
- * Discord 先送，因為它很快；SMTP 可能等到連線超時才結束，Discord 失敗也不影響 Email。
+ * 讀得到的行程內快取。Email 與 Discord 各自有開關，預設為開啟；關掉某條管道時
+ * 會保留其設定，但本次不送出。Discord 先送，因為它很快；SMTP 可能等到連線超時才結束，
+ * Discord 失敗也不影響 Email。
  *
- * 沒有設定任何通知管道（to_email 與 Discord Webhook 都空白）就直接跳過，
+ * 某條管道關掉或沒填（Discord 沒網址、Email 沒收件人）就略過那一條，
  * 不呼叫 provider——避免在管理員還沒設定這個功能時，每筆新訂單都在 log 留一筆
  * 「找不到收件人」之類的雜訊。
  */
@@ -15,6 +16,7 @@ import { createStep, StepResponse } from "@medusajs/framework/workflows-sdk"
 import { describeError } from "../../lib/describe-error"
 import { postDiscordWebhook } from "../../lib/discord-webhook"
 import { NEVERLAND_SETTINGS } from "../../modules/neverland-settings"
+import { isSwitchOn } from "../../modules/neverland-settings/settings-schema"
 import type NeverlandSettingsModuleService from "../../modules/neverland-settings/service"
 import {
   buildDiscordOrderAlert,
@@ -32,11 +34,15 @@ export const sendAdminOrderAlertStep = createStep(
 
     let toEmail: string | undefined
     let discordWebhookUrl: string | undefined
+    let discordOn = false
+    let emailOn = false
 
     try {
       const settings =
         container.resolve<NeverlandSettingsModuleService>(NEVERLAND_SETTINGS)
       const stored = await settings.getGroup("admin_order_alert")
+      discordOn = isSwitchOn("admin_order_alert", "discord_enabled", stored.discord_enabled)
+      emailOn = isSwitchOn("admin_order_alert", "email_enabled", stored.email_enabled)
       setAdminOrderAlertRuntimeConfig(stored)
       discordWebhookUrl = resolveDiscordWebhookUrl(stored)
       toEmail = (stored.to_email as string | undefined) || process.env.ADMIN_ORDER_ALERT_TO_EMAIL
@@ -49,7 +55,7 @@ export const sendAdminOrderAlertStep = createStep(
       return new StepResponse(null)
     }
 
-    if (discordWebhookUrl) {
+    if (discordOn && discordWebhookUrl) {
       try {
         await postDiscordWebhook(discordWebhookUrl, buildDiscordOrderAlert(data))
       } catch (error) {
@@ -59,7 +65,7 @@ export const sendAdminOrderAlertStep = createStep(
       }
     }
 
-    if (!toEmail) {
+    if (!emailOn || !toEmail) {
       return new StepResponse(null)
     }
 

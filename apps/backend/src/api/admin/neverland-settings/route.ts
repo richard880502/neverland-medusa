@@ -22,7 +22,7 @@ import type NeverlandSettingsModuleService from "../../../modules/neverland-sett
 import { updateNeverlandSettingsWorkflow } from "../../../workflows/neverland-settings/update-settings"
 
 /** 每個設定值的來源，讓後台可以明確告訴使用者「這個值是哪來的」 */
-type ValueSource = "database" | "env" | "empty"
+type ValueSource = "database" | "env" | "default" | "empty"
 
 interface ResolvedValue {
   value: string
@@ -59,6 +59,11 @@ export const GET = async (
         const envValue = field.env ? process.env[field.env] : undefined
         if (envValue) {
           values[field.key] = { value: envValue, source: "env" }
+          continue
+        }
+
+        if (field.defaultValue !== undefined) {
+          values[field.key] = { value: field.defaultValue, source: "default" }
           continue
         }
 

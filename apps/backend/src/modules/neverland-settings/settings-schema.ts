@@ -29,6 +29,14 @@ export interface SettingField {
   /** UI 用 password 輸入框（不代表會被遮蔽，見檔案開頭說明） */
   secret?: boolean
   required?: boolean
+  /** 資料庫與環境變數都沒有值時使用的預設值（目前只給 switch 用）。 */
+  defaultValue?: string
+}
+
+/** 一條可以單獨開關的通知通道：開關欄位 + 開啟時必須填好的欄位。 */
+export interface SettingChannel {
+  switchKey: string
+  fields: string[]
 }
 
 export interface SettingGroup {
@@ -36,6 +44,8 @@ export interface SettingGroup {
   label: string
   description?: string
   fields: SettingField[]
+  /** 由幾條可各自開關的通道組成的群組（取代必填欄位來判斷設定狀態）。 */
+  channels?: SettingChannel[]
 }
 
 export const SETTINGS_SCHEMA: SettingGroup[] = [
@@ -395,18 +405,46 @@ export const SETTINGS_SCHEMA: SettingGroup[] = [
     key: "admin_order_alert",
     label: "新訂單管理員通知",
     description:
-      "每次有新訂單成立（含尚未付款的 ATM／超商代碼取號）時，會以 Email 和／或 Discord" +
-      "通知管理員。兩種管道完全獨立，可以只填其中一組，或兩組都填。Email 使用這組設定的" +
-      "獨立 SMTP 帳號，不使用 Resend，也不會佔用其免費額度；Discord 只需要填入 Webhook" +
-      "網址。兩組都留空時不會發送任何管理員通知，也不影響客人收到的訂單確認信。",
+      "每筆新訂單（含尚未付款的 ATM／超商代碼取號）通知店家。Discord 與 Email 兩條線路各有開關，" +
+      "可以只開一條或兩條都開；關掉的線路設定會保留。Email 用這組自己的 SMTP 帳號，不走 Resend。" +
+      "兩條都關或都沒填時不會通知，也不影響客人收到的訂單確認信。",
+    // Discord 與 Email 可各自開關，開啟時才需要填好對應欄位。
+    channels: [
+      { switchKey: "discord_enabled", fields: ["discord_webhook_url"] },
+      { switchKey: "email_enabled", fields: ["to_email", "from_email", "smtp_host", "smtp_port", "smtp_user", "smtp_password"] },
+    ],
     fields: [
+      {
+        key: "discord_enabled",
+        label: "啟用 Discord 通知",
+        type: "switch",
+        defaultValue: "true",
+        description: "關掉時不會送 Discord，但網址會保留。",
+      },
+      {
+        key: "discord_webhook_url",
+        label: "Discord Webhook 網址",
+        type: "password",
+        secret: true,
+        env: "ADMIN_ORDER_ALERT_DISCORD_WEBHOOK_URL",
+        placeholder: "https://discord.com/api/webhooks/…",
+        description:
+          "在 Discord 頻道設定 → 整合 → Webhook 建立後複製網址貼上。訊息只有訂單編號、金額、付款狀態和商品，不含客人姓名與 Email。存檔後可按「傳送 Discord 測試訊息」確認。",
+      },
+      {
+        key: "email_enabled",
+        label: "啟用 Email 通知",
+        type: "switch",
+        defaultValue: "true",
+        description: "關掉時不會寄 Email，但 SMTP 設定會保留。",
+      },
       {
         key: "to_email",
         label: "通知收件人",
         type: "text",
         env: "ADMIN_ORDER_ALERT_TO_EMAIL",
         placeholder: "neverland1332@gmail.com",
-        description: "要用 Email 通知才需要填。新訂單通知要寄給誰，可以跟下面的寄件帳號相同。",
+        description: "Email 通知要寄給誰，可以跟下面的寄件帳號相同。",
       },
       {
         key: "from_name",
@@ -461,16 +499,6 @@ export const SETTINGS_SCHEMA: SettingGroup[] = [
         description:
           "跟上面「訂單通知信」的 SMTP 密碼是不同欄位，即使用同一個 Gmail 帳號也要" +
           "在這裡重新填一次應用程式密碼——兩組設定完全獨立儲存。",
-      },
-      {
-        key: "discord_webhook_url",
-        label: "Discord Webhook 網址",
-        type: "password",
-        secret: true,
-        env: "ADMIN_ORDER_ALERT_DISCORD_WEBHOOK_URL",
-        placeholder: "https://discord.com/api/webhooks/…",
-        description:
-          "在 Discord 頻道設定 → 整合 → Webhook 建立後複製網址貼上。訊息只有訂單編號、金額、付款狀態和商品，不含客人姓名與 Email。存檔後可按「傳送 Discord 測試訊息」確認。",
       },
     ],
   },
@@ -582,6 +610,29 @@ export const SETTINGS_SCHEMA: SettingGroup[] = [
 /** 取得某個群組的定義 */
 export function getSettingGroup(groupKey: string): SettingGroup | undefined {
   return SETTINGS_SCHEMA.find((g) => g.key === groupKey)
+}
+
+/**
+ * 讀 switch 欄位：存成 "true" 是開、"false" 是關；沒有值時依該欄位的 defaultValue，
+ * 沒有 defaultValue 就算關。找不到群組或欄位時丟錯（代表程式寫錯了）。
+ */
+export function isSwitchOn(groupKey: string, fieldKey: string, value: unknown): boolean {
+  const group = getSettingGroup(groupKey)
+  const field = group?.fields.find((f) => f.key === fieldKey)
+  if (!group || !field) {
+    throw new Error(`找不到設定欄位：${groupKey}.${fieldKey}`)
+  }
+
+  if (value === "true") {
+    return true
+  }
+  if (value === "false") {
+    return false
+  }
+  if (value === undefined || value === "" || value === null) {
+    return field.defaultValue === "true"
+  }
+  return false
 }
 
 /**
