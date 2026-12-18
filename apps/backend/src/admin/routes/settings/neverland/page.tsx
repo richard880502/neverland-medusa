@@ -176,8 +176,7 @@ const NeverlandSettingsPage = () => {
     },
   })
 
-  // 目前只有 ERP 整合這個群組需要「測試連線」，先不做成通用 schema 欄位——
-  // 等真的有第二個群組需要時再抽象化。
+  // ERP 整合與新訂單管理員通知各有自己的測試按鈕，先不做成通用 schema 欄位——\n  // 等真的有第三個群組需要時再抽象化。
   const testErpConnection = useMutation({
     mutationFn: () =>
       sdk.client.fetch<{ ok: boolean; reason?: string }>(
@@ -193,6 +192,30 @@ const NeverlandSettingsPage = () => {
     },
     onError: (err: unknown) => {
       toast.error("測試連線失敗", {
+        description: err instanceof Error ? err.message : "請查看伺服器日誌",
+      })
+    },
+  })
+
+  const testDiscord = useMutation({
+    mutationFn: () =>
+      sdk.client.fetch<{ ok: boolean; reason?: string }>(
+        "/admin/neverland-settings/admin-order-alert/test-discord",
+        { method: "POST" }
+      ),
+    onSuccess: (result) => {
+      if (result.ok) {
+        toast.success("已送出測試訊息", {
+          description: "請到 Discord 頻道確認有收到。",
+        })
+      } else {
+        toast.error("測試訊息沒有送出", {
+          description: result.reason ?? "未知錯誤",
+        })
+      }
+    },
+    onError: (err: unknown) => {
+      toast.error("測試訊息沒有送出", {
         description: err instanceof Error ? err.message : "請查看伺服器日誌",
       })
     },
@@ -404,6 +427,16 @@ const NeverlandSettingsPage = () => {
                           測試連線
                         </Button>
                       </>
+                    )}
+                    {group.key === "admin_order_alert" && (
+                      <Button
+                        variant="secondary"
+                        disabled={isDirty || testDiscord.isPending}
+                        isLoading={testDiscord.isPending}
+                        onClick={() => testDiscord.mutate()}
+                      >
+                        傳送 Discord 測試訊息
+                      </Button>
                     )}
                     <Button
                       variant="primary"

@@ -7,6 +7,7 @@
 
 import { Body, Container, Head, Heading, Html, Link, Preview, Section, Text } from "@react-email/components"
 import * as React from "react"
+import { formatAmount } from "../lib/format-amount"
 
 interface NewOrderAlertItem {
   product_title?: string | null
@@ -22,17 +23,6 @@ export interface NewOrderAlertProps {
   items?: NewOrderAlertItem[] | null
   adminOrderUrl: string
   isAwaitingPayment: boolean
-}
-
-function formatAmount(amount: number | string | undefined, currencyCode: string): string {
-  const value = Number(amount ?? 0)
-  if (currencyCode.toLowerCase() === "twd") {
-    return `NT$${Math.round(value).toLocaleString("zh-TW")}`
-  }
-  return new Intl.NumberFormat("zh-TW", {
-    style: "currency",
-    currency: currencyCode.toUpperCase(),
-  }).format(value)
 }
 
 export function newOrderAlertEmail({

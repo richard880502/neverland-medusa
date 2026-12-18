@@ -17,6 +17,7 @@ export interface AdminOrderAlertRuntimeConfig {
   smtp_secure?: string
   smtp_user?: string
   smtp_password?: string
+  discord_webhook_url?: string
 }
 
 let current: AdminOrderAlertRuntimeConfig | null = null
