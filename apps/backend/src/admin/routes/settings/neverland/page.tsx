@@ -63,6 +63,7 @@ interface SettingGroup {
   label: string
   description?: string
   fields: SettingField[]
+  completeWhenAnyOf?: string[][]
   values: Record<string, ResolvedValue>
 }
 
@@ -84,17 +85,27 @@ const SOURCE_LABEL: Record<ResolvedValue["source"], string> = {
 
 /**
  * 收合狀態下用來提示「這組設定大概填得如何」的狀態：
- * - completed：所有必填欄位都有值（不分來源是資料庫還是環境變數）
+ * - completed：所有必填欄位都有值（不分來源是資料庫還是環境變數）；
+ *   有 completeWhenAnyOf 的群組則是其中任一組欄位全部有值
  * - in-progress：部分必填欄位有值
  * - not-started：完全沒有必填欄位、或必填欄位都是空的
  */
 function computeGroupStatus(group: SettingGroup): "completed" | "in-progress" | "not-started" {
+  const isFilled = (key: string) => Boolean((group.values[key]?.value ?? "").trim())
+
+  if (group.completeWhenAnyOf?.length) {
+    if (group.completeWhenAnyOf.some((keys) => keys.every(isFilled))) {
+      return "completed"
+    }
+    return group.completeWhenAnyOf.flat().some(isFilled) ? "in-progress" : "not-started"
+  }
+
   const required = group.fields.filter((f) => f.required)
   if (required.length === 0) {
     return "not-started"
   }
 
-  const filledCount = required.filter((f) => (group.values[f.key]?.value ?? "").trim()).length
+  const filledCount = required.filter((f) => isFilled(f.key)).length
 
   if (filledCount === 0) {
     return "not-started"

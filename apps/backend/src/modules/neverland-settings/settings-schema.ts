@@ -36,6 +36,11 @@ export interface SettingGroup {
   label: string
   description?: string
   fields: SettingField[]
+  /**
+   * 沒有固定必填欄位、而是「填完其中一組就算設定好」的群組用：每個子陣列是一組
+   * 欄位鍵，任一組全部有值時，後台收合狀態顯示為完成。有這個設定時不看 required。
+   */
+  completeWhenAnyOf?: string[][]
 }
 
 export const SETTINGS_SCHEMA: SettingGroup[] = [
@@ -399,6 +404,11 @@ export const SETTINGS_SCHEMA: SettingGroup[] = [
       "通知管理員。兩種管道完全獨立，可以只填其中一組，或兩組都填。Email 使用這組設定的" +
       "獨立 SMTP 帳號，不使用 Resend，也不會佔用其免費額度；Discord 只需要填入 Webhook" +
       "網址。兩組都留空時不會發送任何管理員通知，也不影響客人收到的訂單確認信。",
+    // Discord 或 Email 任一條填好就算設定完成。
+    completeWhenAnyOf: [
+      ["discord_webhook_url"],
+      ["to_email", "from_email", "smtp_host", "smtp_port", "smtp_user", "smtp_password"],
+    ],
     fields: [
       {
         key: "to_email",

@@ -10,6 +10,7 @@
 | Email | 收件人＋寄件地址＋SMTP 主機／連接埠／帳號／密碼 | 這組自己的 SMTP 帳號，不走 Resend（`modules/neverland-admin-alert`） |
 
 - 可以只填一條，或兩條都填；都沒填就不通知，也不影響客人收到的訂單信。
+- 設定頁收合時的狀態圖示：Discord 網址有值，或 Email 六個欄位（收件人、寄件地址、SMTP 主機／連接埠／帳號／密碼）都有值，就顯示完成（`settings-schema.ts` 的 `completeWhenAnyOf`）。
 - 順序：**先送 Discord，再寄 Email**。SMTP 連不上時要等到逾時，不該拖到 Discord。
 - 任一條失敗只記 warning（`[neverland-admin-alert]`），不影響訂單、客人的信或另一條管道。沒有重送；後台鈴鐺仍會有「新訂單成立」。
 - 主機商擋了 SMTP 的 465／587 埠，所以目前 Email 這條實際上寄不出去，Discord 是主要管道。
