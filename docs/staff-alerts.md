@@ -1,0 +1,40 @@
+# 新訂單管理員通知（Email／Discord）
+
+每筆新訂單成立時（含尚未付款的 ATM／超商代碼取號），通知店家自己。設定在後台「設定 → Neverland 設定 → 新訂單管理員通知」，存檔立即生效，不用重新部署。
+
+## 兩條管道，互相獨立
+
+| 管道 | 需要填 | 走哪裡 |
+|---|---|---|
+| Discord | 「Discord Webhook 網址」 | 主機直接 POST 到 Discord（`lib/discord-webhook.ts`） |
+| Email | 收件人＋寄件地址＋SMTP 主機／連接埠／帳號／密碼 | 這組自己的 SMTP 帳號，不走 Resend（`modules/neverland-admin-alert`） |
+
+- 可以只填一條，或兩條都填；都沒填就不通知，也不影響客人收到的訂單信。
+- 順序：**先送 Discord，再寄 Email**。SMTP 連不上時要等到逾時，不該拖到 Discord。
+- 任一條失敗只記 warning（`[neverland-admin-alert]`），不影響訂單、客人的信或另一條管道。沒有重送；後台鈴鐺仍會有「新訂單成立」。
+- 主機商擋了 SMTP 的 465／587 埠，所以目前 Email 這條實際上寄不出去，Discord 是主要管道。
+
+## Discord 訊息內容
+
+`modules/neverland-admin-alert/lib/discord-order-alert.ts` 組訊息：
+
+- 標題「新訂單 #編號」，尚未付款加「（尚未付款）」並用黃色，已付款綠色。
+- 欄位：金額、付款狀態、商品×數量（超過 Discord 上限 1024 字會截斷加「…」）。
+- 連結到後台訂單頁。
+- **不放客人姓名與 Email**：Discord 是外部服務，要看客人資料請點後台連結。
+- 一律帶 `allowed_mentions: { parse: [] }`，商品名稱裡有 `@everyone` 也不會觸發提及。
+
+## Webhook 網址等同密碼
+
+拿到網址的人都能往頻道發訊息，所以：
+
+- 只接受 `https://discord.com`（及 `discordapp.com`、`ptb.`、`canary.`）的 `/api/webhooks/…`，其他網址直接拒絕、不送出。
+- 錯誤訊息與 log 不會出現網址（逾時回「Discord 沒有在 10 秒內回應」，其他連線錯誤回「連不上 Discord」，Discord 拒絕回「Discord 回應 HTTP 狀態碼」）。
+- 沒有後台設定時，會回退到環境變數 `ADMIN_ORDER_ALERT_DISCORD_WEBHOOK_URL`。
+
+## 設定與測試
+
+1. Discord 頻道「編輯頻道 → 整合 → Webhook → 新 Webhook」，複製網址。
+2. 貼到後台「Discord Webhook 網址」→ 儲存。
+3. 按「傳送 Discord 測試訊息」（`POST /admin/neverland-settings/admin-order-alert/test-discord`，只送一則測試訊息、不寫資料庫）。有未儲存的修改時按鈕不能按。
+4. 換頻道或停用：在 Discord 刪掉 Webhook，或把欄位清空再儲存。

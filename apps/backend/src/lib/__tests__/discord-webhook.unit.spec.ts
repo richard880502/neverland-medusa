@@ -78,6 +78,22 @@ describe("postDiscordWebhook", () => {
     expect(message).not.toContain(WEBHOOK_URL)
   })
 
+  it("逾時與連線失敗各有自己的說明，且不包含 Webhook 網址", async () => {
+    const timeout = Object.assign(new Error(`aborted ${WEBHOOK_URL}`), { name: "TimeoutError" })
+    await expect(
+      postDiscordWebhook(WEBHOOK_URL, {}, jest.fn().mockRejectedValue(timeout) as unknown as typeof fetch)
+    ).rejects.toThrow("Discord 沒有在 10 秒內回應")
+
+    const network = new TypeError(`fetch failed ${WEBHOOK_URL}`)
+    const rejected = postDiscordWebhook(
+      WEBHOOK_URL,
+      {},
+      jest.fn().mockRejectedValue(network) as unknown as typeof fetch
+    )
+    await expect(rejected).rejects.toThrow("連不上 Discord")
+    await expect(rejected).rejects.not.toThrow(WEBHOOK_URL)
+  })
+
   it("網址格式不對時不呼叫 fetch", async () => {
     const fetchMock = jest.fn()
 

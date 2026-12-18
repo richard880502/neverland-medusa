@@ -176,7 +176,8 @@ const NeverlandSettingsPage = () => {
     },
   })
 
-  // ERP 整合與新訂單管理員通知各有自己的測試按鈕，先不做成通用 schema 欄位——\n  // 等真的有第三個群組需要時再抽象化。
+  // ERP 整合與新訂單管理員通知各有自己的測試按鈕，先不做成通用 schema 欄位——
+  // 等真的有第三個群組需要時再抽象化。
   const testErpConnection = useMutation({
     mutationFn: () =>
       sdk.client.fetch<{ ok: boolean; reason?: string }>(

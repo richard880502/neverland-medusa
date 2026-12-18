@@ -407,7 +407,6 @@ export const SETTINGS_SCHEMA: SettingGroup[] = [
         env: "ADMIN_ORDER_ALERT_TO_EMAIL",
         placeholder: "neverland1332@gmail.com",
         description: "要用 Email 通知才需要填。新訂單通知要寄給誰，可以跟下面的寄件帳號相同。",
-        required: true,
       },
       {
         key: "from_name",
@@ -423,7 +422,6 @@ export const SETTINGS_SCHEMA: SettingGroup[] = [
         env: "ADMIN_ORDER_ALERT_FROM_EMAIL",
         placeholder: "neverland1332@gmail.com",
         description: "通常跟下面的 SMTP 帳號填同一個地址即可。",
-        required: true,
       },
       {
         key: "smtp_host",
@@ -431,7 +429,6 @@ export const SETTINGS_SCHEMA: SettingGroup[] = [
         type: "text",
         env: "ADMIN_ORDER_ALERT_SMTP_HOST",
         placeholder: "smtp.gmail.com",
-        required: true,
       },
       {
         key: "smtp_port",
@@ -440,7 +437,6 @@ export const SETTINGS_SCHEMA: SettingGroup[] = [
         env: "ADMIN_ORDER_ALERT_SMTP_PORT",
         placeholder: "587",
         description: "587（STARTTLS，下面「使用 SSL」關閉）或 465（SSL，下面開啟）。",
-        required: true,
       },
       {
         key: "smtp_secure",
@@ -455,13 +451,11 @@ export const SETTINGS_SCHEMA: SettingGroup[] = [
         type: "text",
         env: "ADMIN_ORDER_ALERT_SMTP_USER",
         placeholder: "neverland1332@gmail.com",
-        required: true,
       },
       {
         key: "smtp_password",
         label: "SMTP 密碼",
         type: "password",
-        required: true,
         env: "ADMIN_ORDER_ALERT_SMTP_PASSWORD",
         secret: true,
         description:

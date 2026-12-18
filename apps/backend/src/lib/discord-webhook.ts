@@ -68,8 +68,12 @@ export async function postDiscordWebhook(
       }),
       signal: AbortSignal.timeout(DISCORD_WEBHOOK_TIMEOUT_MS),
     })
-  } catch {
-    throw new Error("Discord Webhook 請求失敗")
+  } catch (error) {
+    // 只回報原因類型，不轉述原始錯誤：有些錯誤訊息會帶出網址。
+    if (error instanceof Error && error.name === "TimeoutError") {
+      throw new Error(`Discord 沒有在 ${DISCORD_WEBHOOK_TIMEOUT_MS / 1000} 秒內回應`)
+    }
+    throw new Error("連不上 Discord")
   }
 
   if (!response.ok) {
