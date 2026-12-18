@@ -1,21 +1,25 @@
 /**
  * 送出「新訂單管理員通知」——推送後台設定進 neverland-admin-alert provider
- * 讀得到的行程內快取，然後呼叫 createNotifications()。跟
- * workflows/steps/send-notification.ts 是同一個模式，分開一份的原因見
- * modules/neverland-admin-alert/service.ts 開頭的說明：這是完全獨立於
- * 客人訂單信之外的第二條通知管道。
+ * 讀得到的行程內快取。Email 與 Discord 是兩條獨立管道，可以各自設定或同時使用。
+ * Discord 先送，因為它很快；SMTP 可能等到連線超時才結束，Discord 失敗也不影響 Email。
  *
- * 沒有設定收件人（to_email 空白）就直接跳過，不呼叫 provider——避免在
- * 管理員還沒設定這個功能時，每筆新訂單都在 log 留一筆「找不到收件人」
- * 之類的雜訊。
+ * 沒有設定任何通知管道（to_email 與 Discord Webhook 都空白）就直接跳過，
+ * 不呼叫 provider——避免在管理員還沒設定這個功能時，每筆新訂單都在 log 留一筆
+ * 「找不到收件人」之類的雜訊。
  */
 
 import type { INotificationModuleService, Logger } from "@medusajs/framework/types"
 import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils"
 import { createStep, StepResponse } from "@medusajs/framework/workflows-sdk"
 
+import { describeError } from "../../lib/describe-error"
+import { postDiscordWebhook } from "../../lib/discord-webhook"
 import { NEVERLAND_SETTINGS } from "../../modules/neverland-settings"
 import type NeverlandSettingsModuleService from "../../modules/neverland-settings/service"
+import {
+  buildDiscordOrderAlert,
+  resolveDiscordWebhookUrl,
+} from "../../modules/neverland-admin-alert/lib/discord-order-alert"
 import { setAdminOrderAlertRuntimeConfig } from "../../modules/neverland-admin-alert/lib/runtime-config"
 import type { NewOrderAlertProps } from "../../modules/neverland-admin-alert/emails/new-order-alert"
 
@@ -27,12 +31,14 @@ export const sendAdminOrderAlertStep = createStep(
     const logger = container.resolve<Logger>(ContainerRegistrationKeys.LOGGER)
 
     let toEmail: string | undefined
+    let discordWebhookUrl: string | undefined
 
     try {
       const settings =
         container.resolve<NeverlandSettingsModuleService>(NEVERLAND_SETTINGS)
       const stored = await settings.getGroup("admin_order_alert")
       setAdminOrderAlertRuntimeConfig(stored)
+      discordWebhookUrl = resolveDiscordWebhookUrl(stored)
       toEmail = (stored.to_email as string | undefined) || process.env.ADMIN_ORDER_ALERT_TO_EMAIL
     } catch (error) {
       logger.warn(
@@ -41,6 +47,16 @@ export const sendAdminOrderAlertStep = createStep(
         }`
       )
       return new StepResponse(null)
+    }
+
+    if (discordWebhookUrl) {
+      try {
+        await postDiscordWebhook(discordWebhookUrl, buildDiscordOrderAlert(data))
+      } catch (error) {
+        logger.warn(
+          `[neverland-admin-alert] Discord 新訂單通知沒有送出（訂單 ${data.orderCode}）：${describeError(error)}`
+        )
+      }
     }
 
     if (!toEmail) {

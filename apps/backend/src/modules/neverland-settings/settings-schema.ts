@@ -395,11 +395,10 @@ export const SETTINGS_SCHEMA: SettingGroup[] = [
     key: "admin_order_alert",
     label: "新訂單管理員通知",
     description:
-      "每次有新訂單成立（含尚未付款的 ATM／超商代碼取號）時，寄一封簡短通知信給" +
-      "管理員自己。這組設定跟上面「訂單通知信」（寄給客人）完全獨立、固定走 SMTP，" +
-      "不會共用也不會佔用 Resend 的每月免費額度——對內通知本來就不需要 Resend" +
-      "那種交易信送達率保證，用一般信箱（例如 Gmail）帳號寄就好。留空 SMTP 主機" +
-      "則不會寄出這封通知信，但不影響客人收到的訂單確認信。",
+      "每次有新訂單成立（含尚未付款的 ATM／超商代碼取號）時，會以 Email 和／或 Discord" +
+      "通知管理員。兩種管道完全獨立，可以只填其中一組，或兩組都填。Email 使用這組設定的" +
+      "獨立 SMTP 帳號，不使用 Resend，也不會佔用其免費額度；Discord 只需要填入 Webhook" +
+      "網址。兩組都留空時不會發送任何管理員通知，也不影響客人收到的訂單確認信。",
     fields: [
       {
         key: "to_email",
@@ -407,8 +406,7 @@ export const SETTINGS_SCHEMA: SettingGroup[] = [
         type: "text",
         env: "ADMIN_ORDER_ALERT_TO_EMAIL",
         placeholder: "neverland1332@gmail.com",
-        description: "新訂單通知要寄給誰，可以跟下面的寄件帳號相同。",
-        required: true,
+        description: "要用 Email 通知才需要填。新訂單通知要寄給誰，可以跟下面的寄件帳號相同。",
       },
       {
         key: "from_name",
@@ -424,7 +422,6 @@ export const SETTINGS_SCHEMA: SettingGroup[] = [
         env: "ADMIN_ORDER_ALERT_FROM_EMAIL",
         placeholder: "neverland1332@gmail.com",
         description: "通常跟下面的 SMTP 帳號填同一個地址即可。",
-        required: true,
       },
       {
         key: "smtp_host",
@@ -432,7 +429,6 @@ export const SETTINGS_SCHEMA: SettingGroup[] = [
         type: "text",
         env: "ADMIN_ORDER_ALERT_SMTP_HOST",
         placeholder: "smtp.gmail.com",
-        required: true,
       },
       {
         key: "smtp_port",
@@ -441,7 +437,6 @@ export const SETTINGS_SCHEMA: SettingGroup[] = [
         env: "ADMIN_ORDER_ALERT_SMTP_PORT",
         placeholder: "587",
         description: "587（STARTTLS，下面「使用 SSL」關閉）或 465（SSL，下面開啟）。",
-        required: true,
       },
       {
         key: "smtp_secure",
@@ -456,18 +451,26 @@ export const SETTINGS_SCHEMA: SettingGroup[] = [
         type: "text",
         env: "ADMIN_ORDER_ALERT_SMTP_USER",
         placeholder: "neverland1332@gmail.com",
-        required: true,
       },
       {
         key: "smtp_password",
         label: "SMTP 密碼",
         type: "password",
-        required: true,
         env: "ADMIN_ORDER_ALERT_SMTP_PASSWORD",
         secret: true,
         description:
           "跟上面「訂單通知信」的 SMTP 密碼是不同欄位，即使用同一個 Gmail 帳號也要" +
           "在這裡重新填一次應用程式密碼——兩組設定完全獨立儲存。",
+      },
+      {
+        key: "discord_webhook_url",
+        label: "Discord Webhook 網址",
+        type: "password",
+        secret: true,
+        env: "ADMIN_ORDER_ALERT_DISCORD_WEBHOOK_URL",
+        placeholder: "https://discord.com/api/webhooks/…",
+        description:
+          "在 Discord 頻道設定 → 整合 → Webhook 建立後複製網址貼上。訊息只有訂單編號、金額、付款狀態和商品，不含客人姓名與 Email。存檔後可按「傳送 Discord 測試訊息」確認。",
       },
     ],
   },
