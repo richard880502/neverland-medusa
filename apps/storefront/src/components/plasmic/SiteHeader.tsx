@@ -2,12 +2,13 @@
 
 import { useEffect, useState } from "react"
 import type { CSSProperties } from "react"
-import type React from "react"
 import { usePathname } from "next/navigation"
 import CartDropdown from "@modules/layout/components/cart-dropdown"
+import SearchTrigger from "@modules/search/components/search-trigger"
 import AccountPopover from "./AccountPopover"
 import { FULL_BLEED, inter, useCountryPrefix } from "./shared"
 import { legacyImageUrl } from "@lib/util/legacy-image-url"
+import { isPlainClick } from "@lib/util/is-plain-click"
 
 export type HeaderLink = { label: string; href: string }
 
@@ -135,11 +136,6 @@ export const DEFAULT_MENU: HeaderMenuItem[] = [
 /** 選單裡連到會員頁的項目改成打開浮動視窗（Plasmic 選單資料裡的 href 是 /account） */
 function isAccountItem(item: HeaderMenuItem) {
   return item.href.replace(/\/+$/, "") === "/account" && !item.children?.length
-}
-
-/** 按住 Ctrl／Cmd／Shift 或中鍵時照原本連結開新分頁，不打開視窗 */
-function isPlainClick(e: React.MouseEvent) {
-  return e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey
 }
 
 const SearchIcon = ({ size = 16 }: { size?: number }) => (
@@ -494,16 +490,15 @@ export default function SiteHeader({
                   return (
                     <div
                       key="search"
-                      className="hidden small:flex items-center px-3"
+                      className="flex items-center px-2 small:px-3"
                     >
-                      <a
-                        href={link("/search")}
+                      <SearchTrigger
                         aria-label="搜尋"
                         data-testid="nav-search-button"
                         className="flex items-center hover:opacity-70"
                       >
                         <SearchIcon size={16} />
-                      </a>
+                      </SearchTrigger>
                     </div>
                   )
                 }
@@ -585,14 +580,13 @@ export default function SiteHeader({
                 setAccountOpen("mobile")
               }}
             />
-            <a
-              href={link("/search")}
+            <SearchTrigger
               onClick={closeMenu}
               className="block uppercase"
               style={{ padding: "12px 0", fontSize: 14, color: "#222" }}
             >
               搜尋
-            </a>
+            </SearchTrigger>
           </div>
         )}
       </header>

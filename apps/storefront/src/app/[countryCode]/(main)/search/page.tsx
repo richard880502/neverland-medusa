@@ -3,21 +3,17 @@ import { notFound } from "next/navigation"
 
 import { listProducts } from "@lib/data/products"
 import { getRegion } from "@lib/data/regions"
+import { normalizeSearchQuery, SEARCH_RESULT_LIMIT } from "@lib/util/search"
 import ProductPreview from "@modules/products/components/product-preview"
 import SearchForm from "@modules/search/components/search-form"
-
-const RESULT_LIMIT = 24
 
 type Props = {
   params: Promise<{ countryCode: string }>
   searchParams: Promise<{ q?: string | string[] }>
 }
 
-const getQuery = (q?: string | string[]) =>
-  (Array.isArray(q) ? q[0] : q)?.trim().slice(0, 200) ?? ""
-
 export async function generateMetadata(props: Props): Promise<Metadata> {
-  const query = getQuery((await props.searchParams).q)
+  const query = normalizeSearchQuery((await props.searchParams).q)
   return {
     title: query ? `「${query}」的搜尋結果 - Neverland` : "搜尋 - Neverland",
     robots: { index: false, follow: true },
@@ -26,7 +22,7 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
 
 export default async function SearchPage(props: Props) {
   const { countryCode } = await props.params
-  const query = getQuery((await props.searchParams).q)
+  const query = normalizeSearchQuery((await props.searchParams).q)
 
   const region = await getRegion(countryCode)
   if (!region) {
@@ -36,7 +32,7 @@ export default async function SearchPage(props: Props) {
   const { response } = query
     ? await listProducts({
         countryCode,
-        queryParams: { q: query, limit: RESULT_LIMIT },
+        queryParams: { q: query, limit: SEARCH_RESULT_LIMIT },
       })
     : { response: { products: [], count: 0 } }
 
