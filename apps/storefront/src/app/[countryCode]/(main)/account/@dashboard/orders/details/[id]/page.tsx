@@ -1,7 +1,10 @@
-import { retrieveOrder } from "@lib/data/orders"
-import OrderDetailsTemplate from "@modules/order/templates/order-details-template"
 import { Metadata } from "next"
 import { notFound } from "next/navigation"
+
+import { listMyOrderStatuses } from "@lib/data/order-status"
+import { retrieveOrder } from "@lib/data/orders"
+import { getOrderCode } from "@lib/util/order-code"
+import OrderDetailsTemplate from "@modules/order/templates/order-details-template"
 
 type Props = {
   params: Promise<{ id: string }>
@@ -16,8 +19,8 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
   }
 
   return {
-    title: `訂單 #${order.display_id} - Neverland`,
-    description: `View your order`,
+    title: `訂單 ${getOrderCode(order)} - Neverland`,
+    description: "查看訂單內容與配送進度。",
   }
 }
 
@@ -29,5 +32,9 @@ export default async function OrderDetailPage(props: Props) {
     notFound()
   }
 
-  return <OrderDetailsTemplate order={order} />
+  const statuses = await listMyOrderStatuses([order.id])
+
+  return (
+    <OrderDetailsTemplate order={order} status={statuses[order.id] ?? null} />
+  )
 }

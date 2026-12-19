@@ -1,24 +1,30 @@
 "use client"
 
+import { HttpTypes } from "@medusajs/types"
+
+import type { OrderStatusMap } from "@lib/data/order-status"
+import LocalizedClientLink from "@modules/common/components/localized-client-link"
 import { Button } from "@modules/common/components/ui"
 
 import OrderCard from "../order-card"
-import LocalizedClientLink from "@modules/common/components/localized-client-link"
-import { HttpTypes } from "@medusajs/types"
 
-const OrderOverview = ({ orders }: { orders: HttpTypes.StoreOrder[] }) => {
+const OrderOverview = ({
+  orders,
+  statuses,
+}: {
+  orders: HttpTypes.StoreOrder[]
+  /** 各訂單的狀態（訂單 id → 狀態），查不到的訂單就沒有 */
+  statuses?: OrderStatusMap
+}) => {
   if (orders?.length) {
     return (
-      <div className="flex flex-col gap-y-8 w-full">
+      <ul className="flex flex-col w-full divide-y divide-gray-200 border-y border-gray-200">
         {orders.map((o) => (
-          <div
-            key={o.id}
-            className="border-b border-gray-200 pb-6 last:pb-0 last:border-none"
-          >
-            <OrderCard order={o} />
-          </div>
+          <li key={o.id} className="py-6">
+            <OrderCard order={o} status={statuses?.[o.id]} />
+          </li>
         ))}
-      </div>
+      </ul>
     )
   }
 
