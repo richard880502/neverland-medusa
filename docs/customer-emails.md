@@ -13,6 +13,12 @@
 如果信已經送出、只是沒等到回應，**不會**換第二條路，因為客人可能會收到兩封。這種信
 記成 `failure`，下一輪用同一個編號再送，由 Resend 認出重複（編號保留 24 小時）。
 
+如果前後兩次走了不同的路（例如第一次走 API、補寄時 API 連不上改走 SMTP），信的內容格式
+不同，Resend 會回「這個編號已經用過，但內容不一樣」（API 是 409 `invalid_idempotent_request`，
+SMTP 是 550）。這代表 Resend 先前已經收下這封信，所以記成 `success`、不再補寄，也不會
+觸發鈴鐺提醒。Resend 回「同一個編號還在處理中」（409 `concurrent_idempotent_requests`）時
+仍記成 `failure`，下一輪再送。判斷寫在 `send-email.ts`。
+
 後台選「SMTP」寄信時只有那一條路，補寄規則相同。
 
 ## 自動補寄
