@@ -359,4 +359,62 @@ httpSuite(({ api, getContainer }) => {
       expect(walletCodes(walletB)).not.toContain("WALLET-PRIVATE")
     })
   })
+
+  describe("會員訂單狀態", () => {
+    const readStatuses = async (headers: Headers, orderIds: unknown) =>
+      api.post(
+        "/store/customers/me/order-statuses",
+        { order_ids: orderIds },
+        { headers, validateStatus: () => true }
+      )
+
+    it("未登入不能查訂單狀態", async () => {
+      const response = await readStatuses(fixture.storeHeaders, ["order_x"])
+
+      expect(response.status).toBe(401)
+    })
+
+    it("會員查得到自己訂單的狀態，回應不含個資", async () => {
+      const { orderId } = await placeBankTransferOrder(memberA, MEMBER_A_EMAIL)
+      const response = await readStatuses(memberA.headers, [orderId])
+
+      expect(response.status).toBe(200)
+      const status = response.data.statuses[orderId]
+      expect(status.order_code).toMatch(/^NL\d{8}-/)
+      expect(status.progress.stage_labels).toHaveLength(4)
+      expect(status.progress.active_index).toBe(1)
+      expect(status.items).toHaveLength(1)
+      expect(typeof status.payment_status).toBe("string")
+
+      const serialized = JSON.stringify(response.data)
+      expect(serialized).not.toContain(MEMBER_A_EMAIL)
+      expect(serialized).not.toContain("0912345678")
+      expect(serialized).not.toContain("測試路")
+    })
+
+    it("會員 B 查不到會員 A 的訂單狀態", async () => {
+      const { orderId } = await placeBankTransferOrder(memberA, MEMBER_A_EMAIL)
+      const response = await readStatuses(memberB.headers, [orderId])
+
+      expect(response.status).toBe(200)
+      expect(response.data).toEqual({ statuses: {} })
+    })
+
+    it("order_ids 格式不對時回空結果", async () => {
+      const invalidOrderIds = [
+        undefined,
+        "order_x",
+        { $ne: "" },
+        [],
+        [123, null],
+      ]
+
+      for (const orderIds of invalidOrderIds) {
+        const response = await readStatuses(memberA.headers, orderIds)
+
+        expect(response.status).toBe(200)
+        expect(response.data).toEqual({ statuses: {} })
+      }
+    })
+  })
 })

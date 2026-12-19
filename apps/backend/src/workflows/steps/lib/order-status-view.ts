@@ -9,6 +9,12 @@
  * 要增加或修改客人看到的訂單狀態，改這個檔案。說明見 docs/order-status.md。
  */
 
+import type { MedusaContainer, RemoteQueryFunction } from "@medusajs/framework/types"
+import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
+
+import { ECPAY_LOGISTICS } from "../../../modules/ecpay-logistics"
+import { describeLogisticsSemanticStage } from "../../../modules/ecpay-logistics/lib/status-semantics"
+import type EcpayLogisticsModuleService from "../../../modules/ecpay-logistics/service"
 
 export type OrderStatusItem = {
   title: string
@@ -95,6 +101,8 @@ export type OrderStatusProgress = {
 }
 
 export type LogisticsOrderCandidate = {
+  /** 這張物流單屬於哪一筆訂單；一次查多筆訂單時用它分組 */
+  order_id?: string | null
   semantic_stage: "arrived" | "picked_up" | "delivery_failed" | null
   last_status_at: string | null
   // 選填：既有的 deriveProgress() 單元測試(見 __tests__/lookup-order-status-
@@ -289,4 +297,127 @@ export function deriveFulfillmentStatus(order: OrderCandidate): string {
   }
 
   return "fulfilled"
+}
+
+/**
+ * 查訂單狀態要用的欄位。
+ *
+ * `shipping_methods.amount` 一定要跟 `total`／`subtotal` 一起查：只要選了
+ * `shipping_methods` 卻沒帶 `amount`，Medusa 算出來的 total／subtotal 會少算
+ * 一次運費，而且不會報錯（2026-09-11 用真實測試站訂單和官方
+ * `/store/orders/:id` 都重現過）。
+ *
+ * `items.*` 要整包查：混著單獨列 OrderItem／OrderLineItem 各自的欄位，會拿到
+ * 沒有正確合併的資料（見 get-order-by-merchant-trade-no.ts 的說明）。
+ */
+export const ORDER_STATUS_FIELDS = [
+  "id",
+  "email",
+  "status",
+  "created_at",
+  "currency_code",
+  "total",
+  "subtotal",
+  "metadata",
+  "items.*",
+  "shipping_methods.name",
+  "shipping_methods.amount",
+  "payment_collections.status",
+  "fulfillments.shipped_at",
+  "fulfillments.delivered_at",
+  "fulfillments.canceled_at",
+]
+
+/**
+ * 把一筆訂單和它的超商物流單（沒有就是 null）轉成客人看到的狀態資料。
+ *
+ * 「訂單總計」故意用 subtotal 而不是 total：付款被取消時 Medusa 的
+ * order.total 會變成 0，subtotal（商品＋運費－折扣）才是這筆訂單原本的金額
+ * （2026-09-11 用真實測試站訂單查證）。
+ */
+export function buildOrderStatusResult(
+  order: OrderCandidate,
+  logisticsOrder: LogisticsOrderCandidate | null
+): OrderStatusResult {
+  const orderCode = order.metadata?.order_code
+
+  return {
+    order_code: typeof orderCode === "string" ? orderCode : "",
+    status: order.status,
+    fulfillment_status: deriveFulfillmentStatus(order),
+    payment_status: derivePaymentStatus(order),
+    created_at: order.created_at,
+    currency_code: order.currency_code,
+    total: order.subtotal,
+    shipping_method: order.shipping_methods?.[0]?.name ?? null,
+    logistics_status: describeLogisticsSemanticStage(
+      logisticsOrder?.semantic_stage ?? null
+    ),
+    logistics_number: formatLogisticsNumber(
+      logisticsOrder?.cvs_payment_no,
+      logisticsOrder?.cvs_validation_no
+    ),
+    pickup_store_name: logisticsOrder?.receiver_store_name ?? null,
+    progress: deriveProgress(order, logisticsOrder),
+    items: (order.items ?? []).map((item) => ({
+      title: item.product_title ?? "",
+      variant_title: item.variant_title ?? null,
+      thumbnail: item.thumbnail ?? null,
+      quantity: item.quantity,
+      unit_price: item.unit_price ?? null,
+    })),
+  }
+}
+
+export type LoadedOrderStatus = {
+  order: OrderCandidate
+  result: OrderStatusResult
+}
+
+/**
+ * 依條件查訂單，連同各自的超商物流單一次查好，回傳算好的狀態。
+ * 誰可以看哪一筆訂單由呼叫端決定（用 filters 限制，或查完再比對），這裡不判斷。
+ */
+export async function loadOrderStatusResults(
+  container: MedusaContainer,
+  filters: Record<string, unknown>
+): Promise<LoadedOrderStatus[]> {
+  const query = container.resolve<RemoteQueryFunction>(
+    ContainerRegistrationKeys.QUERY
+  )
+  const { data } = await query.graph({
+    entity: "order",
+    fields: ORDER_STATUS_FIELDS,
+    filters,
+  })
+  const orders = data as unknown as OrderCandidate[]
+
+  if (orders.length === 0) {
+    return []
+  }
+
+  const logisticsService =
+    container.resolve<EcpayLogisticsModuleService>(ECPAY_LOGISTICS)
+  const logisticsOrders = (await logisticsService.listEcpayLogisticsOrders({
+    order_id: orders.map((order) => order.id),
+  })) as unknown as LogisticsOrderCandidate[]
+
+  // 一筆訂單取第一張物流單，跟原本單筆查詢的取法一樣
+  const logisticsByOrderId = new Map<string, LogisticsOrderCandidate>()
+  for (const logisticsOrder of logisticsOrders) {
+    if (
+      logisticsOrder.order_id &&
+      !logisticsByOrderId.has(logisticsOrder.order_id)
+    ) {
+      logisticsByOrderId.set(logisticsOrder.order_id, logisticsOrder)
+    }
+  }
+
+  return orders.map((order) => ({
+    order,
+    result: buildOrderStatusResult(
+      order,
+      logisticsByOrderId.get(order.id) ?? null
+    ),
+  }))
 }

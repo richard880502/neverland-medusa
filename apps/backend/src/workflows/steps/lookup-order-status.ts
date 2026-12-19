@@ -45,25 +45,17 @@
  * Medusa 官方 `/store/orders/:id` API 重現過，不是這裡土法煉鋼的
  * query.graph() 特有的問題）——`shipping_methods.amount` 一定要跟
  * `total`／`subtotal` 一起明確列出來查，兩個都要顧到才會拿到正確數字。
+ *
+ * 2026-12-20：訂單狀態的欄位與算法搬到 lib/order-status-view.ts，跟會員頁
+ * 共用同一份；這個檔案只負責「訂單編號＋Email 對不對得上」。
  */
 
-import type { RemoteQueryFunction } from "@medusajs/framework/types"
-import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 import { createStep, StepResponse } from "@medusajs/framework/workflows-sdk"
-
-import { ECPAY_LOGISTICS } from "../../modules/ecpay-logistics"
-import { describeLogisticsSemanticStage } from "../../modules/ecpay-logistics/lib/status-semantics"
-import type EcpayLogisticsModuleService from "../../modules/ecpay-logistics/service"
 
 import { isValidOrderCodeFormat, getTaipeiDayWindow } from "./lookup-order-for-transfer"
 import { getOrCreateOrderCodeMap } from "./lib/order-code-day-cache"
 import {
-  deriveFulfillmentStatus,
-  derivePaymentStatus,
-  deriveProgress,
-  formatLogisticsNumber,
-  type LogisticsOrderCandidate,
-  type OrderCandidate,
+  loadOrderStatusResults,
   type OrderStatusResult,
 } from "./lib/order-status-view"
 
@@ -110,103 +102,20 @@ export const lookupOrderStatusStep = createStep(
       return new StepResponse<OrderStatusResult | null>(null)
     }
 
-    const query = container.resolve<RemoteQueryFunction>(ContainerRegistrationKeys.QUERY)
+    // 用 id 單筆查這一筆訂單並算出狀態（欄位與算法見 lib/order-status-view.ts）
+    const [loaded] = await loadOrderStatusResults(container, { id: orderId })
 
-    // 用 id 單筆撈這一筆訂單的完整明細——比撈整天訂單再篩選便宜很多。
-    //
-    // 2026-09-11：`shipping_methods.amount` 一定要跟著 `total`／
-    // `subtotal` 一起要——直接查證過（真實 staging 訂單資料）：漏了這個
-    // 欄位，Medusa 算出來的 total/subtotal 會整個少算一次運費金額（本來
-    // total 該是 0、subtotal 該是 1660，漏了 amount 欄位時變成
-    // total=-80、subtotal=1580，剛好都少了運費的 80）——只要
-    // `shipping_methods` 這個關聯有被選取但沒帶 `amount` 欄位，Medusa 的
-    // 訂單金額計算就會靜默算錯，不會噴錯誤，親自用 Medusa 官方
-    // `/store/orders/:id` API（不是只有這裡的裸 query.graph()）重現過
-    // 同樣的問題，補上 `amount` 後兩邊都正確。
-    // `items.*` 要用萬用字元整包要——這個專案已經實測過混著單獨列名
-    // OrderItem／OrderLineItem 各自才有的欄位會回傳沒有正確合併過的資料
-    // （見 get-order-by-merchant-trade-no.ts 的說明），這裡沿用同一套
-    // 安全欄位列法。
-    const { data: orders } = await query.graph({
-      entity: "order",
-      fields: [
-        "id",
-        "email",
-        "status",
-        "created_at",
-        "currency_code",
-        "total",
-        "subtotal",
-        "metadata",
-        "items.*",
-        "shipping_methods.name",
-        "shipping_methods.amount",
-        "payment_collections.status",
-        "fulfillments.shipped_at",
-        "fulfillments.delivered_at",
-        "fulfillments.canceled_at",
-      ],
-      filters: { id: orderId },
-    })
-
-    const [order] = orders as unknown as OrderCandidate[]
-
-    if (!order || order.metadata?.order_code !== normalizedCode) {
+    if (!loaded || loaded.order.metadata?.order_code !== normalizedCode) {
       return new StepResponse<OrderStatusResult | null>(null)
     }
 
     const emailMatches =
-      (order.email ?? "").trim().toLowerCase() === normalizedEmail
+      (loaded.order.email ?? "").trim().toLowerCase() === normalizedEmail
 
     if (!emailMatches) {
       return new StepResponse<OrderStatusResult | null>(null)
     }
 
-    const logisticsService =
-      container.resolve<EcpayLogisticsModuleService>(ECPAY_LOGISTICS)
-    const logisticsOrders = (await logisticsService.listEcpayLogisticsOrders({
-      order_id: order.id,
-    })) as unknown as LogisticsOrderCandidate[]
-    const logisticsOrder = logisticsOrders[0] ?? null
-    const logisticsStatus = describeLogisticsSemanticStage(
-      logisticsOrder?.semantic_stage ?? null
-    )
-
-    const result: OrderStatusResult = {
-      order_code: normalizedCode,
-      status: order.status,
-      fulfillment_status: deriveFulfillmentStatus(order),
-      payment_status: derivePaymentStatus(order),
-      created_at: order.created_at,
-      currency_code: order.currency_code,
-      // 2026-09-11：故意用 subtotal，不是 total——直接查證過（真實
-      // staging 訂單資料）：Medusa 的 order.total 在對應的
-      // payment_collection 狀態是 "canceled" 時會變成 0（即使商品/運費
-      // 明細都還在），但 subtotal（= item_total + shipping_total -
-      // discount_total）不受這個影響，一直保持訂單原本的金額。這裡的
-      // 「訂單總計」對客人來說該顯示「這筆訂單本來多少錢」，不是 Medusa
-      // 內部「目前還欠多少」的語意（使用者原話：「訂單總計的金額為什麼
-      // 怪怪的」，實測發現 sharmy0131@gmail.com 名下 5 筆已取消訂單裡有
-      // 4 筆 total=0，只有付款狀態是 completed（沒有被取消）的那筆
-      // total 才等於 subtotal）。
-      total: order.subtotal,
-      shipping_method: order.shipping_methods?.[0]?.name ?? null,
-      logistics_status: logisticsStatus,
-      logistics_number: formatLogisticsNumber(
-        logisticsOrder?.cvs_payment_no,
-        logisticsOrder?.cvs_validation_no
-      ),
-      pickup_store_name: logisticsOrder?.receiver_store_name ?? null,
-      progress: deriveProgress(order, logisticsOrder),
-      items: (order.items ?? []).map((item) => ({
-        title: item.product_title ?? "",
-        variant_title: item.variant_title ?? null,
-        thumbnail: item.thumbnail ?? null,
-        quantity: item.quantity,
-        unit_price: item.unit_price ?? null,
-      })),
-    }
-
-    return new StepResponse<OrderStatusResult | null>(result)
+    return new StepResponse<OrderStatusResult | null>(loaded.result)
   },
 )
