@@ -44,8 +44,8 @@ const OrderDetailsTemplate: React.FC<OrderDetailsTemplateProps> = ({
         <OrderStatusPanel order={order} status={status} />
         <Items order={order} />
         <ShippingDetails order={order} compact />
-        <OrderSummary order={order} />
-        <Help />
+        <OrderSummary order={order} compact total={status?.total} />
+        <Help compact />
       </div>
     </div>
   )

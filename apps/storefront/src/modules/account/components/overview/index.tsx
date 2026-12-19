@@ -7,6 +7,7 @@ import { getOrderCode } from "@lib/util/order-code"
 import { formatOrderDate } from "@lib/util/order-status-labels"
 import AccountPageHeader from "@modules/account/components/page-header"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
+import SectionHeading from "@modules/common/components/section-heading"
 import ChevronDown from "@modules/common/icons/chevron-down"
 import OrderStatusBadge from "@modules/order/components/order-status-badge"
 
@@ -78,7 +79,7 @@ const Overview = ({ customer, orders, statuses }: OverviewProps) => {
 
       <section className="mt-8 small:mt-0">
         <div className="mb-4 flex items-baseline justify-between gap-x-4">
-          <h2 className="text-large-semi text-ink">最近訂單</h2>
+          <SectionHeading>最近訂單</SectionHeading>
           {recentOrders.length > 0 && (
             <LocalizedClientLink href="/account/orders" className={LINK_CLASS}>
               查看全部訂單
@@ -160,7 +161,7 @@ const SummaryCard = ({ title, text, href, action, testId }: SummaryCardProps) =>
       className="flex flex-col gap-y-2 rounded-lg border border-gray-200 p-5"
       data-testid={testId}
     >
-      <h2 className="text-large-semi text-ink">{title}</h2>
+      <SectionHeading>{title}</SectionHeading>
       <p className="text-base-regular text-ui-fg-subtle">{text}</p>
       <LocalizedClientLink href={href} className={LINK_CLASS}>
         {action}

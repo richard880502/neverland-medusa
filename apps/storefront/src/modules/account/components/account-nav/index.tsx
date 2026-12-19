@@ -22,7 +22,7 @@ const NAV_ITEM_ACTIVE_CLASS = "border-ink font-semibold text-ink"
 
 // 手機選單每一列共用的樣式
 const MOBILE_ROW_CLASS =
-  "flex items-center justify-between py-4 border-b border-gray-200 px-8"
+  "flex items-center justify-between py-4 border-b border-gray-200 px-2"
 
 const AccountNav = ({
   customer,
@@ -52,7 +52,7 @@ const AccountNav = ({
           </LocalizedClientLink>
         ) : (
           <>
-            <div className="text-xl-semi mb-4 px-8">
+            <div className="text-xl-semi mb-4">
               {getCustomerGreeting(customer)}
             </div>
             <div className="text-base-regular">

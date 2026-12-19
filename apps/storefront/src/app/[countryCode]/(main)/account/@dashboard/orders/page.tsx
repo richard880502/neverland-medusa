@@ -9,7 +9,7 @@ import TransferRequestForm from "@modules/account/components/transfer-request-fo
 import AccountPageHeader from "@modules/account/components/page-header"
 
 export const metadata: Metadata = {
-  title: "訂單 - Neverland",
+  title: "訂單紀錄 - Neverland",
   description: "檢視您過去的訂單紀錄。",
 }
 
