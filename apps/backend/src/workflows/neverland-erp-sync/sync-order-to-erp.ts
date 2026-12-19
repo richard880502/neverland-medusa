@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto"
 
-import type { INotificationModuleService, Logger, MedusaContainer, RemoteQueryFunction } from "@medusajs/framework/types"
-import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils"
+import type { Logger, MedusaContainer, RemoteQueryFunction } from "@medusajs/framework/types"
+import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 import {
   createStep,
   createWorkflow,
@@ -9,6 +9,7 @@ import {
   WorkflowResponse,
 } from "@medusajs/framework/workflows-sdk"
 
+import { notifyStaff } from "../../lib/notify-staff"
 import { NEVERLAND_ERP_SYNC } from "../../modules/neverland-erp-sync"
 import {
   buildErpItems,
@@ -386,26 +387,10 @@ async function notifyAdminOfSyncFailure(
   orderId: string,
   reason: string
 ): Promise<void> {
-  try {
-    const notificationModuleService = container.resolve<INotificationModuleService>(Modules.NOTIFICATION)
-    await notificationModuleService.createNotifications([
-      {
-        to: "",
-        channel: "feed",
-        template: "admin-ui",
-        data: {
-          title: "訂單 ERP 同步失敗",
-          description: `訂單 ${orderId} 同步 ERP 失敗：${reason}`,
-        },
-      },
-    ])
-  } catch (error) {
-    const logger = container.resolve<Logger>(ContainerRegistrationKeys.LOGGER)
-    logger.warn(
-      `[sync-order-to-erp] 推送後台通知失敗（order ${orderId}）：` +
-        `${error instanceof Error ? error.message : String(error)}`
-    )
-  }
+  await notifyStaff(container, {
+    title: "訂單 ERP 同步失敗",
+    description: `訂單 ${orderId} 同步 ERP 失敗：${reason}`,
+  })
 }
 
 async function recordResult(

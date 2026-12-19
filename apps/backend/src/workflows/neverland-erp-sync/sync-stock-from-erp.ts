@@ -5,7 +5,7 @@ import {
 import type {
   IInventoryService,
   ILockingModule,
-  INotificationModuleService,
+
   IStockLocationService,
   Logger,
   MedusaContainer,
@@ -19,6 +19,7 @@ import {
   WorkflowResponse,
 } from "@medusajs/framework/workflows-sdk"
 
+import { notifyStaff } from "../../lib/notify-staff"
 import { NEVERLAND_ERP_SYNC } from "../../modules/neverland-erp-sync"
 import { buildErpItems } from "../../modules/neverland-erp-sync/lib/build-erp-items"
 import { fetchErpInventory } from "../../modules/neverland-erp-sync/lib/erp-client"
@@ -92,23 +93,6 @@ async function loadUnsyncedBySku(
   return totals
 }
 
-async function createFeedNotification(
-  container: MedusaContainer,
-  title: string,
-  description: string
-) {
-  try {
-    const notifications = container.resolve<INotificationModuleService>(Modules.NOTIFICATION)
-    await notifications.createNotifications([{
-      to: "",
-      channel: "feed",
-      template: "admin-ui",
-      data: { title, description },
-    }])
-  } catch {
-    // Inventory reconciliation must not fail only because the admin feed is unavailable.
-  }
-}
 
 const syncStockFromErpStep = createStep<SyncStockFromErpInput, SyncStockFromErpResult, undefined>(
   "sync-stock-from-erp",
@@ -187,11 +171,10 @@ const syncStockFromErpStep = createStep<SyncStockFromErpInput, SyncStockFromErpR
             }
           }
           if (newCandidateCount && !input.dry_run) {
-            await createFeedNotification(
-              container,
-              "ERP 有新商品待上架",
-              `發現 ${newCandidateCount} 個新貨號，請到「ERP 新商品」確認是否建立草稿。`
-            )
+            await notifyStaff(container, {
+              title: "ERP 有新商品待上架",
+              description: `發現 ${newCandidateCount} 個新貨號，請到「ERP 新商品」確認是否建立草稿。`,
+            })
           }
           const levels = inventoryItems.length
             ? await inventory.listInventoryLevels({
@@ -263,11 +246,10 @@ const syncStockFromErpStep = createStep<SyncStockFromErpInput, SyncStockFromErpR
             })
           }
           if (!input.dry_run && decreasedCount > LARGE_DECREASE_THRESHOLD) {
-            await createFeedNotification(
-              container,
-              "ERP 庫存大量調低",
-              `本次同步有 ${decreasedCount} 個規格的庫存被調低，請確認 ERP 異動是否正確。`
-            )
+            await notifyStaff(container, {
+              title: "ERP 庫存大量調低",
+              description: `本次同步有 ${decreasedCount} 個規格的庫存被調低，請確認 ERP 異動是否正確。`,
+            })
           }
           return { status: "completed", adjustments }
         },
@@ -287,11 +269,10 @@ const syncStockFromErpStep = createStep<SyncStockFromErpInput, SyncStockFromErpR
           )
         : []
       if (run && recent.length >= 3 && recent.every((item) => item.status === "failed")) {
-        await createFeedNotification(
-          container,
-          "ERP 庫存同步連續失敗",
-          `最近 3 次同步都失敗：${reason}`
-        )
+        await notifyStaff(container, {
+          title: "ERP 庫存同步連續失敗",
+          description: `最近 3 次同步都失敗：${reason}`,
+        })
       }
       logger.error(`[erp-stock-sync] ${reason}`)
       return new StepResponse({ status: "failed", adjustments: [], reason })

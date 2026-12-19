@@ -21,6 +21,7 @@ import {
   type MerchantTradeNoLookupSession,
   type RawOrderForSummary,
 } from "../../modules/ecpay-payment/lib/order-lookup"
+import { ECPAY_PROVIDER_ID } from '../../modules/ecpay-payment/lib/provider-id'
 
 export type GetEcpayOrderByMerchantTradeNoInput = {
   merchantTradeNo: string
@@ -36,7 +37,7 @@ export type { EcpayOrderByMerchantTradeNoResult } from "../../modules/ecpay-paym
  * 類別本身的 `static identifier = "ecpay"`（見 ecpay-payment/service.ts），
  * 兩者相接就是 "pp_ecpay_ecpay"。已用 psql 對照過真實資料庫核實過這個值。
  */
-const ECPAY_PROVIDER_ID = "pp_ecpay_ecpay"
+
 
 /**
  * 綠界從客人送出訂單到 ReturnURL 回呼處理完成，正常是幾秒到頂多幾分鐘的事。

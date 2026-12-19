@@ -10,6 +10,7 @@ import {
   shouldAlertStaff,
   shouldRetryEmail,
 } from "../../lib/email-retry-policy"
+import { notifyStaff } from "../../lib/notify-staff"
 import {
   EMAIL_CHANNEL,
   type EmailNotification,
@@ -72,29 +73,16 @@ export const retryFailedEmailsStep = createStep(
       const isOrder = email.resource_type === "order" && email.resource_id
 
       // 同一封信固定同一個 key，鈴鐺只會提醒一次。內容不放客人的信箱。
-      await notifications
-        .createNotifications({
-          to: "",
-          channel: "feed",
-          template: "admin-ui",
-          trigger_type: "email.failed",
-          resource_id: email.resource_id,
-          resource_type: email.resource_type,
-          idempotency_key: `email-failed:${email.id}`,
-          data: {
-            title: "有一封客人的信寄不出去",
-            description: isOrder
-              ? `訂單 ${describeOrder(email)} 的通知信超過 30 分鐘還沒寄出，系統會繼續嘗試到滿 24 小時。可以到訂單頁的「通知信」查看或重寄。`
-              : "通知信超過 30 分鐘還沒寄出，系統會繼續嘗試到滿 24 小時。",
-          },
-        })
-        .catch((error: unknown) =>
-          logger.warn(
-            `[retry-failed-emails] 推送後台提醒失敗：${
-              error instanceof Error ? error.message : String(error)
-            }`
-          )
-        )
+      await notifyStaff(container, {
+        key: `email-failed:${email.id}`,
+        triggerType: "email.failed",
+        resourceId: email.resource_id ?? undefined,
+        resourceType: email.resource_type ?? undefined,
+        title: "有一封客人的信寄不出去",
+        description: isOrder
+          ? `訂單 ${describeOrder(email)} 的通知信超過 30 分鐘還沒寄出，系統會繼續嘗試到滿 24 小時。可以到訂單頁的「通知信」查看或重寄。`
+          : "通知信超過 30 分鐘還沒寄出，系統會繼續嘗試到滿 24 小時。",
+      })
     }
 
     for (let i = 0; i < due.length; i += CONCURRENCY) {

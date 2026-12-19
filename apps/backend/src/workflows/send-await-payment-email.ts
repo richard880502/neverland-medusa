@@ -25,6 +25,7 @@ import {
 } from "@medusajs/framework/workflows-sdk"
 import { useQueryGraphStep } from "@medusajs/medusa/core-flows"
 
+import { ECPAY_PROVIDER_ID } from '../modules/ecpay-payment/lib/provider-id'
 import { sendNotificationStep } from "./steps/send-notification"
 
 type WorkflowInput = {
@@ -62,7 +63,7 @@ const getEcpayPaymentInfoForOrderStep = createStep(
 
     const sessions = await paymentModule.listPaymentSessions({
       payment_collection_id: paymentCollectionId,
-      provider_id: "pp_ecpay_ecpay",
+      provider_id: ECPAY_PROVIDER_ID,
     })
 
     const sessionWithInfo = sessions.find(
