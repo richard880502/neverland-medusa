@@ -93,6 +93,17 @@ export const trackPageView = () =>
     fb("track", "PageView")
   })
 
+/** 站內搜尋：浮動搜尋視窗每個關鍵字送一次 */
+export const trackSearch = (term: string) =>
+  safe(() => {
+    ;(window.dataLayer ??= []).push({ event: "search", search_term: term })
+    window.gtag?.("event", "search", {
+      search_term: term,
+      send_to: GA4_MEASUREMENT_ID,
+    })
+    fb("track", "Search", { search_string: term })
+  })
+
 export const trackViewItem = (item: TrackItem) =>
   safe(() => {
     const value = item.price * item.quantity

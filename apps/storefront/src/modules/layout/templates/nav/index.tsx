@@ -45,13 +45,13 @@ export default async function Nav() {
           </div>
 
           <div className="flex items-center gap-x-6 h-full flex-1 basis-0 justify-end">
-            <LocalizedClientLink
-              href="/search"
+            <SearchTrigger
+              aria-label="搜尋"
               className="flex items-center hover:text-ui-fg-base"
               data-testid="nav-search-button"
             >
               <MagnifyingGlass />
-            </LocalizedClientLink>
+            </SearchTrigger>
             <div className="hidden small:flex items-center gap-x-6 h-full">
               <LocalizedClientLink
                 className="hover:text-ui-fg-base"
