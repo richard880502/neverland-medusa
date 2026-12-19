@@ -17,9 +17,9 @@
   "dependencies": {
     "@adyen/adyen-web": "^6.46.0",
     "@headlessui/react": "^2.2.0",
-    "@medusajs/icons": "2.24.0",
-    "@medusajs/js-sdk": "2.24.0",
-    "@medusajs/ui-preset": "2.24.0",
+    "@medusajs/icons": "2.24.1",
+    "@medusajs/js-sdk": "2.24.1",
+    "@medusajs/ui-preset": "2.24.1",
     "@plasmicapp/host": "^2.0.23",
     "@plasmicapp/loader-nextjs": "^2.0.37",
     "@plasmicapp/query": "^0.1.90",
@@ -41,7 +41,7 @@
   },
   "devDependencies": {
     "@babel/core": "^7.17.5",
-    "@medusajs/types": "2.24.0",
+    "@medusajs/types": "2.24.1",
     "@types/lodash": "^4.14.195",
     "@types/node": "^22.0.0",
     "@types/pg": "^8.11.0",
