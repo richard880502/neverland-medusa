@@ -26,6 +26,9 @@ const OrderDetails = ({ order, showStatus }: OrderDetailsProps) => {
         </span>
         。
       </Text>
+      <Text className="mt-2 text-ui-fg-subtle" data-testid="order-email-spam-hint">
+        若幾分鐘內沒收到，請先查看垃圾郵件匣。
+      </Text>
       <Text className="mt-2">
         訂購日期：{" "}
         <span data-testid="order-date">

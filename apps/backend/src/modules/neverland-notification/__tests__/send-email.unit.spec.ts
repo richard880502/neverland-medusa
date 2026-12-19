@@ -28,6 +28,7 @@ describe("sendWithResend", () => {
     api.calls.length = 0
     smtp.messages.length = 0
     api.state.mode = "ok"
+    smtp.state.mode = "ok"
     onFallback.mockReset()
   })
 
@@ -52,6 +53,19 @@ describe("sendWithResend", () => {
     expect(onFallback).not.toHaveBeenCalled()
   })
 
+  it("API 回應編號已用過時當作已寄出", async () => {
+    api.state.mode = "duplicate"
+    await expect(send()).resolves.toEqual({ id: undefined })
+    expect(smtp.messages).toHaveLength(0)
+    expect(onFallback).not.toHaveBeenCalled()
+  })
+
+  it("同一編號還在處理中時仍算失敗", async () => {
+    api.state.mode = "in-progress"
+    await expect(send()).rejects.toThrow("Resend 回應 409")
+    expect(smtp.messages).toHaveLength(0)
+  })
+
   it("連不上 API 時改走 SMTP，帶同一個編號", async () => {
     await expect(send({ apiUrl: `http://${CLOSED}` })).resolves.toEqual({
       id: "re_smtp_1",
@@ -60,6 +74,15 @@ describe("sendWithResend", () => {
     expect(smtp.messages[0]).toContain(
       `Resend-Idempotency-Key: ${email.idempotencyKey}`
     )
+    expect(onFallback).toHaveBeenCalledTimes(1)
+  })
+
+  it("SMTP 回應編號已用過時當作已寄出", async () => {
+    smtp.state.mode = "duplicate"
+    await expect(
+      send({ apiUrl: `http://${CLOSED}` })
+    ).resolves.toEqual({ id: undefined })
+    expect(smtp.messages).toHaveLength(1)
     expect(onFallback).toHaveBeenCalledTimes(1)
   })
 

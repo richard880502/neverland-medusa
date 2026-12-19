@@ -11,7 +11,9 @@ export type ApiCall = {
 /** 假的 Resend API。`mode` 決定怎麼回應，收到的信都記在 `calls`。 */
 export function fakeResendApi() {
   const calls: ApiCall[] = []
-  const state = { mode: "ok" as "ok" | "reject" | "hang-up" }
+  const state = {
+    mode: "ok" as "ok" | "reject" | "hang-up" | "duplicate" | "in-progress",
+  }
   let server: Server
 
   return {
@@ -33,6 +35,24 @@ export function fakeResendApi() {
 
             if (state.mode === "hang-up") {
               req.socket.destroy()
+              return
+            }
+
+            if (state.mode === "duplicate" || state.mode === "in-progress") {
+              res.statusCode = 409
+              res.end(
+                JSON.stringify({
+                  statusCode: 409,
+                  name:
+                    state.mode === "duplicate"
+                      ? "invalid_idempotent_request"
+                      : "concurrent_idempotent_requests",
+                  message:
+                    state.mode === "duplicate"
+                      ? "Same idempotency key used with a different request payload. Change your idempotency key or payload."
+                      : "Same idempotency key used while original request is still in progress.",
+                })
+              )
               return
             }
 
@@ -60,6 +80,7 @@ export function fakeResendApi() {
 /** 假的 SMTP 伺服器，只支援寄信需要的指令；收到的原始信件記在 `messages`。 */
 export function fakeSmtp() {
   const messages: string[] = []
+  const state = { mode: "ok" as "ok" | "duplicate" }
   const sockets = new Set<Socket>()
   const server = createTcpServer((socket) => {
     sockets.add(socket)
@@ -77,7 +98,13 @@ export function fakeSmtp() {
           messages.push(buffer.slice(0, end))
           buffer = buffer.slice(end + 5)
           inData = false
-          socket.write(`250 re_smtp_${messages.length}\r\n`)
+          if (state.mode === "duplicate") {
+            socket.write(
+              "550 This idempotency key has been used with this HTTP method and endpoint within the last 24 hours, but the request body was modified and doesn't match the original request.\r\n"
+            )
+          } else {
+            socket.write(`250 re_smtp_${messages.length}\r\n`)
+          }
           continue
         }
         const end = buffer.indexOf("\r\n")
@@ -102,6 +129,7 @@ export function fakeSmtp() {
 
   return {
     messages,
+    state,
     start: (port = 0) =>
       new Promise<number>((resolve) =>
         server.listen(port, "127.0.0.1", () =>
