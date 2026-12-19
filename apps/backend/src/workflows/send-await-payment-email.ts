@@ -25,7 +25,7 @@ import {
 } from "@medusajs/framework/workflows-sdk"
 import { useQueryGraphStep } from "@medusajs/medusa/core-flows"
 
-import { ECPAY_PROVIDER_ID } from '../modules/ecpay-payment/lib/provider-id'
+import { ECPAY_PROVIDER_ID } from "../modules/ecpay-payment/lib/provider-id"
 import { sendNotificationStep } from "./steps/send-notification"
 
 type WorkflowInput = {

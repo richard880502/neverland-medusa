@@ -5,7 +5,6 @@ import {
 import type {
   IInventoryService,
   ILockingModule,
-
   IStockLocationService,
   Logger,
   MedusaContainer,
@@ -92,7 +91,6 @@ async function loadUnsyncedBySku(
   }
   return totals
 }
-
 
 const syncStockFromErpStep = createStep<SyncStockFromErpInput, SyncStockFromErpResult, undefined>(
   "sync-stock-from-erp",

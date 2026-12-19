@@ -21,23 +21,13 @@ import {
   type MerchantTradeNoLookupSession,
   type RawOrderForSummary,
 } from "../../modules/ecpay-payment/lib/order-lookup"
-import { ECPAY_PROVIDER_ID } from '../../modules/ecpay-payment/lib/provider-id'
+import { ECPAY_PROVIDER_ID } from "../../modules/ecpay-payment/lib/provider-id"
 
 export type GetEcpayOrderByMerchantTradeNoInput = {
   merchantTradeNo: string
 }
 
 export type { EcpayOrderByMerchantTradeNoResult } from "../../modules/ecpay-payment/lib/order-lookup"
-
-/**
- * 綠界底下這個 provider 在 Medusa 的 provider_id。
- *
- * 命名規則是 `pp_<模組註冊 id>_<provider 的 static identifier>`：模組在
- * medusa-config.ts 裡註冊的 id 是 "ecpay"（見 payment 模組設定），provider
- * 類別本身的 `static identifier = "ecpay"`（見 ecpay-payment/service.ts），
- * 兩者相接就是 "pp_ecpay_ecpay"。已用 psql 對照過真實資料庫核實過這個值。
- */
-
 
 /**
  * 綠界從客人送出訂單到 ReturnURL 回呼處理完成，正常是幾秒到頂多幾分鐘的事。

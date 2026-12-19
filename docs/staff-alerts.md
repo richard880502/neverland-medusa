@@ -40,3 +40,12 @@
 2. 貼到後台「Discord Webhook 網址」→ 儲存。
 3. 按「傳送 Discord 測試訊息」（`POST /admin/neverland-settings/admin-order-alert/test-discord`，只送一則測試訊息、不寫資料庫）。有未儲存的修改時按鈕不能按。
 4. 換頻道或停用：在 Discord 刪掉 Webhook，或把欄位清空再儲存。
+
+## 後台鈴鐺提醒（站內）
+
+後台右上角的鈴鐺和上面兩條管道無關，是 Medusa 內建的 `feed` 通知。所有鈴鐺提醒一律呼叫 `apps/backend/src/lib/notify-staff.ts` 的 `notifyStaff()`，不要在別處直接呼叫 `createNotifications` 的 `feed` channel。
+
+- 推送失敗只記 warning（`[notify-staff]`），不會讓主流程失敗，呼叫端不用再包 try/catch。
+- 同一件事只該響一次的（排程會重跑、同一個問題會重複偵測到），要給 `key`；同一個 `key` 只會提醒一次。每次都該提醒的（例如客人要求取消訂單）不給 `key`。
+- 內容不放客人的姓名、Email、電話，只放訂單編號。
+
