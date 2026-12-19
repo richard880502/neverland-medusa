@@ -38,17 +38,17 @@ export default async function SearchPage(props: Props) {
 
   return (
     <div className="content-container py-6" data-testid="search-container">
-      <h1 className="text-2xl-semi mb-6">
+      <h1 className="text-2xl-semi mb-6 text-center">
         {query ? `「${query}」的搜尋結果` : "搜尋商品"}
       </h1>
-      <SearchForm countryCode={countryCode} defaultValue={query} className="mb-8 max-w-xl" />
+      <SearchForm countryCode={countryCode} defaultValue={query} className="mx-auto mb-8 max-w-xl" />
       {query && (
-        <p className="text-small-regular text-ui-fg-subtle mb-6">
+        <p className="text-small-regular text-ui-fg-subtle mb-6 text-center">
           共找到 {response.count} 件商品
         </p>
       )}
       {query && response.products.length === 0 ? (
-        <p className="text-ui-fg-subtle">
+        <p className="text-ui-fg-subtle text-center">
           找不到符合的商品，請換個關鍵字試試。
         </p>
       ) : (
