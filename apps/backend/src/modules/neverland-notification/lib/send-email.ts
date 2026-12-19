@@ -8,6 +8,9 @@
  *   的主機，2026-12-16 主機網路異常時 API 全斷、這條仍然通）。
  * - 送出後沒回應：信可能已經寄了，換路可能讓客人收到兩封，所以只回報失敗，
  *   由補寄排程用同一個 idempotency key 再試，Resend 會認出是同一封。
+ *
+ * 編號已用過但內容不同 = Resend 先前已收下這封信，記成已寄出，不再補寄；
+ * 同一編號還在處理中則仍算失敗、之後再補寄。
  */
 
 import { MedusaError } from "@medusajs/framework/utils"
@@ -24,6 +27,11 @@ export const SMTP_TIMEOUTS = {
   greetingTimeout: 10_000,
   socketTimeout: 15_000,
 }
+
+// 編號已用過但內容不同時，API 回傳的錯誤名稱
+const ALREADY_SENT_API_ERROR = "invalid_idempotent_request"
+// SMTP 回覆中表示編號已用過的關鍵字
+const ALREADY_SENT_SMTP_PATTERN = /idempotency key has been used/i
 
 export type OutgoingEmail = {
   from: string
@@ -74,6 +82,39 @@ const messageOf = (error: unknown): string => {
   return message || code || String(error)
 }
 
+function isAlreadySentApiResponse(
+  idempotencyKey: string | undefined,
+  statusCode: number,
+  result: { name?: string }
+): boolean {
+  return (
+    Boolean(idempotencyKey) &&
+    statusCode === 409 &&
+    result.name === ALREADY_SENT_API_ERROR
+  )
+}
+
+function isAlreadySentSmtpError(
+  idempotencyKey: string | undefined,
+  error: unknown
+): boolean {
+  if (!idempotencyKey) {
+    return false
+  }
+
+  const { responseCode, response, message } = (error ?? {}) as {
+    responseCode?: number
+    response?: string
+    message?: string
+  }
+
+  return (
+    responseCode === 550 &&
+    (ALREADY_SENT_SMTP_PATTERN.test(response ?? "") ||
+      ALREADY_SENT_SMTP_PATTERN.test(message ?? ""))
+  )
+}
+
 async function sendViaApi(
   email: OutgoingEmail,
   { apiKey, apiUrl = RESEND_API_URL }: ResendConfig
@@ -107,11 +148,15 @@ async function sendViaApi(
     })
 
     const text = await body.text()
-    let result: { id?: string; message?: string } = {}
+    let result: { id?: string; message?: string; name?: string } = {}
     try {
       result = JSON.parse(text)
     } catch {
       // 中間的代理出錯時會回 HTML，下面用狀態碼回報就夠了
+    }
+
+    if (isAlreadySentApiResponse(email.idempotencyKey, statusCode, result)) {
+      return undefined
     }
 
     if (statusCode < 200 || statusCode >= 300) {
@@ -140,19 +185,26 @@ async function sendViaResendSmtp(
     ...SMTP_TIMEOUTS,
   })
 
-  const info = await transporter.sendMail({
-    from: email.from,
-    to: email.to,
-    subject: email.subject,
-    html: email.html,
-    ...(email.replyTo ? { replyTo: email.replyTo } : {}),
-    ...(email.idempotencyKey
-      ? { headers: { "Resend-Idempotency-Key": email.idempotencyKey } }
-      : {}),
-  })
+  try {
+    const info = await transporter.sendMail({
+      from: email.from,
+      to: email.to,
+      subject: email.subject,
+      html: email.html,
+      ...(email.replyTo ? { replyTo: email.replyTo } : {}),
+      ...(email.idempotencyKey
+        ? { headers: { "Resend-Idempotency-Key": email.idempotencyKey } }
+        : {}),
+    })
 
-  // Resend 的回應是 "250 <信件代號>"，跟 API 回傳的是同一種代號
-  return info.response?.match(/^250 (\S+)$/)?.[1] ?? info.messageId
+    // Resend 的回應是 "250 <信件代號>"，跟 API 回傳的是同一種代號
+    return info.response?.match(/^250 (\S+)$/)?.[1] ?? info.messageId
+  } catch (error) {
+    if (isAlreadySentSmtpError(email.idempotencyKey, error)) {
+      return undefined
+    }
+    throw error
+  }
 }
 
 /** 失敗時一律丟出錯誤，讓 Medusa 把這封信記成 failure */
