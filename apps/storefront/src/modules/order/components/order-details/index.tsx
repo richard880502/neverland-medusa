@@ -4,16 +4,13 @@ import { getOrderCode } from "@lib/util/order-code"
 
 type OrderDetailsProps = {
   order: HttpTypes.StoreOrder
-  showStatus?: boolean
 }
 
-const OrderDetails = ({ order, showStatus }: OrderDetailsProps) => {
-  const formatStatus = (str: string) => {
-    const formatted = str.split("_").join(" ")
-
-    return formatted.slice(0, 1).toUpperCase() + formatted.slice(1)
-  }
-
+/**
+ * 訂單完成頁最上面的說明（確認信寄到哪、訂購日期、訂單編號）。
+ * 會員頁的訂單狀態另外用 order-status-panel，不放在這裡。
+ */
+const OrderDetails = ({ order }: OrderDetailsProps) => {
   return (
     <div>
       <Text>
@@ -40,27 +37,6 @@ const OrderDetails = ({ order, showStatus }: OrderDetailsProps) => {
         <span data-testid="order-id">{getOrderCode(order)}</span>
       </Text>
 
-      <div className="flex items-center text-compact-small gap-x-4 mt-4">
-        {showStatus && (
-          <>
-            <Text>
-              出貨狀態：{" "}
-              <span className="text-ui-fg-subtle " data-testid="order-status">
-                {formatStatus(order.fulfillment_status)}
-              </span>
-            </Text>
-            <Text>
-              付款狀態：{" "}
-              <span
-                className="text-ui-fg-subtle "
-                sata-testid="order-payment-status"
-              >
-                {formatStatus(order.payment_status)}
-              </span>
-            </Text>
-          </>
-        )}
-      </div>
     </div>
   )
 }

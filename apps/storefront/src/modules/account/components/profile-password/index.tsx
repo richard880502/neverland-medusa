@@ -21,14 +21,14 @@ const ProfilePassword: React.FC<ProfilePasswordProps> = ({ customer }) => {
   return (
     <form
       action={formAction}
-      className="w-full"
+      className="w-full text-base-regular"
       data-testid="account-password-editor"
     >
       <input type="hidden" name="email" value={customer.email} />
       <div className="flex items-end justify-between gap-x-4">
         <div className="flex flex-col">
-          <span className="uppercase text-ui-fg-base">密碼</span>
-          <span className="font-semibold">
+          <span className="text-ui-fg-subtle">密碼</span>
+          <span>
             {state?.state === "sent"
               ? `重設密碼信已寄到 ${customer.email}，請在 15 分鐘內點信中的連結設定新密碼。`
               : "為了安全，不顯示密碼。要變更密碼，請寄送重設密碼信到您的信箱。"}
@@ -37,7 +37,7 @@ const ProfilePassword: React.FC<ProfilePasswordProps> = ({ customer }) => {
         {state?.state !== "sent" && (
           <SubmitButton
             variant="secondary"
-            className="w-[140px] min-h-[25px] py-1 shrink-0"
+            className="min-h-[25px] px-4 py-1 shrink-0 whitespace-nowrap"
             data-testid="send-password-reset-button"
           >
             寄送重設密碼信

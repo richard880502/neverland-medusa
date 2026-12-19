@@ -10,14 +10,14 @@ type MyInformationProps = {
 const ProfileEmail: React.FC<MyInformationProps> = ({ customer }) => {
   return (
     <div
-      className="flex flex-col text-small-regular"
+      className="flex flex-col text-base-regular"
       data-testid="account-email-editor"
     >
-      <span className="uppercase text-ui-fg-base">電子郵件</span>
+      <span className="text-ui-fg-subtle">電子郵件</span>
       <span className="font-semibold" data-testid="current-info">
         {customer.email}
       </span>
-      <span className="text-ui-fg-subtle mt-1">
+      <span className="text-small-regular text-ui-fg-subtle mt-1">
         電子郵件是登入帳號，無法在網站上修改；如需變更請聯絡客服。
       </span>
     </div>
