@@ -6,8 +6,7 @@ import {
   PopoverPanel,
   Transition,
 } from "@headlessui/react"
-import { retrieveCart } from "@lib/data/cart"
-import { CART_UPDATED_EVENT } from "@lib/util/cart-events"
+import { countCartItems, useBrowserCart } from "@lib/hooks/use-browser-cart"
 import { convertToLocale } from "@lib/util/money"
 import { HttpTypes } from "@medusajs/types"
 import { Button } from "@modules/common/components/ui"
@@ -18,9 +17,6 @@ import LocalizedClientLink from "@modules/common/components/localized-client-lin
 import Thumbnail from "@modules/products/components/thumbnail"
 import { usePathname } from "next/navigation"
 import { Fragment, useEffect, useRef, useState } from "react"
-
-const countItems = (cart?: HttpTypes.StoreCart | null) =>
-  cart?.items?.reduce((acc, item) => acc + item.quantity, 0) || 0
 
 const BagIcon = () => (
   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden>
@@ -38,7 +34,7 @@ const CartDropdown = ({
   variant?: "text" | "icon"
 }) => {
   // Statically rendered pages can't read the cart cookie, so the cart is loaded in the browser.
-  const [clientCart, setClientCart] = useState<HttpTypes.StoreCart | null>(null)
+  const { cart: clientCart, loaded: clientCartLoaded } = useBrowserCart(!serverCart)
   const cartState = serverCart ?? clientCart
   const [activeTimer, setActiveTimer] = useState<NodeJS.Timeout | undefined>(
     undefined
@@ -48,33 +44,20 @@ const CartDropdown = ({
   const open = () => setCartDropdownOpen(true)
   const close = () => setCartDropdownOpen(false)
 
-  const totalItems = countItems(cartState)
+  const totalItems = countCartItems(cartState)
 
   const subtotal = cartState?.subtotal ?? 0
   const itemRef = useRef<number>(totalItems || 0)
 
+  // Don't auto-open the dropdown for items that were already in the cart.
+  // Declared before the auto-open effect below so it runs first.
   useEffect(() => {
-    if (serverCart) {
-      return
+    if (clientCartLoaded) {
+      itemRef.current = countCartItems(clientCart)
     }
-
-    let isInitialLoad = true
-    const load = () =>
-      retrieveCart()
-        .then((cart) => {
-          if (isInitialLoad) {
-            // Don't auto-open the dropdown for items that were already in the cart.
-            itemRef.current = countItems(cart)
-            isInitialLoad = false
-          }
-          setClientCart(cart)
-        })
-        .catch(() => {})
-
-    load()
-    window.addEventListener(CART_UPDATED_EVENT, load)
-    return () => window.removeEventListener(CART_UPDATED_EVENT, load)
-  }, [serverCart])
+    // Only on the first load; later changes should open the dropdown.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [clientCartLoaded])
 
   const timedOpen = () => {
     open()

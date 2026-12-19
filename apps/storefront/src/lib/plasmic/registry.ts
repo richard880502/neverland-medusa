@@ -2,6 +2,7 @@ import type { ComponentType } from "react"
 import MedusaProductGrid from "../../components/plasmic/MedusaProductGrid"
 import ProductListingGrid from "../../components/plasmic/ProductListingGrid"
 import SiteHeader, { DEFAULT_MENU } from "../../components/plasmic/SiteHeader"
+import FloatingActions from "../../components/plasmic/FloatingActions"
 import {
   ProductBuyBoxBlock,
   ProductGalleryBlock,
@@ -174,6 +175,30 @@ export const PLASMIC_REGISTRY: PlasmicRegistration[] = [
           ],
           defaultValue: "account-cart-search",
         },
+      },
+    },
+  },
+  {
+    // 放進 Plasmic 的頁首（Header）元件，全站每一頁右下角都會出現。
+    component: FloatingActions,
+    meta: {
+      name: "FloatingActions",
+      displayName: "浮動按鈕",
+      importPath: "../../components/plasmic/FloatingActions",
+      props: {
+        instagramUrl: {
+          type: "string",
+          displayName: "Instagram 網址",
+          description: "有填才顯示 Instagram 按鈕",
+        },
+        lineUrl: {
+          type: "string",
+          displayName: "LINE 網址",
+          description: "有填才顯示 LINE 按鈕，例如 https://lin.ee/xxxx",
+        },
+        showCart: bool("顯示購物車", true),
+        showBackToTop: bool("顯示回到頂端", true),
+        allowCollapse: bool("可讓訪客收起（✕）", true),
       },
     },
   },
