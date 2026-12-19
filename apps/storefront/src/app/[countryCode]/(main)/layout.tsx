@@ -7,6 +7,7 @@ import CartMismatchBanner from "@modules/layout/components/cart-mismatch-banner"
 import Footer from "@modules/layout/templates/footer"
 import Nav from "@modules/layout/templates/nav"
 import Tracking from "@modules/tracking/components/tracking"
+import SearchOverlay from "@modules/search/components/search-overlay"
 import { PLASMIC } from "@lib/plasmic/plasmic-init"
 import PlasmicClientRoot from "../../../components/plasmic/PlasmicClientRoot"
 import HeaderShell from "../../../components/plasmic/HeaderShell"
@@ -37,6 +38,8 @@ export default async function PageLayout(props: { children: React.ReactNode }) {
       ) : (
         <Nav />
       )}
+      {/* 浮動搜尋視窗：頁首的放大鏡在原頁面打開它（docs/storefront-search.md） */}
+      <SearchOverlay />
       {customer && cart && (
         <CartMismatchBanner customer={customer} cart={cart} />
       )}
