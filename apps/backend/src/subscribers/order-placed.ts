@@ -1,5 +1,4 @@
 import type {
-  INotificationModuleService,
   IPaymentModuleService,
   Logger,
   RemoteQueryFunction,
@@ -12,8 +11,8 @@ import { notifyAdminOfNewOrderWorkflow } from "../workflows/notify-admin-of-new-
 import { sendAwaitPaymentEmailWorkflow } from "../workflows/send-await-payment-email"
 import { sendOrderConfirmationWorkflow } from "../workflows/send-order-confirmation"
 import { resolvePaymentSessionStatus } from "../modules/ecpay-payment/lib/payment-session-data"
-
-const ECPAY_PROVIDER_ID = "pp_ecpay_ecpay"
+import { ECPAY_PROVIDER_ID } from "../modules/ecpay-payment/lib/provider-id"
+import { notifyStaff } from "../lib/notify-staff"
 
 /**
  * `order.placed` 現在不保證等於「已經付款完成」——ATM／CVS／BARCODE 這類
@@ -56,29 +55,14 @@ export default async function orderPlacedHandler({
   })
 
   // 先寫入後台鈴鐺，避免管理員郵件的 SMTP 連線拖延站內通知。
-  try {
-    const notifications = container.resolve<INotificationModuleService>(Modules.NOTIFICATION)
-    await notifications.createNotifications({
-      to: "",
-      channel: "feed",
-      template: "admin-ui",
-      trigger_type: "order.placed",
-      resource_id: data.id,
-      resource_type: "order",
-      idempotency_key: `new-order-feed:${data.id}`,
-      data: {
-        title: "新訂單成立",
-        description: `訂單 ${orderCode} 已成立，可用此編號在後台訂單列表搜尋。`,
-      },
-    })
-  } catch (error) {
-    const logger = container.resolve<Logger>(ContainerRegistrationKeys.LOGGER)
-    logger.warn(
-      `[order-placed] 推送新訂單後台通知失敗（order ${data.id}）：${
-        error instanceof Error ? error.message : String(error)
-      }`
-    )
-  }
+  await notifyStaff(container, {
+    key: `new-order-feed:${data.id}`,
+    triggerType: "order.placed",
+    resourceId: data.id,
+    resourceType: "order",
+    title: "新訂單成立",
+    description: `訂單 ${orderCode} 已成立，可用此編號在後台訂單列表搜尋。`,
+  })
 
   const { data: orderPaymentCollections } = await query.graph({
     entity: "order_payment_collection",

@@ -14,13 +14,10 @@
  * 記錄 order_code 是同一種判斷、同一個理由）。
  */
 
-import {
-  ContainerRegistrationKeys,
-  MedusaError,
-  Modules,
-} from "@medusajs/framework/utils"
+import { MedusaError, Modules } from "@medusajs/framework/utils"
 import { createStep, StepResponse } from "@medusajs/framework/workflows-sdk"
-import type { INotificationModuleService, IOrderModuleService, Logger, MedusaContainer } from "@medusajs/framework/types"
+import type { IOrderModuleService, MedusaContainer } from "@medusajs/framework/types"
+import { notifyStaff } from "../../lib/notify-staff"
 
 export type RequestOrderCancellationInput = {
   orderId: string
@@ -44,29 +41,13 @@ async function notifyAdminOfCancellationRequest(
   orderCode: string | undefined,
   reason: string | undefined
 ): Promise<void> {
-  try {
-    const notificationModuleService = container.resolve<INotificationModuleService>(Modules.NOTIFICATION)
-    await notificationModuleService.createNotifications([
-      {
-        to: "",
-        channel: "feed",
-        template: "admin-ui",
-        data: {
-          title: "顧客要求取消訂單",
-          description:
-            `訂單 ${orderCode ?? orderId} 的顧客要求取消` +
-            (reason ? `，原因：${reason}` : "（未附上原因）") +
-            "。請至該訂單詳情頁確認後再決定是否取消——取消後會自動嘗試信用卡退款。",
-        },
-      },
-    ])
-  } catch (error) {
-    const logger = container.resolve<Logger>(ContainerRegistrationKeys.LOGGER)
-    logger.warn(
-      `[request-order-cancellation] 推送後台通知失敗（order ${orderId}）：` +
-        `${error instanceof Error ? error.message : String(error)}`
-    )
-  }
+  await notifyStaff(container, {
+    title: "顧客要求取消訂單",
+    description:
+      `訂單 ${orderCode ?? orderId} 的顧客要求取消` +
+      (reason ? `，原因：${reason}` : "（未附上原因）") +
+      "。請至該訂單詳情頁確認後再決定是否取消——取消後會自動嘗試信用卡退款。",
+  })
 }
 
 export const requestOrderCancellationStep = createStep(
