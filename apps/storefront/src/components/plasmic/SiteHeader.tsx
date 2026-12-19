@@ -138,7 +138,6 @@ function isAccountItem(item: HeaderMenuItem) {
   return item.href.replace(/\/+$/, "") === "/account" && !item.children?.length
 }
 
-
 const SearchIcon = ({ size = 16 }: { size?: number }) => (
   <svg
     width={size}

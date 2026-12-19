@@ -8,6 +8,7 @@ import { MagnifyingGlass } from "@medusajs/icons"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
 import CartButton from "@modules/layout/components/cart-button"
 import SideMenu from "@modules/layout/components/side-menu"
+import SearchTrigger from "@modules/search/components/search-trigger"
 
 export default async function Nav() {
   const [regions, locales, currentLocale] = await Promise.all([

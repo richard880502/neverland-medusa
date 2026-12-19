@@ -32,7 +32,8 @@ export default function SearchResults({
     )
   }
 
-  if (status === "loading" && !result) {
+  // 上一次沒有結果（或還沒搜尋過）時，等待中顯示文字，不留一片空白
+  if (status === "loading" && (!result || result.hits.length === 0)) {
     return (
       <p className="text-[13px] text-ui-fg-subtle" aria-live="polite">
         搜尋中…
