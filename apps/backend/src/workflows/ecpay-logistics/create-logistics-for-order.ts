@@ -12,7 +12,6 @@
  */
 
 import type {
-  INotificationModuleService,
   IOrderModuleService,
   Logger,
   MedusaContainer,
@@ -25,6 +24,8 @@ import {
   WorkflowResponse,
 } from "@medusajs/framework/workflows-sdk"
 
+import { describeError } from "../../lib/describe-error"
+import { notifyStaff } from "../../lib/notify-staff"
 import { ECPAY_LOGISTICS } from "../../modules/ecpay-logistics"
 import {
   CREATE_PENDING_TIMEOUT_MS,
@@ -209,36 +210,27 @@ async function alertStaff(
   orderId: string,
   alert: { key: string; title: string; detail: string }
 ): Promise<void> {
+  let code: unknown
   try {
     const order = await container
       .resolve<IOrderModuleService>(Modules.ORDER)
       .retrieveOrder(orderId, { select: ["id", "display_id", "metadata"] })
-    const code = order.metadata?.order_code ?? order.display_id
-
-    await container
-      .resolve<INotificationModuleService>(Modules.NOTIFICATION)
-      .createNotifications({
-        to: "",
-        channel: "feed",
-        template: "admin-ui",
-        trigger_type: "logistics.failed",
-        resource_id: orderId,
-        resource_type: "order",
-        idempotency_key: alert.key,
-        data: {
-          title: alert.title,
-          description: `訂單 ${code}：${alert.detail}`,
-        },
-      })
+    code = order.metadata?.order_code ?? order.display_id
   } catch (error) {
     container
       .resolve<Logger>(ContainerRegistrationKeys.LOGGER)
-      .warn(
-        `[ecpay-logistics] 推送後台提醒失敗：${
-          error instanceof Error ? error.message : String(error)
-        }`
-      )
+      .warn(`[ecpay-logistics] 推送後台提醒失敗：${describeError(error)}`)
+    return
   }
+
+  await notifyStaff(container, {
+    key: alert.key,
+    triggerType: "logistics.failed",
+    resourceId: orderId,
+    resourceType: "order",
+    title: alert.title,
+    description: `訂單 ${code}：${alert.detail}`,
+  })
 }
 
 export const createLogisticsForOrderWorkflow = createWorkflow(

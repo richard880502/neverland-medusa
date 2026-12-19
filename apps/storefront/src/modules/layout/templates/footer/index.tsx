@@ -6,6 +6,13 @@ import LocalizedClientLink from "@modules/common/components/localized-client-lin
 const PAYMENT_METHODS_IMAGE =
   "https://staging-media.neverland-shop.com/neverland-products-staging/--2025-02-16-13.10.13-01M9EW9AXM9N4VDBD7MHBEP2M8.png"
 
+// 版權年份自動顯示今年（台灣時間），不用每年手動改
+const currentYear = () =>
+  new Intl.DateTimeFormat("en", {
+    timeZone: "Asia/Taipei",
+    year: "numeric",
+  }).format(new Date())
+
 const footerStyle = {
   backgroundColor: "#fff",
   borderTop: "1px solid #eee",
@@ -116,7 +123,7 @@ export default function Footer() {
           padding: "12px 20px",
         }}
       >
-        Copyright 2019 NEVERLAND- ALL RIGHTS RESERVED
+        Copyright {currentYear()} NEVERLAND- ALL RIGHTS RESERVED
       </div>
     </footer>
   )
