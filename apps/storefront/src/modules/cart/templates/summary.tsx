@@ -11,7 +11,6 @@ type SummaryProps = {
   cart: HttpTypes.StoreCart
 }
 
-
 const Summary = ({ cart }: SummaryProps) => {
   const step = checkoutStepFor(cart)
   // 尚未選擇運費方式時顯示提示文字
