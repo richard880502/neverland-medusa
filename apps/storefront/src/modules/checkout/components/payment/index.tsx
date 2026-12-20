@@ -22,6 +22,7 @@ import {
   getCartCvsStatus,
   listEcpayPaymentMethods,
 } from "@lib/data/ecpay"
+import { recipientSaved } from "@lib/util/checkout-readiness"
 import {
   activePaymentSession,
   codEligible,
@@ -268,7 +269,7 @@ const Payment = ({
           付款方式
           {!isOpen && paymentReady && <CheckCircleSolid />}
         </Heading>
-        {!isOpen && paymentReady && (
+        {!isOpen && paymentReady && recipientSaved(cart) && (
           <Text>
             <button
               onClick={handleEdit}

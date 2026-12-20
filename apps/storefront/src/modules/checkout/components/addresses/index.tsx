@@ -6,7 +6,7 @@ import { CheckCircleSolid } from "@medusajs/icons"
 import { HttpTypes } from "@medusajs/types"
 import Divider from "@modules/common/components/divider"
 import { Heading, Text } from "@modules/common/components/ui"
-import Spinner from "@modules/common/icons/spinner"
+import { recipientSaved } from "@lib/util/checkout-readiness"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import ErrorMessage from "../error-message"
 import ShippingAddress from "../shipping-address"
@@ -26,6 +26,8 @@ const Addresses = ({
   const pathname = usePathname()
 
   const isOpen = searchParams.get("step") === "address"
+  // 會員的購物車一開始就有 Email 和只有國家的地址，不能拿「有沒有地址」當作填過
+  const saved = recipientSaved(cart)
 
   const handleEdit = () => {
     router.push(pathname + "?step=address")
@@ -41,16 +43,16 @@ const Addresses = ({
           className="flex flex-row text-3xl-regular gap-x-2 items-baseline text-ink"
         >
           收件資料
-          {!isOpen && <CheckCircleSolid />}
+          {!isOpen && saved && <CheckCircleSolid />}
         </Heading>
-        {!isOpen && cart?.shipping_address && (
+        {!isOpen && (
           <Text>
             <button
               onClick={handleEdit}
               className="text-ui-fg-interactive hover:text-ui-fg-interactive-hover"
               data-testid="edit-address-button"
             >
-              編輯
+              {saved ? "編輯" : "填寫"}
             </button>
           </Text>
         )}
@@ -72,7 +74,7 @@ const Addresses = ({
       ) : (
         <div>
           <div className="text-small-regular">
-            {cart && cart.shipping_address ? (
+            {saved && cart && cart.shipping_address ? (
               <div className="flex items-start gap-x-8">
                 <div className="flex items-start gap-x-1 w-full">
                   <div
@@ -120,9 +122,12 @@ const Addresses = ({
                 </div>
               </div>
             ) : (
-              <div>
-                <Spinner />
-              </div>
+              <Text
+                className="txt-medium text-rose-500"
+                data-testid="shipping-address-missing"
+              >
+                還沒填寫收件人姓名和手機，請按「填寫」補上。
+              </Text>
             )}
           </div>
         </div>

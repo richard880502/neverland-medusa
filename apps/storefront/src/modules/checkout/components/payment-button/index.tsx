@@ -3,6 +3,7 @@
 import { isAdyen, isBankTransfer, isCod, isEcpay, isManual, isStripeLike } from "@lib/constants"
 import { placeOrder } from "@lib/data/cart"
 import { getCartCvsStatus, getEcpayRedirectForm } from "@lib/data/ecpay"
+import { firstCheckoutGap } from "@lib/util/checkout-readiness"
 import { activePaymentSession, codEligible } from "@lib/util/ecpay-cvs"
 import { HttpTypes } from "@medusajs/types"
 import { Button } from "@modules/common/components/ui"
@@ -22,12 +23,8 @@ const PaymentButton: React.FC<PaymentButtonProps> = ({
   cart,
   "data-testid": dataTestId,
 }) => {
-  const notReady =
-    !cart ||
-    !cart.shipping_address ||
-    !cart.billing_address ||
-    !cart.email ||
-    (cart.shipping_methods?.length ?? 0) < 1
+  // 與結帳頁其他地方同一套判斷；缺什麼由 CheckoutGapNotice 顯示在按鈕下方
+  const notReady = !cart || firstCheckoutGap(cart) !== null
 
   // Same session the payment step shows and the ECPay redirect uses.
   const paymentSession = activePaymentSession(cart)
