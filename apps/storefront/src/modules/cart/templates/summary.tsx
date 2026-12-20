@@ -5,23 +5,14 @@ import { Button } from "@modules/common/components/ui"
 import CartTotals from "@modules/common/components/cart-totals"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
 import { HttpTypes } from "@medusajs/types"
+import { checkoutStepFor } from "@lib/util/checkout-readiness"
 
 type SummaryProps = {
   cart: HttpTypes.StoreCart
 }
 
-function getCheckoutStep(cart: HttpTypes.StoreCart) {
-  if (!cart?.shipping_address?.address_1 || !cart.email) {
-    return "address"
-  } else if (cart?.shipping_methods?.length === 0) {
-    return "delivery"
-  } else {
-    return "payment"
-  }
-}
-
 const Summary = ({ cart }: SummaryProps) => {
-  const step = getCheckoutStep(cart)
+  const step = checkoutStepFor(cart)
   // 尚未選擇運費方式時顯示提示文字
   const hasShippingMethod = !!cart.shipping_methods?.length
 

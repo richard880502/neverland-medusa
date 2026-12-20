@@ -3,6 +3,8 @@
 import { Heading, Text, clx } from "@modules/common/components/ui"
 
 import PaymentButton from "../payment-button"
+import CheckoutGapNotice from "../checkout-gap-notice"
+import { firstCheckoutGap } from "@lib/util/checkout-readiness"
 import { useSearchParams } from "next/navigation"
 import { HttpTypes } from "@medusajs/types"
 
@@ -15,10 +17,8 @@ const Review = ({ cart }: { cart: HttpTypes.StoreCart }) => {
     (cart as unknown as Record<string, unknown>)?.gift_cards && ((cart as unknown as Record<string, unknown>)?.gift_cards as unknown[])?.length > 0 && cart?.total === 0
   )
 
-  const previousStepsCompleted =
-    cart.shipping_address &&
-    (cart.shipping_methods?.length ?? 0) > 0 &&
-    (cart.payment_collection || paidByGiftcard)
+  // 收件資料或運送方式還沒完成時也照樣顯示（停用的）按鈕，並在下方說明缺什麼
+  const previousStepsCompleted = !!cart.payment_collection || paidByGiftcard
 
   return (
     <div className="bg-white">
@@ -45,6 +45,10 @@ const Review = ({ cart }: { cart: HttpTypes.StoreCart }) => {
             </div>
           </div>
           <PaymentButton cart={cart} data-testid="submit-order-button" />
+          <CheckoutGapNotice
+            gap={firstCheckoutGap(cart)}
+            data-testid="checkout-gap-notice"
+          />
         </>
       )}
     </div>

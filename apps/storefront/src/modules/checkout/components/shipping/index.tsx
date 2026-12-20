@@ -5,6 +5,7 @@ import {
   calculatePriceForShippingOption,
 } from "@lib/data/fulfillment"
 import type { ShippingOptionWithMeta } from "@lib/data/ecpay-logistics"
+import { recipientSaved } from "@lib/util/checkout-readiness"
 import {
   buildCvsMapUrl,
   cartCvsSelection,
@@ -185,7 +186,8 @@ const Shipping: React.FC<ShippingProps> = ({
             <CheckCircleSolid />
           )}
         </Heading>
-        {!isOpen && cart?.shipping_address && cart?.email && (
+        {/* 收件資料真的存過才能跳到運送方式（會員的購物車一開始就有 Email 和空地址） */}
+        {!isOpen && recipientSaved(cart) && (
           <Text>
             <button
               onClick={handleEdit}
