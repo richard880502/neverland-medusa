@@ -1,37 +1,11 @@
 import type { OrderLookupResult } from "@lib/data/order-lookup"
 import { convertToLocale } from "@lib/util/money"
-
-const PAYMENT_LABELS: Record<string, string> = {
-  not_paid: "尚未付款",
-  awaiting: "付款處理中",
-  authorized: "已授權，等待請款",
-  partially_authorized: "部分授權",
-  captured: "已付款",
-  completed: "已付款",
-  partially_captured: "部分付款",
-  failed: "付款失敗",
-  refunded: "已退款",
-  partially_refunded: "部分退款",
-  canceled: "付款已取消",
-  requires_action: "付款需要進一步驗證",
-}
-
-const ORDER_LABELS: Record<string, string> = {
-  pending: "處理中",
-  completed: "已完成",
-  archived: "已封存",
-  canceled: "已取消",
-  requires_action: "需要進一步處理",
-}
-
-const formatDate = (value?: string | null) =>
-  value
-    ? new Date(value).toLocaleDateString("zh-TW", {
-        year: "numeric",
-        month: "long",
-        day: "numeric",
-      })
-    : ""
+import {
+  formatOrderDate,
+  getOrderLabel,
+  getPaymentLabel,
+} from "@lib/util/order-status-labels"
+import OrderProgress from "@modules/order/components/order-progress"
 
 type Props = {
   orderCode: string
@@ -42,15 +16,6 @@ type Props = {
 }
 
 const TrackOrder = ({ orderCode, email, submitted, order, error }: Props) => {
-  const progress = order?.progress ?? null
-  const stageLabels = progress?.stage_labels ?? []
-  const activeIndex = progress?.active_index ?? 0
-  const fillPercent =
-    stageLabels.length > 1
-      ? Math.max(0, Math.min(100, (activeIndex / (stageLabels.length - 1)) * 100))
-      : 0
-  const progressDate = formatDate(progress?.updated_at)
-
   return (
     <div className="max-w-2xl w-full" data-testid="track-order-page">
       <h1 className="text-large-semi mb-4">查詢訂單狀態</h1>
@@ -109,55 +74,23 @@ const TrackOrder = ({ orderCode, email, submitted, order, error }: Props) => {
             <h2 className="text-large-semi">訂單詳細資訊</h2>
             <div className="text-small-regular text-ui-fg-subtle text-right">
               <p>訂單編號：{order.order_code}</p>
-              {order.created_at && <p>訂購日期：{formatDate(order.created_at)}</p>}
+              {order.created_at && <p>訂購日期：{formatOrderDate(order.created_at)}</p>}
             </div>
           </div>
 
-          {progress?.is_failed ? (
-            <div className="border border-ui-border-error rounded-rounded p-4 mb-6" role="alert">
-              {progress.failed_label}
-            </div>
-          ) : (
-            stageLabels.length > 0 && (
-              <div className="mb-6">
-                <p className="text-base-semi mb-2">
-                  {stageLabels[activeIndex]} {progressDate}
-                </p>
-                <div className="h-1 w-full bg-ui-bg-subtle rounded-full overflow-hidden">
-                  <div
-                    className="h-full bg-ui-fg-base"
-                    style={{ width: `${fillPercent}%` }}
-                  />
-                </div>
-                <div className="flex justify-between mt-2 text-small-regular">
-                  {stageLabels.map((label, index) => (
-                    <span
-                      key={label}
-                      className={
-                        index <= activeIndex
-                          ? "text-ui-fg-base font-semibold"
-                          : "text-ui-fg-muted"
-                      }
-                    >
-                      {label}
-                    </span>
-                  ))}
-                </div>
-              </div>
-            )
-          )}
+          <div className="mb-6">
+            <OrderProgress progress={order.progress} />
+          </div>
 
           <table className="w-full text-base-regular mb-6">
             <tbody>
               <tr>
                 <th className="text-left py-1 pr-4 font-normal">訂單狀態</th>
-                <td>{ORDER_LABELS[order.status] ?? order.status}</td>
+                <td>{getOrderLabel(order.status)}</td>
               </tr>
               <tr>
                 <th className="text-left py-1 pr-4 font-normal">付款狀態</th>
-                <td>
-                  {PAYMENT_LABELS[order.payment_status] ?? order.payment_status}
-                </td>
+                <td>{getPaymentLabel(order.payment_status)}</td>
               </tr>
               {order.shipping_method && (
                 <tr>

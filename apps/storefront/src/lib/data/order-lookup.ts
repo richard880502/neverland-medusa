@@ -20,7 +20,7 @@ export type OrderLookupResult = {
   }>
   progress?: {
     is_failed?: boolean
-    failed_label?: string
+    failed_label?: string | null
     active_index: number
     stage_labels: string[]
     updated_at?: string | null

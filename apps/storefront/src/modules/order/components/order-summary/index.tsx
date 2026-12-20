@@ -1,11 +1,19 @@
 import { convertToLocale } from "@lib/util/money"
 import { HttpTypes } from "@medusajs/types"
+import SectionHeading from "@modules/common/components/section-heading"
 
 type OrderSummaryProps = {
   order: HttpTypes.StoreOrder
+  /** 會員頁用：小標題跟同一頁其他段落一樣大 */
+  compact?: boolean
+  /**
+   * 要顯示的總計；沒給就用 order.total。
+   * 會員頁傳訂單狀態裡的金額：付款取消時 Medusa 的 order.total 會變 0，總計會變成空白。
+   */
+  total?: number | null
 }
 
-const OrderSummary = ({ order }: OrderSummaryProps) => {
+const OrderSummary = ({ order, compact, total }: OrderSummaryProps) => {
   const getAmount = (amount?: number | null) => {
     if (!amount) {
       return
@@ -19,7 +27,11 @@ const OrderSummary = ({ order }: OrderSummaryProps) => {
 
   return (
     <div>
-      <h2 className="text-base-semi text-ink">訂單摘要</h2>
+      {compact ? (
+        <SectionHeading>訂單摘要</SectionHeading>
+      ) : (
+        <h2 className="text-base-semi text-ink">訂單摘要</h2>
+      )}
       <div className="text-small-regular text-ui-fg-base my-2">
         <div className="flex items-center justify-between text-base-regular text-ui-fg-base mb-2">
           <span>小計</span>
@@ -50,7 +62,7 @@ const OrderSummary = ({ order }: OrderSummaryProps) => {
         <div className="h-px w-full border-b border-gray-200 border-dashed my-4" />
         <div className="flex items-center justify-between text-base-regular text-ink mb-2">
           <span>總計</span>
-          <span>{getAmount(order.total)}</span>
+          <span>{getAmount(total ?? order.total)}</span>
         </div>
       </div>
     </div>

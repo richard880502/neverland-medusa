@@ -3,20 +3,30 @@ import { HttpTypes } from "@medusajs/types"
 import { Heading, Text } from "@modules/common/components/ui"
 
 import Divider from "@modules/common/components/divider"
+import SectionHeading from "@modules/common/components/section-heading"
 
 type ShippingDetailsProps = {
   order: HttpTypes.StoreOrder
+  /** 會員頁用：小標題跟同一頁其他段落一樣大；訂單完成頁維持原本的大標題 */
+  compact?: boolean
 }
 
-const ShippingDetails = ({ order }: ShippingDetailsProps) => {
+const ShippingDetails = ({ order, compact }: ShippingDetailsProps) => {
   return (
     <div>
-      <Heading level="h2" className="flex flex-row text-3xl-regular my-6 text-ink">
-        運送資訊
-      </Heading>
-      <div className="flex items-start gap-x-8">
+      {compact ? (
+        <SectionHeading className="mt-2 mb-4">運送資訊</SectionHeading>
+      ) : (
+        <Heading
+          level="h2"
+          className="flex flex-row text-3xl-regular my-6 text-ink"
+        >
+          運送資訊
+        </Heading>
+      )}
+      <div className="flex flex-col gap-y-6 small:flex-row small:items-start small:gap-x-8">
         <div
-          className="flex flex-col w-1/3"
+          className="flex flex-col small:w-1/3"
           data-testid="shipping-address-summary"
         >
           <Text className="txt-medium-plus text-ui-fg-base mb-1">
@@ -40,7 +50,7 @@ const ShippingDetails = ({ order }: ShippingDetailsProps) => {
         </div>
 
         <div
-          className="flex flex-col w-1/3 "
+          className="flex flex-col small:w-1/3"
           data-testid="shipping-contact-summary"
         >
           <Text className="txt-medium-plus text-ui-fg-base mb-1">聯絡資訊</Text>
@@ -51,7 +61,7 @@ const ShippingDetails = ({ order }: ShippingDetailsProps) => {
         </div>
 
         <div
-          className="flex flex-col w-1/3"
+          className="flex flex-col small:w-1/3"
           data-testid="shipping-method-summary"
         >
           <Text className="txt-medium-plus text-ui-fg-base mb-1">運送方式</Text>

@@ -1,10 +1,10 @@
 /**
  * 純函式測試，鎖住訂單狀態查詢頁進度條的階段判斷邏輯（見
- * ../lookup-order-status.ts 的 deriveProgress()）——超商取貨跟宅配用不同
+ * ../lib/order-status-view.ts 的 deriveProgress()）——超商取貨跟宅配用不同
  * 的階段名稱，且要正確處理取消／逾期退回這種不落在線性進度上的情況。
  */
 
-import { deriveProgress, formatLogisticsNumber } from "../lookup-order-status"
+import { deriveProgress, formatLogisticsNumber } from "../lib/order-status-view"
 
 function baseOrder(overrides: Partial<Parameters<typeof deriveProgress>[0]> = {}) {
   return {
