@@ -14,7 +14,9 @@ export const metadata: Metadata = {
 }
 
 export default async function Orders() {
-  const orders = await listOrders()
+  // This slot also renders for logged-out visitors (the layout shows @login
+  // instead), so a failed lookup must not throw and log an error.
+  const orders = await listOrders().catch(() => null)
 
   if (!orders) {
     notFound()
