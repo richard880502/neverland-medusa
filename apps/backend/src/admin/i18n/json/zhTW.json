@@ -1,4 +1,8 @@
 {
+  "errors": {
+    "passwordLoginBlocked": "登入被擋下。如果這組密碼曾在資料外洩事件中曝光，請重設密碼，或改用其他登入方式。",
+    "passwordChangeBlocked": "這個請求被擋下。請改用一組您沒用過、不與其他網站重複的密碼。"
+  },
   "orders": {
     "fulfillment": {
       "error": {
@@ -8,14 +12,6 @@
   },
   "general": {
     "values_one": "{{count}} 個值"
-  },
-  "promotions": {
-    "form": {
-      "line_item_min_quantity": {
-        "title": "最低數量",
-        "description": "單一品項至少要有這個數量，才會套用這個促銷活動。"
-      }
-    }
   },
   "roles": {
     "delete": {

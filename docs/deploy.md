@@ -190,6 +190,24 @@ Medusa 升級時照以下步驟手動做：
 
    升級到 2.24 後，`required_quantity` 的 `data_type` 預期是 `numeric`。
 
+## 升級 Medusa 版本（改版號與鎖定檔）
+
+**不要只改 `package.json` 再跑 `npm install`。** `@medusajs` 套件之間用完全相同的版本互相宣告 peer dependency，npm 會把新版裝進 `apps/backend/node_modules`，後台介面就找不到 `@medusajs/types`、`medusa build` 失敗；`npm dedupe` 會順便動到幾十個無關的套件（2026-12-19 升 2.24.1 時兩種都踩過）。
+
+用 `scripts/bump-medusa-lock.py`，它會改三個 `package.json`，並把鎖定檔裡的 `@medusajs` 項目原地換成新版，其他套件不動：
+
+```bash
+python3 scripts/bump-medusa-lock.py 2.24.0 2.24.1 --ui 4.3.3:4.3.4
+rm -rf node_modules apps/*/node_modules
+npm install
+```
+
+- `--ui` 是 `@medusajs/ui` 的舊版:新版，它的版號自成一套；新版號看 `npm view @medusajs/dashboard@<新版> dependencies`。
+- `npm install` 之後 `git diff --stat` 應該只有三個 `package.json` 和 `package-lock.json`，而且鎖定檔只有 `@medusajs` 項目變動。
+- 升級前先讀官方 release notes 的 Behavior change，逐條對照我們的程式。
+- 後台繁中補充翻譯要重新比對，做法寫在 `apps/backend/src/admin/i18n/index.ts` 開頭。
+- 先推到 `staging` 驗證，再開 PR。
+
 ## 正式站版本（tag）
 
 每個真的上線過的版本都有一個 tag，名稱是 `prod-<台灣日期>-<時間>-medusa-<版本>`：
