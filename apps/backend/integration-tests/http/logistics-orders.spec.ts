@@ -6,6 +6,8 @@
 import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils"
 
 import { ECPAY_LOGISTICS } from "../../src/modules/ecpay-logistics"
+import { NEVERLAND_ERP_SYNC } from "../../src/modules/neverland-erp-sync"
+import type NeverlandErpSyncModuleService from "../../src/modules/neverland-erp-sync/service"
 import type EcpayLogisticsModuleService from "../../src/modules/ecpay-logistics/service"
 import { calculateCheckMacValue } from "../../src/modules/ecpay-payment/lib/checkmacvalue"
 import retryLogisticsOrdersJob from "../../src/jobs/retry-logistics-orders"
@@ -436,6 +438,37 @@ httpSuite(({ api, getContainer }) => {
     const params = [...ecpay.shipments.values()][0]
     expect(params.get("IsCollection")).toBe("N")
     expect(params.get("GoodsAmount")).toBe("560")
+  })
+
+  it("含預購商品的訂單：不自動建物流單、不送 ERP，提醒店家，貨到後按鈕照常建", async () => {
+    const products = getContainer().resolve(Modules.PRODUCT)
+    await products.updateProductVariants(fixture.variantId, { allow_backorder: true })
+    try {
+      const orderId = await placeOrder()
+
+      expect(createRequests()).toHaveLength(0)
+      expect(await attemptOf(orderId)).toBeUndefined()
+      expect(await panel(orderId)).toMatchObject({ can_create: true })
+
+      // 整張都是預購：不留 ERP 同步紀錄，取消時也就不會去 ERP 沖銷
+      const erpSyncs = await getContainer()
+        .resolve<NeverlandErpSyncModuleService>(NEVERLAND_ERP_SYNC)
+        .listErpOrderSyncs({ order_id: orderId })
+      expect(erpSyncs).toHaveLength(0)
+
+      const notifications = await (
+        getContainer().resolve(Modules.NOTIFICATION) as any
+      ).listNotifications({ channel: "feed", resource_id: orderId })
+      expect(notifications.map((n: any) => n.data?.title)).toContain(
+        "預購訂單：物流單待建立"
+      )
+
+      expect(await pressCreate(orderId)).toMatchObject({ status: "created" })
+      const params = [...ecpay.shipments.values()][0]
+      expect(params.get("IsCollection")).toBe("Y")
+    } finally {
+      await products.updateProductVariants(fixture.variantId, { allow_backorder: false })
+    }
   })
 
   it("宅配訂單沒有物流單可以建", async () => {

@@ -3,6 +3,8 @@ import { getProductPrice } from "@lib/util/get-product-price"
 import { convertToLocale } from "@lib/util/money"
 import { getSalePercent } from "@lib/util/sale-percent"
 import { STORE_DATA_REVALIDATE_SECONDS } from "@lib/util/store-data-cache"
+import { isVariantInStock } from "@lib/util/inventory"
+import { isPreorderOnly } from "@lib/util/preorder"
 
 // Client-side fetch helpers for Plasmic code components (rendered in the
 // Studio canvas and in the published site's browser bundle), mirroring
@@ -18,9 +20,9 @@ const STORE_FETCH_INIT = {
   headers: STORE_HEADERS,
   next: { revalidate: STORE_DATA_REVALIDATE_SECONDS },
 }
-// 商品查詢固定欄位：含庫存、metadata（wc_menu_order）與建立時間
+// 商品查詢固定欄位：含庫存（含是否可預購）、metadata（wc_menu_order）與建立時間
 const PRODUCT_FIELDS =
-  "id,title,handle,thumbnail,created_at,*variants.calculated_price,+variants.inventory_quantity,+variants.manage_inventory,+metadata"
+  "id,title,handle,thumbnail,created_at,*variants.calculated_price,+variants.inventory_quantity,+variants.manage_inventory,+variants.allow_backorder,+metadata"
 
 type VariantWithCalculatedPrice = HttpTypes.StoreProductVariant & {
   calculated_price?: {
@@ -40,8 +42,10 @@ export type MedusaPlasmicProduct = {
   originalPrice: string | null
   /** 最低價的數字，供價格排序用；無計算價時為 null */
   priceNumber: number | null
-  /** 所有變體都需管理庫存且數量 <= 0 才算完售 */
+  /** 沒有任何規格買得到才算完售（可預購也算買得到） */
   soldOut: boolean
+  /** 買得到的規格全都是預購（docs/preorder.md） */
+  preorder: boolean
   /** 特價標籤的折扣百分比（例如 15），沒有特價為 null */
   salePercent: number | null
   /** 選單順序，取自 metadata.wc_menu_order */
@@ -115,14 +119,9 @@ function toPlasmicProduct(
       : null
 
   const variants = (product.variants ?? []) as VariantWithInventory[]
-  // 全部變體都管理庫存且數量歸零才算完售
-  const soldOut =
-    variants.length > 0 &&
-    variants.every(
-      (variant) =>
-        variant.manage_inventory === true &&
-        (variant.inventory_quantity ?? 0) <= 0
-    )
+  // 沒有任何規格買得到（可預購也算買得到）才算完售
+  const soldOut = variants.length > 0 && !variants.some(isVariantInStock)
+  const preorder = isPreorderOnly(variants)
 
   return {
     id: product.id!,
@@ -138,6 +137,7 @@ function toPlasmicProduct(
         ? cheapest.calculated_price_number
         : null,
     soldOut,
+    preorder,
     salePercent: getSalePercent(product),
     menuOrder: parseMenuOrder(
       (product.metadata as Record<string, unknown> | undefined)

@@ -5,6 +5,7 @@ import { getRegion, listRegions } from "@lib/data/regions"
 import ProductTemplate from "@modules/products/templates"
 import { HttpTypes } from "@medusajs/types"
 import { isVariantInStock } from "@lib/util/inventory"
+import { isPreorderOnly } from "@lib/util/preorder"
 import {
   buildProductStructuredData,
   getPricedVariants,
@@ -104,7 +105,13 @@ const ProductMetaTags = ({
       )}
       <meta
         property="product:availability"
-        content={variants.some(isVariantInStock) ? "in stock" : "out of stock"}
+        content={
+          !variants.some(isVariantInStock)
+            ? "out of stock"
+            : isPreorderOnly(variants)
+              ? "available for order"
+              : "in stock"
+        }
       />
     </>
   )

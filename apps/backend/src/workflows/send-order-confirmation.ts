@@ -12,6 +12,10 @@
  */
 
 import { buildTrackOrderLink } from "../lib/customer-links"
+import { describeError } from "../lib/describe-error"
+import { loadPreorderLineItemIds } from "../lib/preorder"
+import type { Logger } from "@medusajs/framework/types"
+import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 import {
   createStep,
   createWorkflow,
@@ -53,6 +57,25 @@ const loadBankTransferStep = createStep(
   }
 )
 
+// 信裡標出預購品項；查不到就當沒有預購，確認信照寄
+const loadPreorderItemIdsStep = createStep(
+  "load-preorder-item-ids",
+  async (input: { id: string }, { container }) => {
+    try {
+      return new StepResponse(
+        await loadPreorderLineItemIds(container, input.id)
+      )
+    } catch (error) {
+      container
+        .resolve<Logger>(ContainerRegistrationKeys.LOGGER)
+        .warn(
+          `[order-confirmation] 查不到預購品項，信裡不標示：order=${input.id}｜${describeError(error)}`
+        )
+      return new StepResponse<string[]>([])
+    }
+  }
+)
+
 type WorkflowInput = {
   id: string
 }
@@ -86,6 +109,7 @@ export const sendOrderConfirmationWorkflow = createWorkflow(
 
     const isCashOnDelivery = detectCodOrderStep({ id })
     const bankTransfer = loadBankTransferStep({ id })
+    const preorderItemIds = loadPreorderItemIdsStep({ id })
 
     // 訪客訂單查詢頁（[medusa_order_status]，2026-09-08 新增）的網址組合邏輯
     // 集中在這裡，不要直接寫在下面 sendNotificationStep 呼叫裡——跟
@@ -123,6 +147,7 @@ export const sendOrderConfirmationWorkflow = createWorkflow(
               trackOrderUrl: emailData.trackOrderUrl,
               isCashOnDelivery,
               bankTransfer,
+              preorderItemIds,
             },
           },
         ])

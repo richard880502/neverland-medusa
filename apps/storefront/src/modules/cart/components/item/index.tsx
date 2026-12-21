@@ -6,6 +6,7 @@ import { HttpTypes } from "@medusajs/types"
 import ErrorMessage from "@modules/checkout/components/error-message"
 import DeleteButton from "@modules/common/components/delete-button"
 import LineItemOptions from "@modules/common/components/line-item-options"
+import { isVariantPreorder, PREORDER_LABEL, PREORDER_SHIP_TEXT } from "@lib/util/preorder"
 import LineItemPrice from "@modules/common/components/line-item-price"
 import LineItemUnitPrice from "@modules/common/components/line-item-unit-price"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
@@ -106,6 +107,14 @@ const Item = ({ item, type = "full", currencyCode }: ItemProps) => {
               variant={item.variant}
               data-testid="product-variant"
             />
+            {isVariantPreorder(item.variant) && (
+              <Text
+                className="txt-small text-ui-fg-subtle"
+                data-testid="product-preorder"
+              >
+                {PREORDER_LABEL}｜{PREORDER_SHIP_TEXT}
+              </Text>
+            )}
           </>
         ) : (
           <div className="flex flex-wrap items-baseline gap-x-1 text-[13px] leading-[1.4]">
@@ -124,6 +133,14 @@ const Item = ({ item, type = "full", currencyCode }: ItemProps) => {
               variant={item.variant}
               data-testid="product-variant"
             />
+            {isVariantPreorder(item.variant) && (
+              <span
+                className="basis-full text-[12px] text-[#606060]"
+                data-testid="product-preorder"
+              >
+                {PREORDER_LABEL}｜{PREORDER_SHIP_TEXT}
+              </span>
+            )}
           </div>
         )}
       </Table.Cell>

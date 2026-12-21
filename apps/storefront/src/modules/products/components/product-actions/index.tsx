@@ -6,6 +6,7 @@ import { notifyCartUpdated } from "@lib/util/cart-events"
 import { trackAddToCart } from "@lib/tracking/events"
 import { variantToTrackItem } from "@lib/tracking/items"
 import { isVariantInStock } from "@lib/util/inventory"
+import { isVariantPreorder, PREORDER_LABEL, PREORDER_SHIP_TEXT } from "@lib/util/preorder"
 import { HttpTypes } from "@medusajs/types"
 import { Button } from "@modules/common/components/ui"
 import Divider from "@modules/common/components/divider"
@@ -247,7 +248,11 @@ export default function ProductActions({
                 }`}
                 data-testid="product-availability"
               >
-                {inStock ? "有庫存" : "已售完"}
+                {!inStock
+                  ? "已售完"
+                  : isVariantPreorder(selectedVariant)
+                  ? `${PREORDER_LABEL}｜${PREORDER_SHIP_TEXT}`
+                  : "有庫存"}
               </p>
             </div>
           )}
