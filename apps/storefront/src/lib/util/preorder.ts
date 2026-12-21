@@ -3,6 +3,8 @@
 
 import type { HttpTypes } from "@medusajs/types"
 
+import { isVariantInStock } from "./inventory"
+
 // 叫貨到寄出的天數
 export const PREORDER_LEAD_DAYS = { min: 14, max: 21 }
 
@@ -17,7 +19,13 @@ export const isVariantPreorder = (
   variant: Pick<HttpTypes.StoreProductVariant, "allow_backorder"> | null | undefined
 ): boolean => variant?.allow_backorder === true
 
-/** 回傳最新出貨日，供 Google Merchant 的 availability_date 使用 */
+/** 整件商品算預購：有買得到的規格，而且買得到的全都是預購 */
+export const isPreorderOnly = (variants: HttpTypes.StoreProductVariant[]): boolean => {
+  const purchasable = variants.filter(isVariantInStock)
+  return purchasable.length > 0 && purchasable.every(isVariantPreorder)
+}
+
+/** 最晚出貨日（今天＋最長天數），給 Google 商品資料的 availability_date */
 export const preorderAvailabilityDate = (now: Date = new Date()): string => {
   const shipDate = new Date(
     now.getTime() + PREORDER_LEAD_DAYS.max * 24 * 60 * 60 * 1000

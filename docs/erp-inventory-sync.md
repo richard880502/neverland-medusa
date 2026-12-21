@@ -11,7 +11,7 @@ available = max(0, ERP warehouse - orders not completed in erp_order_sync)
 stocked_quantity = available + current reserved_quantity
 ```
 
-套裝訂單先用 `buildErpItems` 展開成零件 SKU。ERP 找不到的 SKU 不會被修改。只處理 `Taiwan Warehouse`。
+預購品項（規格開了「沒庫存也能下單」）不送 ERP，也不算進未同步數量；整張都是預購的訂單不會留下同步紀錄，見 `docs/preorder.md`。套裝訂單先用 `buildErpItems` 展開成零件 SKU。ERP 找不到的 SKU 不會被修改。只處理 `Taiwan Warehouse`。
 
 環境變數：
 

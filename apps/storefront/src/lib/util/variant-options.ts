@@ -6,7 +6,7 @@ export const OPTION_KINDS = {
   color: /^(colou?r|顏色|颜色|色彩)$/i,
 }
 
-// /** 找出變體中指定規格的選項值 */
+/** 找出規格中某一種選項（尺寸、顏色）的值，沒有就回傳 undefined */
 export function getVariantOptionValue(
   product: HttpTypes.StoreProduct,
   variant: HttpTypes.StoreProductVariant,

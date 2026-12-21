@@ -100,8 +100,6 @@ async function fetchAll<T, K extends string>(
   }
 }
 
-
-
 function buildItem(
   product: HttpTypes.StoreProduct,
   variant: HttpTypes.StoreProductVariant,
@@ -152,8 +150,6 @@ function buildItem(
 
   const inStock = isVariantInStock(variant)
   const preorder = inStock && isVariantPreorder(variant)
-
-
 
   const price = (n: number) => `${Math.round(n)} ${CURRENCY}`
   const onSale = Math.round(calculated) < Math.round(original)

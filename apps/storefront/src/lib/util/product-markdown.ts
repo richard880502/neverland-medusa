@@ -1,9 +1,11 @@
 import { HttpTypes } from "@medusajs/types"
 import { isVariantInStock } from "./inventory"
-import { isVariantPreorder } from "./preorder"
+import { isPreorderOnly, isVariantPreorder, PREORDER_LEAD_DAYS } from "./preorder"
 import { convertToLocale } from "./money"
 import { getPricedVariants } from "./product-structured-data"
 import { formatDayRange, getRegionPolicies } from "./store-policies"
+
+const PREORDER_AVAILABILITY = `Preorder (ships in ${PREORDER_LEAD_DAYS.min / 7}–${PREORDER_LEAD_DAYS.max / 7} weeks)`
 
 export const renderProductMarkdown = ({
   product,
@@ -48,7 +50,7 @@ export const renderProductMarkdown = ({
     const stock = !isVariantInStock(variant)
       ? "Out of stock"
       : isVariantPreorder(variant)
-        ? "Preorder (ships in 2–3 weeks)"
+        ? PREORDER_AVAILABILITY
         : "In stock"
     return `| ${options || variant.title} | ${variant.sku ?? ""} | ${price} | ${stock} | \`${variant.id}\` |`
   })
@@ -58,7 +60,7 @@ export const renderProductMarkdown = ({
 ${product.description ?? ""}
 
 - URL: ${productUrl}
-- Availability: ${!variants.some(isVariantInStock) ? "Out of stock" : variants.every(isVariantPreorder) ? "Preorder (ships in 2–3 weeks)" : "In stock"}${policyLines}
+- Availability: ${!variants.some(isVariantInStock) ? "Out of stock" : isPreorderOnly(variants) ? PREORDER_AVAILABILITY : "In stock"}${policyLines}
 
 ## Variants
 

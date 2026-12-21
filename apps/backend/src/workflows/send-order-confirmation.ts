@@ -12,6 +12,10 @@
  */
 
 import { buildTrackOrderLink } from "../lib/customer-links"
+import { describeError } from "../lib/describe-error"
+import { loadPreorderLineItemIds } from "../lib/preorder"
+import type { Logger } from "@medusajs/framework/types"
+import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 import {
   createStep,
   createWorkflow,
@@ -30,10 +34,6 @@ import {
 } from "../modules/bank-transfer-payment/lib/get-bank-transfer-info"
 import { BANK_TRANSFER_ORDER_NOTICE } from "../modules/bank-transfer-payment/lib/constants"
 import { sendNotificationStep } from "./steps/send-notification"
-import type { Logger } from "@medusajs/framework/types"
-import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
-import { describeError } from "../lib/describe-error"
-import { loadPreorderLineItemIds } from "../lib/preorder"
 
 // 貨到付款（pp_cod_cod）訂單的信要寫「取貨付款」，不是付款說明
 const detectCodOrderStep = createStep(

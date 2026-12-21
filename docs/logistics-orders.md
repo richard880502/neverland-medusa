@@ -10,6 +10,8 @@
 | 貨到付款 | 訂單成立時，以代收貨款建立 |
 | 銀行轉帳 | 不會自動建。確認收款後，到訂單頁按「建立物流單」 |
 
+訂單裡有預購商品時，上面兩種自動建單都會跳過，改成後台鈴鐺提醒；貨到齊後到訂單頁按「建立物流單」。見 `docs/preorder.md`。
+
 都走同一個 workflow：`src/workflows/ecpay-logistics/create-logistics-for-order.ts`。建單失敗
 不影響訂單和付款。
 

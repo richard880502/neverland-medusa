@@ -115,8 +115,13 @@ async function createForOrder(
     await close("created", null)
     return { status: "skipped", message: "這張訂單已經有物流單了。" }
   }
+
   // 含預購的訂單要等貨到齊才寄，自動建單先跳過，店家到訂單頁按「建立物流單」（docs/preorder.md）
-  if (trigger === "auto" && !existing && (await loadPreorderLineItemIds(container, orderId)).length > 0) {
+  if (
+    trigger === "auto" &&
+    !existing &&
+    (await loadPreorderLineItemIds(container, orderId)).length > 0
+  ) {
     await notifyStaff(container, {
       key: `preorder-logistics:${orderId}`,
       resourceId: orderId,
@@ -129,7 +134,6 @@ async function createForOrder(
       message: "這張訂單有預購商品，貨到齊後請在訂單頁按「建立物流單」。",
     }
   }
-
 
   if (inspection.state === "blocked") {
     await close("rejected", inspection.reason)
