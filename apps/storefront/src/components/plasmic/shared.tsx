@@ -7,6 +7,8 @@ import type { MedusaPlasmicProduct } from "@lib/plasmic/medusa-fetch"
 import { legacyImageUrl } from "@lib/util/legacy-image-url"
 import SaleBadge from "@modules/products/components/sale-badge"
 import { PREORDER_LABEL } from "@lib/util/preorder"
+import { PRODUCT_CARD_IMAGE_SIZES } from "@lib/util/image-variants"
+import ResponsiveImage from "@modules/common/components/responsive-image"
 
 // 字型檔放在 repo 裡，理由見 app/layout.tsx。
 export const inter = localFont({
@@ -128,11 +130,10 @@ export function ProductCard({
           <SaleBadge percent={product.salePercent} />
         )}
         {product.thumbnail ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
+          <ResponsiveImage
             src={legacyImageUrl(product.thumbnail)}
             alt={product.title}
-            loading="lazy"
+            sizes={PRODUCT_CARD_IMAGE_SIZES}
             className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.03]"
           />
         ) : (

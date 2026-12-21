@@ -3,6 +3,7 @@ import {
   FACEBOOK_DOMAIN_VERIFICATION,
   GOOGLE_SITE_VERIFICATION,
 } from "@lib/tracking/config"
+import { VARIANT_FALLBACK_SCRIPT } from "@lib/util/image-variants"
 import { IS_STAGING } from "@lib/util/site-env"
 import { Metadata } from "next"
 import localFont from "next/font/local"
@@ -34,6 +35,8 @@ export default function RootLayout(props: { children: React.ReactNode }) {
   return (
     <html lang="zh-TW" data-mode="light" className={openSans.variable}>
       <head>
+        {/* 縮圖還沒做好時換回原圖，必須在任何圖片之前（docs/product-images.md） */}
+        <script dangerouslySetInnerHTML={{ __html: VARIANT_FALLBACK_SCRIPT }} />
         <link rel="ucp" href="/.well-known/ucp" />
       </head>
       <body className="bg-white">
