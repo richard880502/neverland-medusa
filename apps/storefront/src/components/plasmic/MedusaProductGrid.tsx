@@ -2,6 +2,7 @@
 
 import { usePlasmicQueryData } from "@plasmicapp/query"
 import { fetchCategoryProducts } from "@lib/plasmic/medusa-fetch"
+import ResponsiveImage from "@modules/common/components/responsive-image"
 
 export type MedusaProductGridProps = {
   categoryHandle: string
@@ -49,10 +50,10 @@ export default function MedusaProductGrid({
           style={{ display: "block", textDecoration: "none", color: "inherit" }}
         >
           {product.thumbnail && (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
+            <ResponsiveImage
               src={product.thumbnail}
               alt={product.title}
+              sizes="(max-width: 1023px) 50vw, 25vw"
               style={{ width: "100%", aspectRatio: "4 / 5", objectFit: "cover" }}
             />
           )}
