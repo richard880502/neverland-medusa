@@ -11,7 +11,7 @@
 - 前台讀哪個網址、哪個專案、信任哪個 Studio，都在 `apps/storefront/src/lib/plasmic/plasmic-config.ts`。
 - 第一次打開專案時 Studio 會問要不要信任 `https://neverland-shop.com`，按確認才會載入畫布。
 - Plasmic 雲端（studio.plasmic.app）的舊專案只留作備份，改了不會出現在網站上；正式站的 `/plasmic-host` 也不再讓雲端 Studio 載入。
-- 從雲端搬過來的方法和自架主機的設定，記在 issue 79。
+- 自架的架構、容器、備份、從雲端搬過來的方法：見 [plasmic-selfhost.md](./plasmic-selfhost.md)。
 
 ## 頁首（Header 元件 → Site Header）
 

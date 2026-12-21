@@ -11,6 +11,8 @@ Zeabur 後台／程式碼為準，並回頭更新這份文件。
 >   uuid `2gn5garhdictgjq0bv5zxfgz`），不再使用 Zeabur。Coolify 上的資源名稱仍是 `staging-*`，
 >   但它們就是正式站；測試站的資源是 `stg-*`。
 > - 部署、正式站版本和回滾方式見 [docs/deploy.md](./docs/deploy.md)。
+> - 版面編輯器 Plasmic 從 2026-12-21 起自架（Coolify 服務 `plasmic`），架構與流程見
+>   [docs/plasmic-selfhost.md](./docs/plasmic-selfhost.md)。
 
 ## 平台
 
