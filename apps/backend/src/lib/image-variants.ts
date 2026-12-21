@@ -1,11 +1,14 @@
 // 商品圖除了原圖，另外存幾種寬度的 WebP，前台依版面寬度挑一張
-// 寬度與畫質只在這裡改，前台 apps/storefront/src/lib/util/image-variants.ts 有同一組寬度要一起改
+// 寬度與畫質只在這裡改；前台 apps/storefront/src/lib/util/image-variants.ts 用到的寬度這裡一定要有
 // 規則見 docs/product-images.md
 
 import sharp from "sharp"
 
-/** 商品圖要產生的 WebP 寬度 */
-export const IMAGE_VARIANT_WIDTHS = [600, 1200, 1600] as const
+/**
+ * 商品圖要產生的 WebP 寬度。不做 1600：母檔本身就是 1600 寬，
+ * 同寬的 WebP 畫質 90 反而比母檔 JPEG 大，前台最大一級直接用母檔。
+ */
+export const IMAGE_VARIANT_WIDTHS = [600, 1200] as const
 
 /** 商品圖 WebP 的畫質：服飾要看得到布紋，比一般網站的 75–80 高 */
 export const IMAGE_VARIANT_WEBP_QUALITY = 90

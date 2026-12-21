@@ -38,7 +38,6 @@ describe("ensureImageVariants", () => {
       "done.jpg": source,
       "done.w600.webp": Buffer.from("x"),
       "done.w1200.webp": Buffer.from("x"),
-      "done.w1600.webp": Buffer.from("x"),
     })
 
     const result = await ensureImageVariants({
@@ -59,7 +58,6 @@ describe("ensureImageVariants", () => {
       "a.jpg",
       "a.w600.webp",
       "a.w1200.webp",
-      "a.w1600.webp",
     ])
     expect(store.get("done.w600.webp")?.toString()).toBe("x")
   })
