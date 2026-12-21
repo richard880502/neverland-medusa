@@ -1,6 +1,6 @@
- // 上傳時把相機原檔另外存一份到不公開的儲存桶，之後要重做更大或更清楚的版本時用；
- // 檔名是「處理後檔案」的 SHA-256，拿任何一張公開的商品圖算雜湊就找得到原檔；
- // 存失敗不影響上傳。規則見 docs/product-images.md。
+// 上傳時把相機原檔另外存一份到不公開的儲存桶，之後要重做更大或更清楚的版本時用；
+// 檔名是「處理後檔案」的 SHA-256，拿任何一張公開的商品圖算雜湊就找得到原檔；
+// 存失敗不影響上傳。規則見 docs/product-images.md。
 import { createHash } from "node:crypto"
 import { extname } from "node:path"
 import type { Logger } from "@medusajs/framework/types"

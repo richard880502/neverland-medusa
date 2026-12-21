@@ -9,6 +9,7 @@ import {
   PutObjectCommand,
   S3Client,
 } from "@aws-sdk/client-s3"
+import { MedusaError } from "@medusajs/framework/utils"
 
 // 和 medusa-config.ts 檔案模組相同，縮圖檔名固定不會變內容
 const CACHE_CONTROL = "public, max-age=31536000, immutable"
@@ -82,7 +83,12 @@ export function createMediaBucket(
       new GetObjectCommand({ Bucket: bucket, Key: key })
     )
     const bytes = await result.Body?.transformToByteArray()
-    if (!bytes) throw new Error("儲存桶回傳的檔案是空的")
+    if (!bytes) {
+      throw new MedusaError(
+        MedusaError.Types.UNEXPECTED_STATE,
+        "儲存桶回傳的檔案是空的"
+      )
+    }
     return Buffer.from(bytes)
   }
 

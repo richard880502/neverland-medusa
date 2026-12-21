@@ -7,7 +7,7 @@ import { describeError } from "./describe-error"
 import { IMAGE_VARIANT_WIDTHS, isVariantKey, keyFromUrl, makeImageVariants, variantKey } from "./image-variants"
 import type { MediaBucket } from "./media-bucket"
 
-// 每輪最多處理幾張，避免排程吃滿主機 CPU.
+// 每輪最多處理幾張，避免排程吃滿主機 CPU
 export const MAX_IMAGES_PER_RUN = 30
 
 /**
@@ -27,11 +27,14 @@ export async function ensureImageVariants({
   bucket,
   logger,
   limit = MAX_IMAGES_PER_RUN,
+  failedKeys,
 }: {
   urls: Array<string | null | undefined>
   bucket: MediaBucket
   logger: Logger
   limit?: number
+  /** 已經失敗過的圖：不再每輪重試、也不佔名額（服務重新啟動後會再試一次）；失敗的會加進來 */
+  failedKeys?: Set<string>
 }): Promise<EnsureImageVariantsResult> {
   const keys: Array<string> = []
   const seen = new Set<string>()
@@ -61,7 +64,8 @@ export async function ensureImageVariants({
       (width) => !existing.has(variantKey(key, width) as string)
     )
   )
-  const batch = missing.slice(0, limit)
+  const retryable = missing.filter((key) => !failedKeys?.has(key))
+  const batch = retryable.slice(0, limit)
   let created = 0
   let failed = 0
 
@@ -78,10 +82,11 @@ export async function ensureImageVariants({
       created += 1
     } catch (error) {
       failed += 1
+      failedKeys?.add(key)
       // 不記檔名，和 prepare-image.ts 一樣
       logger.warn(`[image-variants] 縮圖產生失敗：${describeError(error)}`)
     }
   }
 
-  return { created, failed, pending: missing.length - batch.length, missingSource }
+  return { created, failed, pending: retryable.length - batch.length, missingSource }
 }

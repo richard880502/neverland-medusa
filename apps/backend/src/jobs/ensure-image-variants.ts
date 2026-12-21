@@ -7,6 +7,9 @@ import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 import { ensureImageVariants } from "../lib/ensure-image-variants"
 import { createMediaBucket } from "../lib/media-bucket"
 
+// 壞掉、轉不出縮圖的圖記在這裡，同一次啟動期間不再重試
+const failedKeys = new Set<string>()
+
 export default async function ensureImageVariantsJob(container: MedusaContainer): Promise<void> {
   const bucket = createMediaBucket()
   // 本機沒有設定儲存桶，直接跳過
@@ -17,7 +20,7 @@ export default async function ensureImageVariantsJob(container: MedusaContainer)
   const { data } = await query.graph({ entity: "product", fields: ["thumbnail", "images.url"] })
   const products = data as Array<{ thumbnail?: string | null; images?: Array<{ url?: string | null }> | null }>
   const urls = products.flatMap((product) => [product.thumbnail, ...(product.images ?? []).map((image) => image.url)])
-  const result = await ensureImageVariants({ urls, bucket, logger })
+  const result = await ensureImageVariants({ urls, bucket, logger, failedKeys })
 
   // 原圖缺失不記 log，避免每 5 分鐘重複刷屏
   if (result.created > 0 || result.failed > 0) {
