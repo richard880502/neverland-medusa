@@ -22,7 +22,9 @@
 
 ## 前台怎麼挑
 
-- `apps/storefront/src/modules/common/components/responsive-image` 會輸出 `srcset`（600w、1200w、1600w）和 `sizes`，由瀏覽器依版面寬度和螢幕解析度挑一張。
+- `apps/storefront/src/modules/common/components/responsive-image` 會輸出 `srcset`（600w、1200w 縮圖，加上標成 1600w 的母檔）和 `sizes`，由瀏覽器依版面寬度和螢幕解析度挑一張。
+- 最大一級用母檔、不用 `.w1600.webp`：牛仔布這類紋理多的照片，1600 寬的 WebP 畫質 90 實測比母檔 JPEG 大（Shao 分類 11 張：2.68 MB 對 2.56 MB），也比較不清楚。
+- 商品卡片的 `sizes` 集中在 `PRODUCT_CARD_IMAGE_SIZES`。電腦版卡片約 260–330px 寬，2 倍螢幕挑 600w；版面欄數大改時要跟著調。
 - 縮圖還沒產生（新上傳幾分鐘內）會載入失敗，元件會自動改用母檔，客人看不到破圖。
 - 只有 `lib/util/image-variants.ts` 的 `MEDIA_ORIGINS` 裡的網域有縮圖；其他網址（Plasmic 圖庫、外部圖）照原樣用。測試站換了圖片網域時要加進去。
 - 商品頁大圖框是 4:5（商品照都是 4:5，正方形框會讓照片在電腦上縮小）。
@@ -30,7 +32,7 @@
 
 ## 要改的時候
 
-- **寬度**：後端 `apps/backend/src/lib/image-variants.ts` 的 `IMAGE_VARIANT_WIDTHS`，和前台 `apps/storefront/src/lib/util/image-variants.ts` 的同名常數，兩邊要一起改。新增的寬度會由排程自動補做。
+- **寬度**：後端 `apps/backend/src/lib/image-variants.ts` 的 `IMAGE_VARIANT_WIDTHS` 決定做哪些縮圖，前台 `apps/storefront/src/lib/util/image-variants.ts` 的同名常數決定用哪些；前台用到的寬度後端一定要有。新增的寬度會由排程自動補做。
 - **畫質**：後端 `IMAGE_VARIANT_WEBP_QUALITY`。排程只看「縮圖在不在」，不看畫質，所以改了之後要把舊縮圖（檔名結尾 `.w數字.webp`）刪掉，排程才會用新畫質重做。刪除前先列清單確認。
 - **同網址換母檔**（例如 12/17 的換圖腳本）：要一起刪掉那張圖的三個縮圖，不然前台會繼續顯示舊縮圖。
 

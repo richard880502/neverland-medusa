@@ -1,9 +1,16 @@
-// 後台的商品圖會另外存幾種寬度的 WebP（後端 apps/backend/src/lib/image-variants.ts 產生，兩邊寬度要一致）；
+// 後台的商品圖會另外存幾種寬度的 WebP（後端 apps/backend/src/lib/image-variants.ts 產生）；
 // 這裡只負責算出網址，縮圖還沒產生時由 ResponsiveImage 改用原圖；
 // 規則見 docs/product-images.md。
 
-/** 可用的縮圖寬度（像素） */
-export const IMAGE_VARIANT_WIDTHS = [600, 1200, 1600] as const
+/** 前台會用到的縮圖寬度（像素）；比這更寬時直接用母檔 */
+export const IMAGE_VARIANT_WIDTHS = [600, 1200] as const
+
+/**
+ * 母檔在 srcset 裡標的寬度。母檔長邊 2000，直式 4:5 商品照是 1600 寬。
+ * 1600 寬的 WebP（畫質 90）實測常比母檔 JPEG 還大，所以最大一級直接給母檔，
+ * 也和放大鏡、全螢幕看圖共用同一個快取。
+ */
+export const MASTER_IMAGE_WIDTH = 1600
 
 // 只有我們自己的儲存桶有縮圖；換網域或測試站用別的網域時加在這裡
 const MEDIA_ORIGINS = ["https://staging-media.neverland-shop.com/"]
@@ -26,6 +33,12 @@ export function imageVariantUrl(url: string, width: number): string | null {
   return url.replace(SOURCE_EXTENSION, `.w${width}.webp`)
 }
 
+/**
+ * 商品卡片的 sizes。電腦版一列 4–5 張，卡片約 260–330px 寬，以 20vw 估算，
+ * 2 倍螢幕會挑 600w；寫 25vw 會多抓一級 1200w，檔案大三倍以上。
+ */
+export const PRODUCT_CARD_IMAGE_SIZES = "(max-width: 1023px) 50vw, 20vw"
+
 /** 有縮圖的 <img> 會帶這個屬性，讓下面的腳本認得 */
 export const VARIANT_FALLBACK_ATTRIBUTE = "data-variant-fallback"
 
@@ -35,7 +48,7 @@ export const VARIANT_FALLBACK_ATTRIBUTE = "data-variant-fallback"
  */
 export const VARIANT_FALLBACK_SCRIPT = `document.addEventListener("error",function(e){var t=e.target;if(t&&t.tagName==="IMG"&&t.hasAttribute("${VARIANT_FALLBACK_ATTRIBUTE}")&&t.hasAttribute("srcset")){t.removeAttribute("srcset");t.removeAttribute("sizes")}},true)`
 
-/** 產生 srcset；縮圖網址無法建立時回傳 undefined */
+/** 產生 srcset（各寬度縮圖＋母檔）；縮圖網址無法建立時回傳 undefined */
 export function imageSrcSet(url: string): string | undefined {
   const parts: string[] = []
 
@@ -46,6 +59,7 @@ export function imageSrcSet(url: string): string | undefined {
     }
     parts.push(`${variantUrl} ${width}w`)
   }
+  parts.push(`${url} ${MASTER_IMAGE_WIDTH}w`)
 
   return parts.join(", ")
 }

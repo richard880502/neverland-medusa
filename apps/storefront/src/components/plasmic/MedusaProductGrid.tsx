@@ -2,6 +2,7 @@
 
 import { usePlasmicQueryData } from "@plasmicapp/query"
 import { fetchCategoryProducts } from "@lib/plasmic/medusa-fetch"
+import { PRODUCT_CARD_IMAGE_SIZES } from "@lib/util/image-variants"
 import ResponsiveImage from "@modules/common/components/responsive-image"
 
 export type MedusaProductGridProps = {
@@ -53,7 +54,7 @@ export default function MedusaProductGrid({
             <ResponsiveImage
               src={product.thumbnail}
               alt={product.title}
-              sizes="(max-width: 1023px) 50vw, 25vw"
+              sizes={PRODUCT_CARD_IMAGE_SIZES}
               style={{ width: "100%", aspectRatio: "4 / 5", objectFit: "cover" }}
             />
           )}
