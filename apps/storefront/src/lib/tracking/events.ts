@@ -1,5 +1,6 @@
 import {
   GA4_MEASUREMENT_ID,
+  GA4_SEND_TO,
   GOOGLE_ADS_PURCHASE_SEND_TO,
   TRACKING_CURRENCY,
 } from "./config"
@@ -54,11 +55,11 @@ const pushEcommerce = (
   // GA4 建議：先清掉前一次的 ecommerce 物件，避免資料殘留
   layer.push({ ecommerce: null })
   layer.push({ event, ecommerce })
-  // 已發佈的 GTM 容器負責頁面瀏覽。電商事件直接送到 GA4 串流。
+  // 電商事件直接送到新舊兩個 GA4 串流。
   window.gtag?.("event", event, {
     ...ecommerce,
     value: analyticsValue,
-    send_to: GA4_MEASUREMENT_ID,
+    send_to: GA4_SEND_TO,
   })
 }
 
@@ -84,11 +85,17 @@ const fbContents = (items: TrackItem[]) =>
 /** 單頁換頁（第一次載入由載入程式自己送，不在這裡重複送） */
 export const trackPageView = () =>
   safe(() => {
+    // 舊 GA4 由 GTM 接 dataLayer；新 GA4 的串流關了「依瀏覽器記錄自動計算換頁」，由這裡送。
     ;(window.dataLayer ??= []).push({
       event: "page_view",
       page_location: window.location.href,
       page_path: window.location.pathname,
       page_title: document.title,
+    })
+    window.gtag?.("event", "page_view", {
+      page_location: window.location.href,
+      page_title: document.title,
+      send_to: GA4_MEASUREMENT_ID,
     })
     fb("track", "PageView")
   })
@@ -99,7 +106,7 @@ export const trackSearch = (term: string) =>
     ;(window.dataLayer ??= []).push({ event: "search", search_term: term })
     window.gtag?.("event", "search", {
       search_term: term,
-      send_to: GA4_MEASUREMENT_ID,
+      send_to: GA4_SEND_TO,
     })
     fb("track", "Search", { search_string: term })
   })
