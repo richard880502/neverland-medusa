@@ -25,7 +25,10 @@ import {
 } from "@react-email/components"
 import * as React from "react"
 
+import { PREORDER_SHIP_TEXT } from "../../../lib/preorder"
+
 interface OrderPlacedEmailItem {
+  id?: string | null
   product_title?: string | null
   variant_title?: string | null
   quantity: number | string
@@ -81,6 +84,8 @@ export interface OrderPlacedEmailProps {
     notice: string
     configured: boolean
   } | null
+  /** 預購品項的 id（workflows/send-order-confirmation.ts 查好傳入），信裡標示預購與出貨時間 */
+  preorderItemIds?: string[]
 }
 
 function formatAmount(amount: number | string | undefined, currencyCode: string): string {
@@ -120,8 +125,11 @@ export function orderPlacedEmail({
   trackOrderUrl,
   isCashOnDelivery,
   bankTransfer,
+  preorderItemIds = [],
 }: OrderPlacedEmailProps) {
   const items = order.items ?? []
+  const preorderIds = new Set(preorderItemIds)
+  const hasPreorder = items.some((item) => !!item.id && preorderIds.has(item.id))
   const customerName = [order.customer?.first_name, order.customer?.last_name]
     .filter(Boolean)
     .join(" ")
@@ -162,6 +170,11 @@ export function orderPlacedEmail({
                 付款方式：<strong>銀行轉帳</strong>（確認收到款項後出貨）
               </Text>
             )}
+            {hasPreorder && (
+              <Text style={orderInfoText}>
+                出貨時間：訂單含預購商品，{PREORDER_SHIP_TEXT}，商品到齊後一起寄出。
+              </Text>
+            )}
             {shippingAddressLine && (
               <Text style={orderInfoText}>收件資訊：{shippingAddressLine}</Text>
             )}
@@ -184,6 +197,9 @@ export function orderPlacedEmail({
                 <Text style={itemTitle}>{item.product_title ?? "商品"}</Text>
                 {item.variant_title && item.variant_title !== "Default variant" && (
                   <Text style={itemVariant}>{item.variant_title}</Text>
+                )}
+                {item.id && preorderIds.has(item.id) && (
+                  <Text style={itemVariant}>預購・{PREORDER_SHIP_TEXT}</Text>
                 )}
                 <Text style={itemQuantity}>
                   數量：{item.quantity} × {formatAmount(item.unit_price, order.currency_code)}

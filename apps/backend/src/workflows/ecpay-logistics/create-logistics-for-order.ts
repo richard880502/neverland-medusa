@@ -26,6 +26,7 @@ import {
 
 import { describeError } from "../../lib/describe-error"
 import { notifyStaff } from "../../lib/notify-staff"
+import { loadPreorderLineItemIds } from "../../lib/preorder"
 import { ECPAY_LOGISTICS } from "../../modules/ecpay-logistics"
 import {
   CREATE_PENDING_TIMEOUT_MS,
@@ -114,6 +115,21 @@ async function createForOrder(
     await close("created", null)
     return { status: "skipped", message: "這張訂單已經有物流單了。" }
   }
+  // 含預購的訂單要等貨到齊才寄，自動建單先跳過，店家到訂單頁按「建立物流單」（docs/preorder.md）
+  if (trigger === "auto" && !existing && (await loadPreorderLineItemIds(container, orderId)).length > 0) {
+    await notifyStaff(container, {
+      key: `preorder-logistics:${orderId}`,
+      resourceId: orderId,
+      resourceType: "order",
+      title: "預購訂單：物流單待建立",
+      description: `訂單 ${orderId} 含預購商品，沒有自動建立物流單。貨到齊後到訂單頁按「建立物流單」。`,
+    })
+    return {
+      status: "skipped",
+      message: "這張訂單有預購商品，貨到齊後請在訂單頁按「建立物流單」。",
+    }
+  }
+
 
   if (inspection.state === "blocked") {
     await close("rejected", inspection.reason)

@@ -2,6 +2,9 @@ import { sdk } from "@lib/config"
 import { getRegion } from "@lib/data/regions"
 import { merchantGroupId, merchantItemId } from "@lib/util/merchant-item-id"
 import { getRequestOrigin } from "@lib/util/site"
+import { isVariantInStock } from "@lib/util/inventory"
+import { isVariantPreorder, preorderAvailabilityDate } from "@lib/util/preorder"
+import { getVariantOptionValue, OPTION_KINDS } from "@lib/util/variant-options"
 import type { HttpTypes } from "@medusajs/types"
 
 // 每次請求時才產生，不在 next build 時預先產生（建置機常連不到後端）。
@@ -97,10 +100,7 @@ async function fetchAll<T, K extends string>(
   }
 }
 
-const OPTION_KINDS = {
-  size: /^(size|尺寸|尺碼|尺码)$/i,
-  color: /^(colou?r|顏色|颜色|色彩)$/i,
-}
+
 
 function buildItem(
   product: HttpTypes.StoreProduct,
@@ -150,14 +150,10 @@ function buildItem(
   const unique = Array.from(new Set(all))
   const [main, ...rest] = unique
 
-  const inStock =
-    !variant.manage_inventory || variant.allow_backorder || (variant.inventory_quantity ?? 0) > 0
+  const inStock = isVariantInStock(variant)
+  const preorder = inStock && isVariantPreorder(variant)
 
-  const optionOf = (kind: RegExp) =>
-    (variant.options ?? []).find((o) => {
-      const title = o.option?.title ?? (product.options ?? []).find((po) => po.id === o.option_id)?.title
-      return title ? kind.test(title.trim()) : false
-    })?.value
+
 
   const price = (n: number) => `${Math.round(n)} ${CURRENCY}`
   const onSale = Math.round(calculated) < Math.round(original)
@@ -171,14 +167,15 @@ function buildItem(
     tag("link", link),
     tag("image_link", main),
     ...rest.slice(0, 10).map((u) => tag("additional_image_link", u)),
-    tag("availability", inStock ? "in_stock" : "out_of_stock"),
+    tag("availability", preorder ? "backorder" : inStock ? "in_stock" : "out_of_stock"),
+    preorder ? tag("availability_date", preorderAvailabilityDate()) : "",
     tag("price", price(original)),
     onSale ? tag("sale_price", price(calculated)) : "",
     tag("brand", ctx.brand),
     tag("condition", "new"),
     tag("identifier_exists", "no"),
-    tag("size", optionOf(OPTION_KINDS.size)),
-    tag("color", optionOf(OPTION_KINDS.color)),
+    tag("size", getVariantOptionValue(product, variant, OPTION_KINDS.size)),
+    tag("color", getVariantOptionValue(product, variant, OPTION_KINDS.color)),
     tag("product_type", ctx.productType),
     "</item>",
   ].join("")

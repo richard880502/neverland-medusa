@@ -1,5 +1,7 @@
 import { HttpTypes } from "@medusajs/types"
 import { isVariantInStock } from "./inventory"
+import { isVariantPreorder } from "./preorder"
+import { getVariantOptionValue, OPTION_KINDS } from "./variant-options"
 import { STORE_NAME } from "./site"
 import {
   buildReturnPolicy,
@@ -9,6 +11,7 @@ import {
 
 const SCHEMA_IN_STOCK = "https://schema.org/InStock"
 const SCHEMA_OUT_OF_STOCK = "https://schema.org/OutOfStock"
+const SCHEMA_BACK_ORDER = "https://schema.org/BackOrder"
 
 export const getPricedVariants = (product: HttpTypes.StoreProduct) =>
   (product.variants ?? []).filter(
@@ -46,9 +49,11 @@ export const buildProductStructuredData = ({
     sku: variant.sku || undefined,
     price: variant.calculated_price!.calculated_amount!.toFixed(2),
     priceCurrency: currency,
-    availability: isVariantInStock(variant)
-      ? SCHEMA_IN_STOCK
-      : SCHEMA_OUT_OF_STOCK,
+    availability: !isVariantInStock(variant)
+      ? SCHEMA_OUT_OF_STOCK
+      : isVariantPreorder(variant)
+        ? SCHEMA_BACK_ORDER
+        : SCHEMA_IN_STOCK,
     itemCondition: "https://schema.org/NewCondition",
     ...(policies
       ? {
@@ -83,12 +88,21 @@ export const buildProductStructuredData = ({
     brand,
     url: productUrl,
     productGroupID: product.id,
-    variesBy: (product.options ?? []).map((option) => option.title),
+    variesBy: (product.options ?? []).map((option) =>
+      OPTION_KINDS.size.test((option.title ?? "").trim())
+        ? "https://schema.org/size"
+        : OPTION_KINDS.color.test((option.title ?? "").trim())
+          ? "https://schema.org/color"
+          : option.title
+    ),
     hasVariant: variants.map((variant) => {
       const variantUrl = `${productUrl}?v_id=${variant.id}`
       return {
         "@type": "Product",
         name: `${product.title} - ${variant.title}`,
+        description,
+        size: getVariantOptionValue(product, variant, OPTION_KINDS.size),
+        color: getVariantOptionValue(product, variant, OPTION_KINDS.color),
         sku: variant.sku || undefined,
         image: variant.images?.[0]?.url || images[0],
         additionalProperty: (variant.options ?? []).map((value) => ({

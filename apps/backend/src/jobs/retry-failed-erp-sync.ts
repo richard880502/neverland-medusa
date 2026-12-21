@@ -50,7 +50,11 @@ export default async function retryFailedErpSyncJob(
       input: { order_id: row.order_id },
     })
 
-    if (result.status === "completed" || result.status === "skipped_already_synced") {
+    if (
+      result.status === "completed" ||
+      result.status === "skipped_already_synced" ||
+      result.status === "skipped_preorder_only"
+    ) {
       succeeded++
     } else {
       stillFailing++

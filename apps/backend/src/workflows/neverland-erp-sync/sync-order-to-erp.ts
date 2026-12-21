@@ -10,6 +10,7 @@ import {
 } from "@medusajs/framework/workflows-sdk"
 
 import { notifyStaff } from "../../lib/notify-staff"
+import { isPreorderLine, loadPreorderVariantIds } from "../../lib/preorder"
 import { NEVERLAND_ERP_SYNC } from "../../modules/neverland-erp-sync"
 import {
   buildErpItems,
@@ -27,7 +28,7 @@ export type SyncOrderToErpInput = {
 }
 
 export type SyncOrderToErpResult = {
-  status: "completed" | "failed" | "skipped_already_synced"
+  status: "completed" | "failed" | "skipped_already_synced" | "skipped_preorder_only"
   order_id: string
   reason?: string
 }
@@ -284,7 +285,39 @@ const syncOrderToErpStep = createStep(
       })
     }
 
-    const missingSku = order.items.find((item) => !item.variant_sku)
+    // 預購品項不送 ERP（docs/preorder.md）
+    let preorderVariantIds: Set<string>
+    try {
+      preorderVariantIds = await loadPreorderVariantIds(
+        query,
+        order.items.map((item) => item.variant_id)
+      )
+    } catch (error) {
+      const reason = `訂單 ${input.order_id} 查不到哪些品項是預購，先不同步：${
+        error instanceof Error ? error.message : String(error)
+      }`
+      await recordResult(service, syncRecord.id, "failed", reason)
+      if (isFirstAttempt) {
+        await notifyAdminOfSyncFailure(container, input.order_id, reason)
+      }
+      return new StepResponse({
+        status: "failed",
+        order_id: input.order_id,
+        reason,
+      })
+    }
+
+    const erpLines = order.items.filter((item) => !isPreorderLine(item, preorderVariantIds))
+    if (!erpLines.length) {
+      // 整張都是預購：ERP 沒有這張訂單的任何東西，刪掉同步紀錄，取消訂單時才不會去 ERP 沖銷
+      await service.deleteErpOrderSyncs(syncRecord.id)
+      return new StepResponse({
+        status: "skipped_preorder_only",
+        order_id: input.order_id,
+      })
+    }
+
+    const missingSku = erpLines.find((item) => !item.variant_sku)
 
     if (missingSku) {
       const reason = `訂單 ${input.order_id} 有品項沒有 SKU，無法同步到 ERP`
@@ -306,11 +339,11 @@ const syncOrderToErpStep = createStep(
       const componentsByVariantId = await loadKitComponents(
         query,
         logger,
-        order.items,
+        erpLines,
         order.currency_code ?? "twd"
       )
       items = buildErpItems(
-        order.items.map((item) => ({
+        erpLines.map((item) => ({
           variantId: item.variant_id ?? null,
           variantSku: item.variant_sku as string,
           quantity: Number(item.quantity),

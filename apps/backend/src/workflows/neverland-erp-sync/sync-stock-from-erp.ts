@@ -19,6 +19,7 @@ import {
 } from "@medusajs/framework/workflows-sdk"
 
 import { notifyStaff } from "../../lib/notify-staff"
+import { isPreorderLine, loadPreorderVariantIds } from "../../lib/preorder"
 import { NEVERLAND_ERP_SYNC } from "../../modules/neverland-erp-sync"
 import { buildErpItems } from "../../modules/neverland-erp-sync/lib/build-erp-items"
 import { fetchErpInventory } from "../../modules/neverland-erp-sync/lib/erp-client"
@@ -67,6 +68,11 @@ async function loadUnsyncedBySku(
   })
   const orders = (data as PendingOrder[]).filter((order) => !completed.has(order.id))
   const allLines = orders.flatMap((order) => order.items ?? [])
+  // 預購品項不送 ERP，也不算進未同步數量（docs/preorder.md）
+  const preorderVariantIds = await loadPreorderVariantIds(
+    query,
+    allLines.map((line) => line.variant_id)
+  )
   const components = await loadKitComponents(
     query,
     logger,
@@ -75,7 +81,9 @@ async function loadUnsyncedBySku(
   )
   const totals = new Map<string, number>()
   for (const order of orders) {
-    const lines = (order.items ?? []).filter((line) => line.variant_sku)
+    const lines = (order.items ?? []).filter(
+      (line) => line.variant_sku && !isPreorderLine(line, preorderVariantIds)
+    )
     const items = buildErpItems(
       lines.map((line) => ({
         variantId: line.variant_id,

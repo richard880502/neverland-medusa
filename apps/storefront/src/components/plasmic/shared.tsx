@@ -6,6 +6,7 @@ import localFont from "next/font/local"
 import type { MedusaPlasmicProduct } from "@lib/plasmic/medusa-fetch"
 import { legacyImageUrl } from "@lib/util/legacy-image-url"
 import SaleBadge from "@modules/products/components/sale-badge"
+import { PREORDER_LABEL } from "@lib/util/preorder"
 
 // 字型檔放在 repo 裡，理由見 app/layout.tsx。
 export const inter = localFont({
@@ -164,6 +165,9 @@ export function ProductCard({
             ? `${product.price} – ${product.priceMax}`
             : product.price}
         </p>
+        {product.preorder && (
+          <p className="mt-1 text-[12px] leading-[1.5] opacity-70" data-testid="product-card-preorder">{PREORDER_LABEL}</p>
+        )}
       </div>
     </a>
   )
