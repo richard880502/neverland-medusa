@@ -1,4 +1,4 @@
-// 每 5 分鐘替還沒有縮圖的商品圖補做 600／1200／1600 寬的 WebP
+// 每 5 分鐘替還沒有縮圖的商品圖補做 600／1200 寬的 WebP
 // 商品主圖（thumbnail）和所有商品圖片都算，草稿商品也算（上架前就先做好）
 
 import type { Logger, MedusaContainer, RemoteQueryFunction } from "@medusajs/framework/types"

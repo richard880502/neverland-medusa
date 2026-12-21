@@ -64,6 +64,6 @@ describe("makeImageVariants", () => {
       variants.map(async (variant) => (await sharp(variant.buffer).metadata()).width)
     )
 
-    expect(widths).toEqual([600, 800, 800])
+    expect(widths).toEqual([600, 800])
   })
 })
