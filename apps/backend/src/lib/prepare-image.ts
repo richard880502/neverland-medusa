@@ -1,5 +1,6 @@
 import type { Logger } from "@medusajs/framework/types"
 
+import { archiveOriginal } from "./archive-original"
 import { compressImage } from "./compress-image"
 import { describeError } from "./describe-error"
 import { heicToJpeg, isHeic, toJpegFilename } from "./heic-to-jpeg"
@@ -47,6 +48,8 @@ export async function prepareImage(
     ? asJpeg(file, await heicToJpeg(file.buffer))
     : file
   const prepared = await compress(readable, logger)
+  // 處理過的照片另存相機原檔（不公開），之後要重做更清楚的版本時用
+  await archiveOriginal(file, prepared, logger)
 
   // 只記副檔名與大小，不記檔名（檔名屬於使用者資料）
   logger.info(
