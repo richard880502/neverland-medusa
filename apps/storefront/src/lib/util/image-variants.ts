@@ -1,6 +1,6 @@
- // 後台的商品圖會另外存幾種寬度的 WebP（後端 apps/backend/src/lib/image-variants.ts 產生，兩邊寬度要一致）；
- // 這裡只負責算出網址，縮圖還沒產生時由 ResponsiveImage 改用原圖；
- // 規則見 docs/product-images.md。
+// 後台的商品圖會另外存幾種寬度的 WebP（後端 apps/backend/src/lib/image-variants.ts 產生，兩邊寬度要一致）；
+// 這裡只負責算出網址，縮圖還沒產生時由 ResponsiveImage 改用原圖；
+// 規則見 docs/product-images.md。
 
 /** 可用的縮圖寬度（像素） */
 export const IMAGE_VARIANT_WIDTHS = [600, 1200, 1600] as const
@@ -25,6 +25,15 @@ export function imageVariantUrl(url: string, width: number): string | null {
 
   return url.replace(SOURCE_EXTENSION, `.w${width}.webp`)
 }
+
+/** 有縮圖的 <img> 會帶這個屬性，讓下面的腳本認得 */
+export const VARIANT_FALLBACK_ATTRIBUTE = "data-variant-fallback"
+
+/**
+ * 放在 <head> 最前面的小腳本：縮圖載入失敗（新上傳的圖還沒做好縮圖）就拿掉 srcset，
+ * 瀏覽器會改載原圖。頁面還沒被 React 接手時 onError 不會觸發，所以要靠這段。
+ */
+export const VARIANT_FALLBACK_SCRIPT = `document.addEventListener("error",function(e){var t=e.target;if(t&&t.tagName==="IMG"&&t.hasAttribute("${VARIANT_FALLBACK_ATTRIBUTE}")&&t.hasAttribute("srcset")){t.removeAttribute("srcset");t.removeAttribute("sizes")}},true)`
 
 /** 產生 srcset；縮圖網址無法建立時回傳 undefined */
 export function imageSrcSet(url: string): string | undefined {

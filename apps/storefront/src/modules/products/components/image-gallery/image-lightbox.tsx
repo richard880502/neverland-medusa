@@ -30,12 +30,19 @@ const SWIPE_MIN_PX = 50
  */
 export default function ImageLightbox({ images, index, onIndexChange, onClose }: ImageLightboxProps) {
   // width 放大後圖片寬度（px），x、y 是點的位置（0–1）
-  const [zoom, setZoom] = useState<{ width: number; x: number; y: number } | null>(null)
+  // 放大狀態記著是哪一張：換張後就不算放大，不用另外重設
+  const [zoomState, setZoom] = useState<{
+    index: number
+    width: number
+    x: number
+    y: number
+  } | null>(null)
   const scrollRef = useRef<HTMLDivElement>(null)
   const closeRef = useRef<HTMLButtonElement>(null)
   const touchStartX = useRef<number | null>(null)
 
   const count = images.length
+  const zoom = zoomState?.index === index ? zoomState : null
   const image = images[index] ?? images[0]
 
   const go = useCallback(
@@ -45,10 +52,6 @@ export default function ImageLightbox({ images, index, onIndexChange, onClose }:
     },
     [count, index, onIndexChange]
   )
-
-  useEffect(() => {
-    setZoom(null)
-  }, [index])
 
   useEffect(() => {
     const previousOverflow = document.body.style.overflow
@@ -95,6 +98,7 @@ export default function ImageLightbox({ images, index, onIndexChange, onClose }:
 
     const rect = event.currentTarget.getBoundingClientRect()
     setZoom({
+      index,
       width: rect.width * ZOOM_SCALE,
       x: (event.clientX - rect.left) / rect.width,
       y: (event.clientY - rect.top) / rect.height,
@@ -152,7 +156,7 @@ export default function ImageLightbox({ images, index, onIndexChange, onClose }:
       </div>
 
       {count > 1 && (
-        <p className="absolute left-4 top-4 text-sm text-[#202020]">{index + 1} / {count}</p>
+        <p className="absolute left-3 top-3 bg-white/80 px-2 py-1 text-sm text-[#202020]">{index + 1} / {count}</p>
       )}
 
       <button

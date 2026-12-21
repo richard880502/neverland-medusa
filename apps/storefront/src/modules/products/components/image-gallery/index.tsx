@@ -35,6 +35,7 @@ const ImageGallery = ({ images }: ImageGalleryProps) => {
         {!!activeImage?.url && (
           <>
             <ZoomableImage
+              key={activeImage.url}
               url={activeImage.url}
               alt={`Product image ${activeIndex + 1}`}
               onOpen={openLightbox}

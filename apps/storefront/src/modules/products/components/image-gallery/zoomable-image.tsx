@@ -12,7 +12,8 @@ type ZoomableImageProps = {
 }
 
 /**
- * 商品頁大圖：電腦滑鼠移上去就在框內放大原圖，點一下開全螢幕；手機點一下開全螢幕
+ * 商品頁大圖：電腦滑鼠移上去就在框內放大原圖，點一下開全螢幕；手機點一下開全螢幕。
+ * 換圖時外層用 key 重新建立，放大狀態會一起歸零。
  */
 export default function ZoomableImage({ url, alt, onOpen }: ZoomableImageProps) {
   const [canHover, setCanHover] = useState(false)
@@ -29,12 +30,6 @@ export default function ZoomableImage({ url, alt, onOpen }: ZoomableImageProps) 
 
     return () => media.removeEventListener("change", updateCanHover)
   }, [])
-
-  useEffect(() => {
-    // 換圖時收起放大
-    setZooming(false)
-    setOriginRequested(false)
-  }, [url])
 
   const handleEnter = () => {
     if (!canHover) return
