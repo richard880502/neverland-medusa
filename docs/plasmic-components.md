@@ -5,6 +5,14 @@
 
 改完要在 Plasmic 按「Publish」，前台約 60 秒內更新（見 `docs/storefront-caching.md`）。
 
+## Studio 在哪
+
+- 用自架的 Plasmic：https://plasmic.neverland-shop.com ，用 Google 登入（帳號要先加進白名單），專案叫「neverland」。
+- 前台讀哪個網址、哪個專案、信任哪個 Studio，都在 `apps/storefront/src/lib/plasmic/plasmic-config.ts`。
+- 第一次打開專案時 Studio 會問要不要信任 `https://neverland-shop.com`，按確認才會載入畫布。
+- Plasmic 雲端（studio.plasmic.app）的舊專案只留作備份，改了不會出現在網站上；正式站的 `/plasmic-host` 也不再讓雲端 Studio 載入。
+- 從雲端搬過來的方法和自架主機的設定，記在 issue 79。
+
 ## 頁首（Header 元件 → Site Header）
 
 | 想改的東西 | 欄位 |

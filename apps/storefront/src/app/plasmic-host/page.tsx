@@ -1,6 +1,10 @@
 "use client"
 
 import { PlasmicCanvasHost, registerComponent } from "@plasmicapp/host"
+import {
+  PLASMIC_STUDIO_ORIGINS,
+  PLASMIC_STUDIO_STATIC_BASE_URL,
+} from "../../lib/plasmic/plasmic-config"
 import { PLASMIC_REGISTRY } from "../../lib/plasmic/registry"
 
 for (const { component, meta } of PLASMIC_REGISTRY) {
@@ -9,5 +13,10 @@ for (const { component, meta } of PLASMIC_REGISTRY) {
 }
 
 export default function PlasmicHost() {
-  return <PlasmicCanvasHost />
+  return (
+    <PlasmicCanvasHost
+      allowedStudioOrigins={PLASMIC_STUDIO_ORIGINS}
+      allowedStudioStaticBaseUrl={PLASMIC_STUDIO_STATIC_BASE_URL}
+    />
+  )
 }
