@@ -37,6 +37,13 @@ module.exports = {
         // dark brown announcement-bar accent, near-black body text.
         brand: "#4E3C2F",
         ink: "#202020",
+        // 登入相關頁面的暖色調：底色、分隔線、欄位框、次要文字
+        sand: {
+          50: "#faf8f5",
+          200: "#e4ddd4",
+          300: "#d6cec5",
+          600: "#6b625b",
+        },
       },
       borderRadius: {
         none: "0px",

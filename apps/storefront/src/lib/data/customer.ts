@@ -9,7 +9,6 @@ import {
   MIN_PASSWORD_LENGTH,
 } from "@lib/util/auth-error"
 import { HttpTypes } from "@medusajs/types"
-import { FetchError } from "@medusajs/js-sdk"
 import { revalidateTag } from "next/cache"
 import { redirect } from "next/navigation"
 import {
@@ -137,11 +136,10 @@ export async function signup(
       password,
     })
   } catch (error) {
-    const fetchError = error as FetchError
     // An existing identity (for example, an admin user with the same email) is
     // expected and handled: the customer can still log in to link a customer
     // record. Any other error is surfaced.
-    identityExists = isIdentityExistsError(fetchError)
+    identityExists = isIdentityExistsError(error)
     if (!identityExists) {
       return { state: "error", error: authErrorMessage(error) }
     }

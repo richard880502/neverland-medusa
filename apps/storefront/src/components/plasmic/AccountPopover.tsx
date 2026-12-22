@@ -164,7 +164,7 @@ export default function AccountPopover(props: AccountPopoverProps) {
 
               {state?.state === "error" ? (
                 <p className="text-[13px] text-[#d0021b]">
-                  電子郵件或密碼不正確，請再試一次。
+                  {state.error}
                 </p>
               ) : null}
 
@@ -193,7 +193,7 @@ export default function AccountPopover(props: AccountPopoverProps) {
             </div>
 
             <a
-              href={link("/account")}
+              href={link("/account?mode=register")}
               onClick={onClose}
               className="flex h-12 w-full items-center justify-center rounded-[12px] border border-[#ddd] text-[15px] hover:bg-[#f7f7f7]"
             >

@@ -3,14 +3,14 @@
 import { useActionState } from "react"
 import { signup } from "@lib/data/customer"
 import { MIN_PASSWORD_LENGTH } from "@lib/util/auth-error"
-import { ErrorMessage } from "@modules/checkout/components/error-message"
+import ErrorMessage from "@modules/checkout/components/error-message"
 import { SubmitButton } from "@modules/checkout/components/submit-button"
-import { LocalizedClientLink } from "@modules/common/components/localized-client-link"
+import LocalizedClientLink from "@modules/common/components/localized-client-link"
 import {
   AuthField,
   PasswordField,
   authButtonClass,
-  authNoticeClass
+  authNoticeClass,
 } from "@modules/account/components/auth-field"
 
 export default function Register() {
@@ -19,8 +19,12 @@ export default function Register() {
   return (
     <div className="w-full" data-testid="register-page">
       {message?.state === "verification_required" && (
-        <div className={authNoticeClass} data-testid="register-verification-message">
-          我們已將驗證連結寄到 <strong>{message.email}</strong>，請到信箱完成驗證，再回來登入。
+        <div
+          className={authNoticeClass}
+          data-testid="register-verification-message"
+        >
+          我們已將驗證連結寄到 <strong>{message.email}</strong>
+          ，請到信箱完成驗證，再回來登入。
         </div>
       )}
       <form action={formAction} className="w-full">
@@ -79,7 +83,10 @@ export default function Register() {
         </SubmitButton>
         <p className="mt-3 text-[13px] leading-[1.7] text-sand-600">
           註冊代表你同意我們依照
-          <LocalizedClientLink href="/content/privacy-policy" className="underline">
+          <LocalizedClientLink
+            href="/privacy"
+            className="underline"
+          >
             隱私權政策
           </LocalizedClientLink>
           使用你的資料。

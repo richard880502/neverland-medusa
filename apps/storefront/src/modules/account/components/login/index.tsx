@@ -2,15 +2,15 @@
 
 import { useActionState } from "react"
 import { login } from "@lib/data/customer"
-import { ErrorMessage } from "@modules/checkout/components/error-message"
+import ErrorMessage from "@modules/checkout/components/error-message"
 import { SubmitButton } from "@modules/checkout/components/submit-button"
-import { LocalizedClientLink } from "@modules/common/components/localized-client-link"
+import LocalizedClientLink from "@modules/common/components/localized-client-link"
 import {
   AuthField,
   PasswordField,
   authButtonClass,
   authLinkClass,
-  authNoticeClass
+  authNoticeClass,
 } from "@modules/account/components/auth-field"
 
 export default function Login() {
@@ -19,8 +19,12 @@ export default function Login() {
   return (
     <div className="w-full" data-testid="login-page">
       {message?.state === "verification_required" && (
-        <div className={authNoticeClass} data-testid="login-verification-message">
-          我們已將驗證連結寄到 <strong>{message.email}</strong>，請先點信中的連結完成驗證，再回來登入。
+        <div
+          className={authNoticeClass}
+          data-testid="login-verification-message"
+        >
+          我們已將驗證連結寄到 <strong>{message.email}</strong>
+          ，請先點信中的連結完成驗證，再回來登入。
         </div>
       )}
       <form action={formAction} className="w-full">
@@ -60,7 +64,8 @@ export default function Login() {
       </form>
       <div className="mt-6 border-t border-sand-200 pt-5 text-[14px] leading-[1.9] text-ink">
         <p>
-          <strong className="font-semibold">還沒有帳號？</strong>註冊後可以隨時查看訂單進度，下次結帳不用重填收件資料。
+          <strong className="font-semibold">還沒有帳號？</strong>
+          註冊後可以隨時查看訂單進度，下次結帳不用重填收件資料。
         </p>
         <LocalizedClientLink
           href="/track-order"

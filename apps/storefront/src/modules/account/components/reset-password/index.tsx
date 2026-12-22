@@ -68,14 +68,8 @@ export default function ResetPassword() {
           required
           data-testid="confirm-password-input"
         />
-        <ErrorMessage
-          message={state?.error}
-          data-testid="reset-password-error"
-        />
-        <SubmitButton
-          className={authButtonClass}
-          data-testid="reset-submit"
-        >
+        <ErrorMessage error={state?.error} data-testid="reset-password-error" />
+        <SubmitButton className={authButtonClass} data-testid="reset-submit">
           更新密碼
         </SubmitButton>
       </form>

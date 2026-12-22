@@ -9,11 +9,11 @@ export type AuthMode = "login" | "register"
 
 const TABS: { mode: AuthMode; label: string }[] = [
   { mode: "login", label: "登入" },
-  { mode: "register", label: "註冊" }
+  { mode: "register", label: "註冊" },
 ]
 
 export default function LoginTemplate({
-  initialMode = "login"
+  initialMode = "login",
 }: {
   initialMode?: AuthMode
 }) {
@@ -21,6 +21,7 @@ export default function LoginTemplate({
 
   return (
     <div>
+      <h1 className="sr-only">會員登入與註冊</h1>
       <div
         role="tablist"
         aria-label="登入或註冊"
@@ -47,11 +48,7 @@ export default function LoginTemplate({
           </button>
         ))}
       </div>
-      <div
-        role="tabpanel"
-        id="auth-panel"
-        aria-labelledby={`auth-tab-${mode}`}
-      >
+      <div role="tabpanel" id="auth-panel" aria-labelledby={`auth-tab-${mode}`}>
         {mode === "login" ? <Login /> : <Register />}
       </div>
     </div>

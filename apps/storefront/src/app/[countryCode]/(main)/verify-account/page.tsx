@@ -2,6 +2,7 @@ import { Metadata } from "next"
 import { Suspense } from "react"
 
 import VerifyAccount from "@modules/account/components/verify-account"
+import AuthShell from "@modules/account/templates/auth-shell"
 
 export const metadata: Metadata = {
   title: "Email 驗證",
@@ -10,7 +11,7 @@ export const metadata: Metadata = {
 
 export default function VerifyAccountPage() {
   return (
-    <div className="w-full flex justify-center px-8 py-12">
+    <AuthShell>
       <Suspense
         fallback={
           <p className="text-base-regular text-ui-fg-base">
@@ -20,6 +21,6 @@ export default function VerifyAccountPage() {
       >
         <VerifyAccount />
       </Suspense>
-    </div>
+    </AuthShell>
   )
 }

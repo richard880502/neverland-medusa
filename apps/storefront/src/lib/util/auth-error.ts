@@ -13,9 +13,11 @@ export const AUTH_ERRORS = {
 const IDENTITY_EXISTS = "Identity with email already exists"
 const WRONG_CREDENTIALS = "Invalid email or password"
 
-const messageOf = (error: unknown): string => error instanceof Error ? error.message : String(error)
+const messageOf = (error: unknown): string =>
+  error instanceof Error ? error.message : String(error)
 
-export const isIdentityExistsError = (error: unknown): boolean => messageOf(error) === IDENTITY_EXISTS
+export const isIdentityExistsError = (error: unknown): boolean =>
+  messageOf(error) === IDENTITY_EXISTS
 
 export function authErrorMessage(error: unknown): string {
   if (messageOf(error).includes(WRONG_CREDENTIALS)) {

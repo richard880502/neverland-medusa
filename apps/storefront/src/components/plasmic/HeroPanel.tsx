@@ -16,7 +16,7 @@ export const HeroPanelContext = createContext(false)
 
 export function HeroPanel({
   slides,
-  autoplaySeconds = 5
+  autoplaySeconds = 5,
 }: {
   slides: HeroSlide[]
   autoplaySeconds?: number
@@ -43,16 +43,25 @@ export function HeroPanel({
           className="absolute inset-0 block transition-opacity duration-700"
           style={{
             opacity: i === index ? 1 : 0,
-            pointerEvents: i === index ? "auto" : "none"
+            pointerEvents: i === index ? "auto" : "none",
           }}
         >
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={legacyImageUrl(slide.portraitImage || slide.image)}
-            alt={slide.title ?? ""}
-            loading={i === 0 ? "eager" : "lazy"}
-            className="absolute inset-0 h-full w-full object-cover"
-          />
+          {/* 桌機的照片框是直的、手機是橫的，所以直式照片只給桌機用 */}
+          <picture>
+            {slide.portraitImage && (
+              <source
+                media="(min-width: 1024px)"
+                srcSet={legacyImageUrl(slide.portraitImage)}
+              />
+            )}
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={legacyImageUrl(slide.image)}
+              alt={slide.title ?? ""}
+              loading={i === 0 ? "eager" : "lazy"}
+              className="absolute inset-0 h-full w-full object-cover"
+            />
+          </picture>
           {slide.title && (
             <span className="absolute bottom-8 left-8 right-8 text-[22px] font-semibold text-white [text-shadow:0_1px_12px_rgba(0,0,0,0.45)]">
               {slide.title}

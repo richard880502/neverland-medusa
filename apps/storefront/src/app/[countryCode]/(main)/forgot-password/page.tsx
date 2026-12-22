@@ -1,6 +1,7 @@
 import { Metadata } from "next"
 
 import ForgotPassword from "@modules/account/components/forgot-password"
+import AuthShell from "@modules/account/templates/auth-shell"
 
 export const metadata: Metadata = {
   title: "忘記密碼",
@@ -9,8 +10,8 @@ export const metadata: Metadata = {
 
 export default function ForgotPasswordPage() {
   return (
-    <div className="w-full flex justify-center px-8 py-12">
+    <AuthShell>
       <ForgotPassword />
-    </div>
+    </AuthShell>
   )
 }

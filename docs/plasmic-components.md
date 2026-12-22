@@ -30,6 +30,23 @@
 - 搜尋圖示（桌機和手機都顯示）和手機選單裡的「搜尋」會在原頁面打開浮動搜尋視窗，不換頁；
   行為見 `docs/storefront-search.md`。
 
+## 首頁 banner 和登入頁照片（HomeBanner 元件 → Hero Carousel）
+
+首頁最上面的輪播和登入頁左邊的照片讀**同一份**資料，換一次、按一次 Publish，兩邊一起更新。
+
+在 Studio 打開「HomeBanner」元件（或在首頁雙擊 banner 進去），點 Hero Carousel，右側的 `slides` 每一筆是一張：
+
+| 欄位 | 用途 |
+|---|---|
+| 照片（橫式） | 首頁 banner，可以直接上傳或貼網址，建議 2000×1125 |
+| 登入頁直式照片（選填） | 不填就把橫式照片從中間裁成直式。字或人物靠左右兩邊會被裁掉時再填，建議 1200×1400 |
+| href | 點照片要去的頁面，兩邊共用 |
+
+- 元件名稱要維持 `HomeBanner`，登入頁是用這個名字去抓的（`auth-photo/index.tsx`）。抓不到時登入頁會改用一張固定的照片。
+- 登入、註冊、忘記密碼、重設密碼、Email 驗證五頁共用這張照片和外框（`auth-shell.tsx`）；表單欄位的樣式集中在
+  `auth-field/index.tsx`，給客人看的錯誤訊息和密碼長度集中在 `lib/util/auth-error.ts`。
+- 在 Studio 上傳的圖片存在自架 Plasmic 的 S3，備份方式見 [plasmic-selfhost.md](./plasmic-selfhost.md)。
+
 ## 浮動按鈕（FloatingActions）
 
 全站右下角的 Instagram、LINE、購物車、回到頂端按鈕。

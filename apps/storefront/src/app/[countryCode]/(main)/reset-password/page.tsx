@@ -2,6 +2,7 @@ import { Metadata } from "next"
 import { Suspense } from "react"
 
 import ResetPassword from "@modules/account/components/reset-password"
+import AuthShell from "@modules/account/templates/auth-shell"
 
 export const metadata: Metadata = {
   title: "設定新密碼",
@@ -10,10 +11,10 @@ export const metadata: Metadata = {
 
 export default function ResetPasswordPage() {
   return (
-    <div className="w-full flex justify-center px-8 py-12">
+    <AuthShell>
       <Suspense fallback={null}>
         <ResetPassword />
       </Suspense>
-    </div>
+    </AuthShell>
   )
 }

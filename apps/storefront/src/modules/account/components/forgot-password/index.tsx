@@ -24,7 +24,8 @@ export default function ForgotPassword() {
 
       {state?.state === "sent" ? (
         <div className={authNoticeClass} data-testid="forgot-password-sent">
-          如果這個 Email 有註冊過，重設密碼的信會在幾分鐘內寄到。沒收到的話，請先看看垃圾郵件匣。
+          如果這個 Email
+          有註冊過，重設密碼的信會在幾分鐘內寄到。沒收到的話，請先看看垃圾郵件匣。
         </div>
       ) : (
         <form action={formAction}>
@@ -38,13 +39,10 @@ export default function ForgotPassword() {
             data-testid="forgot-email-input"
           />
           <ErrorMessage
-            message={state?.error}
+            error={state?.error}
             data-testid="forgot-password-error"
           />
-          <SubmitButton
-            className={authButtonClass}
-            data-testid="forgot-submit"
-          >
+          <SubmitButton className={authButtonClass} data-testid="forgot-submit">
             寄出重設信
           </SubmitButton>
         </form>
