@@ -1,3 +1,5 @@
+import { MEDIA_ORIGIN, OLD_MEDIA_ORIGIN } from "@lib/util/media-url"
+
 // 後台的商品圖會另外存幾種寬度的 WebP（後端 apps/backend/src/lib/image-variants.ts 產生）；
 // 這裡只負責算出網址，縮圖還沒產生時由 ResponsiveImage 改用原圖；
 // 規則見 docs/product-images.md。
@@ -12,8 +14,8 @@ export const IMAGE_VARIANT_WIDTHS = [600, 1200] as const
  */
 export const MASTER_IMAGE_WIDTH = 1600
 
-// 只有我們自己的儲存桶有縮圖；換網域或測試站用別的網域時加在這裡
-const MEDIA_ORIGINS = ["https://staging-media.neverland-shop.com/"]
+// 新舊兩個網址都列在這裡，因為舊購物車和 Plasmic 內容可能還存著舊網址
+const MEDIA_ORIGINS = [`${MEDIA_ORIGIN}/`, `${OLD_MEDIA_ORIGIN}/`]
 
 const SOURCE_EXTENSION = /\.(jpe?g|png|webp)$/i
 const VARIANT_SUFFIX = /\.w\d+\.webp$/i

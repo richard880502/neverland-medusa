@@ -8,6 +8,12 @@
 | 縮圖 | 母檔旁邊，`foo-01ABC.w600.webp`、`.w1200.webp` | WebP 畫質 90，原圖比較窄時不放大 | 前台列表、商品頁、購物車、搜尋 |
 | 相機原檔 | 另一個儲存桶 `neverland-originals`（**不公開**） | 店家上傳的原始檔案，一個位元組都沒動 | 之後要重做更大或更清楚的版本時用 |
 
+## 圖片網址
+
+- 公開網址是 `https://media.neverland-shop.com/neverland-products/<檔名>`。
+- 前台只在 `apps/storefront/src/lib/util/media-url.ts` 儲存網址，請用 `mediaUrl("檔名")`，不要在元件中寫完整網址。
+- 舊網址 `staging-media.neverland-shop.com/neverland-products-staging` 對舊訂單、信件和分享連結仍然有效；`legacyImageUrl` 會把 Plasmic 內容裡的舊網址換成新網址。
+
 ## 怎麼產生
 
 1. 後台上傳（含商品說明裡的圖）和 MCP 加圖都會經過 `apps/backend/src/lib/prepare-image.ts`：
