@@ -1,10 +1,11 @@
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
+import { mediaUrl } from "@lib/util/media-url"
 
 // Matches neverland-shop.com's real 3-column footer (About / Customer
 // Service / Contact Us) - no dynamic category/collection nav, same as the
 // real site.
 const PAYMENT_METHODS_IMAGE =
-  "https://staging-media.neverland-shop.com/neverland-products-staging/--2025-02-16-13.10.13-01M9EW9AXM9N4VDBD7MHBEP2M8.png"
+  mediaUrl("--2025-02-16-13.10.13-01M9EW9AXM9N4VDBD7MHBEP2M8.png")
 
 // 版權年份自動顯示今年（台灣時間），不用每年手動改
 const currentYear = () =>

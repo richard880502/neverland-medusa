@@ -9,6 +9,7 @@ import LocalizedClientLink from "@modules/common/components/localized-client-lin
 import CartButton from "@modules/layout/components/cart-button"
 import SideMenu from "@modules/layout/components/side-menu"
 import SearchTrigger from "@modules/search/components/search-trigger"
+import { mediaUrl } from "@lib/util/media-url"
 
 export default async function Nav() {
   const [regions, locales, currentLocale] = await Promise.all([
@@ -38,7 +39,7 @@ export default async function Nav() {
             >
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
-                src="https://staging-media.neverland-shop.com/neverland-products-staging/cropped-Logo-1-01M9ER0Q5HA6GT31Q71TAZTY4Y.jpg"
+                src={mediaUrl("cropped-Logo-1-01M9ER0Q5HA6GT31Q71TAZTY4Y.jpg")}
                 alt="Neverland"
                 className="h-8 w-auto"
               />

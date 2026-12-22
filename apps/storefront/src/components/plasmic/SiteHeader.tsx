@@ -9,6 +9,7 @@ import AccountPopover from "./AccountPopover"
 import { FULL_BLEED, inter, useCountryPrefix } from "./shared"
 import { legacyImageUrl } from "@lib/util/legacy-image-url"
 import { isPlainClick } from "@lib/util/is-plain-click"
+import { mediaUrl } from "@lib/util/media-url"
 
 export type HeaderLink = { label: string; href: string }
 
@@ -62,7 +63,7 @@ export type SiteHeaderProps = {
 
 /** 白字透明底的 Logo，從正式站白底黑字的 cropped-Logo-1.jpg 轉出來 */
 export const WHITE_LOGO =
-  "https://staging-media.neverland-shop.com/neverland-products-staging/neverland-logo-white-01M9EX6CEW37KK5WX8RK2Z98T8.png"
+  mediaUrl("neverland-logo-white-01M9EX6CEW37KK5WX8RK2Z98T8.png")
 
 /**
  * 正式站把白底黑字的 JPG 用 CSS 遮罩挖成白字；那招要求圖片主機開跨網域讀取，
@@ -75,7 +76,7 @@ function headerLogoUrl(url: string) {
 
 /** 白底黑字的原始 Logo，首頁以外的白色頁首用 */
 export const DARK_LOGO =
-  "https://staging-media.neverland-shop.com/neverland-products-staging/cropped-Logo-1-01M9ER0Q5HA6GT31Q71TAZTY4Y.jpg"
+  mediaUrl("cropped-Logo-1-01M9ER0Q5HA6GT31Q71TAZTY4Y.jpg")
 
 /**
  * 正式站只有首頁的頁首是深色漸層＋白字；其他頁是白底深色字，

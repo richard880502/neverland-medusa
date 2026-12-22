@@ -1,4 +1,4 @@
- // Run: node apps/storefront/scripts/test-media-url.mjs
+// Run: node apps/storefront/scripts/test-media-url.mjs
 import assert from "node:assert/strict"
 import { currentMediaUrl, mediaUrl } from "../src/lib/util/media-url.ts"
 
