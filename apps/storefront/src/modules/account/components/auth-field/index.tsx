@@ -4,6 +4,8 @@
  * 登入、註冊、忘記密碼、重設密碼共用的欄位、標題和按鈕樣式，四頁長得一樣只要改這裡。
  */
 import {
+  useEffect,
+  useRef,
   useState,
   type ChangeEvent,
   type InputHTMLAttributes,
@@ -56,11 +58,20 @@ function FieldFrame({ id, label, aside, hint, children }: FieldFrameProps) {
 /**
  * 值存在這裡，不交給瀏覽器：React 在表單送出後會清空沒有綁定值的欄位，
  * 密碼打錯一次就得連 Email 一起重打。
+ *
+ * 瀏覽器自動填入帳密常比 React 接手還早，那時不會觸發 onChange，
+ * 所以接手時要先讀欄位裡已有的值，不然下一次重畫（例如按「顯示」）會把它清掉。
  */
 const useFieldValue = () => {
+  const ref = useRef<HTMLInputElement>(null)
   const [value, setValue] = useState("")
 
+  useEffect(() => {
+    if (ref.current?.value) setValue(ref.current.value)
+  }, [])
+
   return {
+    ref,
     value,
     onChange: (event: ChangeEvent<HTMLInputElement>) =>
       setValue(event.target.value),
