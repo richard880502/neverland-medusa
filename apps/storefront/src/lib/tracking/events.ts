@@ -172,7 +172,10 @@ export const trackBeginCheckout = (
   })
 
 export type PurchaseData = {
+  /** 內部編號，只用來記住這張訂單送過了 */
   orderId: string
+  /** 送給各平台的交易編號（NL 開頭的訂單編號） */
+  transactionId: string
   /** 訂單總額（含運費） */
   value: number
   /** GA4 商品金額，扣除折扣，排除運費與稅。 */
@@ -196,7 +199,7 @@ export const trackPurchase = (data: PurchaseData) =>
     pushEcommerce(
       "purchase",
       {
-        transaction_id: data.orderId,
+        transaction_id: data.transactionId,
         value: data.value,
         currency: TRACKING_CURRENCY,
         shipping: data.shipping,
@@ -210,7 +213,7 @@ export const trackPurchase = (data: PurchaseData) =>
       send_to: GOOGLE_ADS_PURCHASE_SEND_TO,
       value: data.value,
       currency: TRACKING_CURRENCY,
-      transaction_id: data.orderId,
+      transaction_id: data.transactionId,
     })
 
     fb(
@@ -224,6 +227,6 @@ export const trackPurchase = (data: PurchaseData) =>
         value: data.value,
         currency: TRACKING_CURRENCY,
       },
-      { eventID: data.orderId }
+      { eventID: data.transactionId }
     )
   })

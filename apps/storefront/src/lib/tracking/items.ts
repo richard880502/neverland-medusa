@@ -1,5 +1,6 @@
 import { HttpTypes } from "@medusajs/types"
 import { merchantGroupId, merchantItemId } from "@lib/util/merchant-item-id"
+import { getTransactionId } from "@lib/util/order-code"
 import type { TrackItem } from "./events"
 
 const variantLabel = (variant?: { title?: string | null } | null) =>
@@ -63,6 +64,7 @@ export function lineItemToTrackItem(item: LineItem): TrackItem {
 export function orderToPurchaseData(order: HttpTypes.StoreOrder) {
   return {
     orderId: order.id,
+    transactionId: getTransactionId(order),
     value: order.total,
     analyticsValue: order.item_total - order.item_tax_total,
     shipping: order.shipping_total ?? 0,
