@@ -7,9 +7,9 @@ Zeabur 後台／程式碼為準，並回頭更新這份文件。
 >
 > - 正式站 `neverland-shop.com` 從 2026-12-11 起由這個 repo 的 Next.js 前台和 Medusa 後端
 >   服務，已經沒有 WordPress。後台在 `https://medusa.neverland-shop.com/app`。
-> - 全部跑在自架的 Coolify（主機 `104.233.167.117`，2026-12-15 換過 IP；project `neverland`，
->   uuid `2gn5garhdictgjq0bv5zxfgz`），不再使用 Zeabur。Coolify 上的資源名稱仍是 `staging-*`，
->   但它們就是正式站；測試站的資源是 `stg-*`。
+> - 全部由自架的 Coolify 管理（project `neverland`，uuid `2gn5garhdictgjq0bv5zxfgz`），不再使用 Zeabur。
+>   2026-12-22 起正式站在台中主機（資源名稱結尾是 `-taichung`）；Coolify 本身、
+>   Plasmic、測試站（`stg-*`）和 ERP 在東京主機。
 > - 部署、正式站版本和回滾方式見 [docs/deploy.md](./docs/deploy.md)。
 > - 版面編輯器 Plasmic 從 2026-12-21 起自架（Coolify 服務 `plasmic`），架構與流程見
 >   [docs/plasmic-selfhost.md](./docs/plasmic-selfhost.md)。

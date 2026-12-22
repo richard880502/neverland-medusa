@@ -10,12 +10,25 @@
 
 VPS 不再自己編譯。以前每次部署都在 VPS 上建置：後端約 10 分鐘、前台約 6 分鐘，還會跟同一台主機上的正式站 WordPress 和 ERP 搶 CPU。
 
+## 正式站在哪台主機
+
+2026-12-22 起，正式站在台中主機；Coolify 本身和其他服務仍在東京。兩台都由同一個 Coolify 管理。
+
+| 在哪裡 | 服務 |
+|---|---|
+| 台中（環境 `production`） | `storefront-taichung`、`medusa-api-taichung`、`medusa-worker-taichung`、`postgres-taichung`、`redis-medusa-taichung`、`rustfs-taichung` |
+| 東京 | Coolify、Plasmic（環境 `production`）、測試站（環境 `staging`）、ERP |
+
+- **東京的舊正式站**（`storefront`、`medusa-api`、`medusa-worker` 等，名稱沒有 `-taichung`）只留作退路，自動部署已關閉。
+  **不要啟動東京的 `medusa-worker`**：兩個背景程式同時跑，會重複寄信、重複建物流單。
+- **台中主機也要能拉私有映像**，登入方式見「主機要能拉私有映像」。
+
 ## 映像
 
 | 映像 | 用在哪些 Coolify app | 用哪個 Dockerfile 建 | 什麼改了會重建 |
 |---|---|---|---|
-| `ghcr.io/richard880502/neverland-medusa-backend` | `staging-medusa-api`、`staging-medusa-worker`（同一個映像，由 `MEDUSA_WORKER_MODE` 決定模式） | `Dockerfile` | `apps/backend/**`、`Dockerfile`、`Dockerfile.backend-release`、`.dockerignore`、`package.json`、`package-lock.json` |
-| `ghcr.io/richard880502/neverland-medusa-storefront` | `staging-storefront` | `Dockerfile.storefront` | `apps/storefront/**`、`Dockerfile.storefront`、`Dockerfile.storefront-release`、`.dockerignore`、`package.json`、`package-lock.json` |
+| `ghcr.io/richard880502/neverland-medusa-backend` | `medusa-api-taichung`、`medusa-worker-taichung`（同一個映像，由 `MEDUSA_WORKER_MODE` 決定模式） | `Dockerfile` | `apps/backend/**`、`Dockerfile`、`Dockerfile.backend-release`、`.dockerignore`、`package.json`、`package-lock.json` |
+| `ghcr.io/richard880502/neverland-medusa-storefront` | `storefront-taichung` | `Dockerfile.storefront` | `apps/storefront/**`、`Dockerfile.storefront`、`Dockerfile.storefront-release`、`.dockerignore`、`package.json`、`package-lock.json` |
 
 - **標籤：** 每個映像有兩種。
   - `:<完整 commit sha>`：每個 main commit 都有。
@@ -38,10 +51,10 @@ VPS 不再自己編譯。以前每次部署都在 VPS 上建置：後端約 10 �
 
 ## 主機要能拉私有映像（只需做一次）
 
-repo 是私有的，GHCR 上的映像也是私有的，所以 VPS 要先登入 GHCR。
+repo 是私有的，GHCR 上的映像也是私有的，所以跑這些映像的每台主機（台中、東京）都要先登入 GHCR。
 
 1. 到 GitHub → Settings → Developer settings → Personal access tokens (classic)，建一個只勾 `read:packages` 的 token。
-2. 在 VPS 上以 root 執行下面的指令，再自己貼上 token。不要把 token 寫進任何檔案或對話。
+2. 在那台主機上以 root 執行下面的指令，再自己貼上 token。不要把 token 寫進任何檔案或對話。
 
    ```bash
    docker login ghcr.io -u richard880502
@@ -51,7 +64,7 @@ Coolify 部署時的建置容器會讀主機的 `/root/.docker/config.json`，�
 
 ## Coolify 設定（三個 app）
 
-| 設定 | staging-medusa-api | staging-medusa-worker | staging-storefront |
+| 設定 | medusa-api-taichung | medusa-worker-taichung | storefront-taichung |
 |---|---|---|---|
 | Branch | `deploy` | `deploy` | `deploy` |
 | Dockerfile Location | `/Dockerfile.backend-release` | `/Dockerfile.backend-release` | `/Dockerfile.storefront-release` |
@@ -240,7 +253,7 @@ git fetch --tags && git tag --list 'prod-*' --sort=-refname -n1
 
    沒有 tag 的舊版本，把 `'<tag>^{commit}'` 換成完整的 commit 編號即可。
 
-3. **到 Coolify 對三個 app 按 Redeploy**：`staging-medusa-api`、`staging-medusa-worker`、`staging-storefront`。映像已經在 GHCR，不用重新建置。
+3. **到 Coolify 對三個 app 按 Redeploy**：`medusa-api-taichung`、`medusa-worker-taichung`、`storefront-taichung`。映像已經在 GHCR，不用重新建置。
 4. **確認**首頁、商品頁、購物車和後台登入正常。
 
 只想退一個 app 時，也可以用 Coolify app 頁面的 Rollback。Coolify 會保留最近幾個版本的本機映像，但 API 和 worker 一定要退到同一版。
@@ -248,7 +261,7 @@ git fetch --tags && git tag --list 'prod-*' --sort=-refname -n1
 **注意：**
 
 - **tag 只退程式，不退資料庫。** 訂單和會員資料會留在最新狀態。
-- **退回 2.18（2026-12-22 起不適用，見下一點）：** 先在 Coolify 停止 `staging-medusa-worker`，等 API 換好再啟動。2.23 換了背景工作佇列的版本，新舊不能同時處理同一個佇列。資料庫不用還原（2026-12-15 已用本機和正式站資料的副本演練過）。
+- **退回 2.18（2026-12-22 起不適用，見下一點）：** 先在 Coolify 停止 `medusa-worker-taichung`，等 API 換好再啟動。2.23 換了背景工作佇列的版本，新舊不能同時處理同一個佇列。資料庫不用還原（2026-12-15 已用本機和正式站資料的副本演練過）。
 - **正式站已在 2026-12-22 跑過 `--execute-all-links`，不能再直接退回 2.18**，原因見上面「資料庫更新」。退回 2.24 的版本不受影響。
 - 下次合併到 `main` 時，workflow 會再把 `deploy` 移到新的 commit。有問題的改動要先在 `main` 上 revert，否則會跟著再上線一次。
 

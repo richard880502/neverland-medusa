@@ -2,7 +2,7 @@ name: Release
 
 # Every push to main:
 #   1. plan       compares main with the `deploy` branch (what is live) and decides which images
-#                 changed: the backend (staging-medusa-api + staging-medusa-worker share one image)
+#                 changed: the backend (medusa-api-taichung + medusa-worker-taichung share one image)
 #                 and/or the storefront.
 #   2. *-image    builds only those images here on GitHub and pushes them to GHCR as
 #                 :<commit sha> and :main. The VPS no longer compiles anything.
@@ -66,8 +66,8 @@ env:
   STOREFRONT_IMAGE: ghcr.io/richard880502/neverland-medusa-storefront
   STOREFRONT_STAGING_IMAGE: ghcr.io/richard880502/neverland-medusa-storefront-staging
   # Coolify application UUIDs deployed from each image.
-  BACKEND_APPS: 4v3yx303co3lwkpkqgl4wtcu id9hdlkbzahkp13mv5kne7zv
-  STOREFRONT_APPS: kznznicu2jtdgtzxqprjrsbm
+  BACKEND_APPS: dhtzr2jrb4jxoizu3kcrl526 jje287tjaelh19mkos3ys9js
+  STOREFRONT_APPS: dp09zxsuvwu4ij8jhx2jp192
   STAGING_BACKEND_APPS: ${{ vars.STAGING_BACKEND_APPS }}
   STAGING_STOREFRONT_APPS: ${{ vars.STAGING_STOREFRONT_APPS }}
 
