@@ -6,7 +6,7 @@ import CategoryTemplate from "@modules/categories/templates"
 import { SortOptions } from "@modules/store/components/refinement-list/sort-products"
 import { parseOptionValueIds } from "@lib/util/product-option-filters"
 import { getPageUrl } from "@lib/util/canonical"
-import { PLASMIC } from "@lib/plasmic/plasmic-init"
+import { getPlasmicLayout } from "@lib/plasmic/get-plasmic-layout"
 import { decodeHandleSegments } from "@lib/util/decode-handle"
 import { prefetchProductListing } from "@lib/plasmic/prefetch-product-listing"
 import PlasmicClientRoot from "../../../../../components/plasmic/PlasmicClientRoot"
@@ -73,7 +73,7 @@ export default async function CategoryPage(props: Props) {
   // code component 會自己從網址抓分類 handle，所以每個分類都共用這一份設計。
   const handle = decodeHandleSegments(params.category).join("/")
   const [plasmicData, listing] = await Promise.all([
-    PLASMIC.maybeFetchComponentData("/product-listing"),
+    getPlasmicLayout("/product-listing"),
     prefetchProductListing(handle),
   ])
 

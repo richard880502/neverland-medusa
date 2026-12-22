@@ -6,6 +6,7 @@ node_modules
 **/node_modules
 **/.medusa
 **/.next
+**/.plasmic-copies
 **/dist
 **/coverage
 .DS_Store

@@ -4,7 +4,7 @@ import Footer from "@modules/layout/templates/footer"
 import Nav from "@modules/layout/templates/nav"
 import Tracking from "@modules/tracking/components/tracking"
 import SearchOverlay from "@modules/search/components/search-overlay"
-import { PLASMIC } from "@lib/plasmic/plasmic-init"
+import { getPlasmicLayout } from "@lib/plasmic/get-plasmic-layout"
 import PlasmicClientRoot from "../../../components/plasmic/PlasmicClientRoot"
 import HeaderShell from "../../../components/plasmic/HeaderShell"
 
@@ -14,9 +14,7 @@ export default async function CheckoutLayout({
 }: {
   children: React.ReactNode
 }) {
-  const headerData = await PLASMIC.maybeFetchComponentData("Header").catch(
-    () => null
-  )
+  const headerData = await getPlasmicLayout("Header")
 
   return (
     <>

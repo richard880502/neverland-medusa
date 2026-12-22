@@ -16,7 +16,7 @@ import { getPageUrl } from "@lib/util/canonical"
 import TrackViewItem from "@modules/tracking/components/track-view-item"
 import { productToTrackItem } from "@lib/tracking/items"
 import { decodeParam } from "@lib/util/decode-param"
-import { PLASMIC } from "@lib/plasmic/plasmic-init"
+import { getPlasmicLayout } from "@lib/plasmic/get-plasmic-layout"
 import PlasmicClientRoot from "../../../../../components/plasmic/PlasmicClientRoot"
 import { ProductDataProvider } from "../../../../../components/plasmic/product/ProductContext"
 
@@ -135,9 +135,7 @@ export default async function ProductPage(props: Props) {
   }
 
   const origin = await getSiteOrigin()
-  const productPageData = await PLASMIC.maybeFetchComponentData(
-    "ProductPage"
-  ).catch(() => null)
+  const productPageData = await getPlasmicLayout("ProductPage")
   const structuredData = buildProductStructuredData({
     product: pricedProduct,
     region,

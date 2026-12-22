@@ -17,3 +17,24 @@ export const PLASMIC_STUDIO_ORIGINS = [PLASMIC_HOST]
 
 /** 自架 Studio 的靜態檔（畫布用的 studio.js）所在網址 */
 export const PLASMIC_STUDIO_STATIC_BASE_URL = `${PLASMIC_HOST}/static`
+
+/** 前台用到的版面：Studio 裡的頁面用網址、元件用名稱。新增版面要加在這裡，連不上時才有存檔 */
+export const PLASMIC_LAYOUTS = [
+  "Header",
+  "/",
+  "/product-listing",
+  "ProductPage",
+  "HomeBanner",
+] as const
+
+export type PlasmicLayoutName = (typeof PLASMIC_LAYOUTS)[number]
+
+/** Plasmic 連不上時的規則；說明見 docs/plasmic-selfhost.md「Plasmic 連不上時」 */
+export const PLASMIC_OUTAGE_RULES = {
+  waitMs: 2_000,
+  waitWithoutCopyMs: 5_000,
+  retryAfterMs: 30_000,
+}
+
+/** 上次成功拿到的版面存在哪（相對於前台的資料夾） */
+export const PLASMIC_COPY_DIR = ".plasmic-copies"

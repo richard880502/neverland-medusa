@@ -12,7 +12,7 @@ import { toJsonLd } from "@lib/util/product-structured-data"
 import { getSiteOrigin, listCountryCodes, STORE_NAME } from "@lib/util/site"
 import { getPageUrl } from "@lib/util/canonical"
 import { buildRegionsReturnPolicies } from "@lib/util/store-policies"
-import { PLASMIC } from "@lib/plasmic/plasmic-init"
+import { getPlasmicLayout } from "@lib/plasmic/get-plasmic-layout"
 import PlasmicClientRoot from "../../../components/plasmic/PlasmicClientRoot"
 
 export const dynamic = "force-static"
@@ -80,7 +80,7 @@ export default async function Home(props: {
   // through the Plasmic Loader API. Falls back to the legacy Puck-based
   // DEFAULT_HOME_DATA if the Plasmic project is unreachable, so the
   // homepage never goes fully blank.
-  const plasmicData = await PLASMIC.maybeFetchComponentData("/")
+  const plasmicData = await getPlasmicLayout("/")
 
   if (plasmicData) {
     const pageMeta = plasmicData.entryCompMetas[0]

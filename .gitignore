@@ -18,6 +18,7 @@ coverage
 
 # Next.js
 **/.next/
+**/.plasmic-copies/
 **/out/
 
 # Production
