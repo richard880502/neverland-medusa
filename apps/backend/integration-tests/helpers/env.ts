@@ -9,6 +9,7 @@ export const TEST_ENV: Record<string, string> = {
   REDIS_URL: process.env.TEST_REDIS_URL ?? "redis://localhost:6379/9",
   ALLOW_TEST_PAYMENT: "false",
   ERP_NOTIFY_SECRET: "test-erp-secret",
+  RESEND_WEBHOOK_SECRET: "whsec_dGVzdC1yZXNlbmQtc2VjcmV0",
   // 以下 ECPay 參數是官方文件公開的共用測試驗證值，不是正式金流資料
   ECPAY_MERCHANT_ID: "3002607",
   ECPAY_HASH_KEY: "pwFHCqoQZGmho4w6",

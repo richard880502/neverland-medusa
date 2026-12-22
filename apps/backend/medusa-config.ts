@@ -162,6 +162,11 @@ module.exports = defineConfig({
       resolve: "./src/modules/ecpay-payment-attempts",
     },
     {
+      // 客人信件的送達結果，由 Resend 的 webhook 回報（/hooks/resend）。
+      // 容器解析 key 是 "email_delivery_report"（見該模組的 index.ts）。
+      resolve: "./src/modules/email-delivery-report",
+    },
+    {
       // 會員優惠券錢包：追蹤每個顧客領取（自己輸入代碼、或後台直接發送）
       // 了哪些 Medusa Promotion，以及是否已在某筆訂單用掉。容器解析 key
       // 是 "neverland_coupon_wallet"（見該模組的 index.ts）。

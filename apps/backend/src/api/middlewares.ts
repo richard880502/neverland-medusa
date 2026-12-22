@@ -197,6 +197,12 @@ export default defineMiddlewares({
       middlewares: [urlencoded({ extended: false })],
     },
     {
+      // 簽章是對原始內容算的，要保留還沒解析過的 body（req.rawBody）才驗得過
+      matcher: "/hooks/resend",
+      method: ["POST"],
+      bodyParser: { preserveRawBody: true },
+    },
+    {
       // OAuth token/revoke 是 application/x-www-form-urlencoded（照 RFC
       // 6749/7009 規範），同樣需要 urlencoded() 才能讀到 req.body。
       matcher: "/oauth/token",

@@ -32,7 +32,7 @@ export const POST = async (
     return
   }
 
-  const verified = await verifySvixSignature({
+  const verified = verifySvixSignature({
     secret,
     rawBody: req.rawBody,
     headers: {

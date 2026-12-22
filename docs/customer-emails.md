@@ -43,7 +43,35 @@ SMTP 是 550）。這代表 Resend 先前已經收下這封信，所以記成 `s
 
 訂單頁右側「通知信」可以按「重寄」。沒寄成功的信會更新原本那筆；已經寄成功的會另寄一封新的。
 
-`success` 代表 Resend 收下了，不代表已經進到客人的信箱。
+`success` 代表 Resend 收下了，不代表已經進到客人的信箱；真正的結果看下一節。
+
+## 送達結果（Resend webhook）
+
+Resend 把信送到對方信箱主機、或被退回時，會通知 `POST /hooks/resend`。結果存在
+`email_delivery_report` 表（只有信件編號、結果、時間，不存客人資料），訂單頁「通知信」跟著顯示：
+
+| Resend 事件 | 訂單頁顯示 | 後台鈴鐺提醒 |
+|---|---|---|
+| `email.delivered` | 已送達 | — |
+| `email.bounced` | 被退信 | 有 |
+| `email.suppressed` | Resend 未寄出（這個信箱以前退過信） | 有 |
+| `email.failed` | 寄送失敗 | 有 |
+| `email.complained` | 被標成垃圾信 | — |
+
+- 「已送達」是送到對方的信箱主機，信還是可能被分到垃圾郵件匣。
+- 只有訂單相關的信會提醒，同一封信只提醒一次。
+- 用後台「SMTP」寄的信不經過 Resend，只會顯示「已寄出」。
+- 同一個 Resend 帳號底下別的系統（例如自架 Plasmic）寄的信也會通知進來，找不到對應的訂單就只存結果。
+
+設定步驟：
+
+1. Resend 後台 → Webhooks → Add Webhook，網址填 `https://medusa.neverland-shop.com/hooks/resend`，
+   勾選上表五個事件。
+2. 在這個 webhook 的詳細頁複製 Signing Secret（`whsec_` 開頭），填到 Coolify 的 API app 環境變數
+   `RESEND_WEBHOOK_SECRET`，再 Redeploy。worker 不用填。
+
+沒填時這個網址一律回 503，訂單頁照舊顯示「已寄出」。一直失敗的話 Resend 會自動停用 webhook，
+要到 Resend 後台重新啟用。
 
 ## 演練斷線
 

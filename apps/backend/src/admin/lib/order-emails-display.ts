@@ -61,7 +61,7 @@ const UNDELIVERABLE_HINT =
 const DELIVERY_HINTS: Record<string, string> = {
   bounced: UNDELIVERABLE_HINT,
   suppressed: UNDELIVERABLE_HINT,
-  failed: UNDELIVERABLE_HINT,
+  failed: "Resend 沒有寄出這封信。可以按「重寄」再試，還是不行就用電話聯絡客人。",
   complained: "客人把這封信標成垃圾信，之後的信可能也收不到。",
 }
 

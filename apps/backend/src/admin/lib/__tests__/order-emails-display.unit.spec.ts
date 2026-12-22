@@ -147,7 +147,13 @@ describe("emailHint", () => {
     )
   })
 
-  it.each(["bounced", "suppressed", "failed"])(
+  it("failed 可能是額度或網域問題，先建議重寄", () => {
+    expect(emailHint({ status: "success", delivery: "failed" })).toBe(
+      "Resend 沒有寄出這封信。可以按「重寄」再試，還是不行就用電話聯絡客人。"
+    )
+  })
+
+  it.each(["bounced", "suppressed"])(
     "%s 給出電話聯絡提示",
     (delivery) => {
       expect(emailHint({ status: "success", delivery })).toBe(
