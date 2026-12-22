@@ -1,6 +1,6 @@
 "use client"
 
-import { useCallback, useEffect, useState } from "react"
+import { useContext, useState } from "react"
 import { usePlasmicQueryData } from "@plasmicapp/query"
 import {
   fetchLatestProducts,
@@ -18,6 +18,8 @@ import {
   useCountryPrefix,
 } from "./shared"
 import { legacyImageUrl } from "@lib/util/legacy-image-url"
+import { HeroPanel, HeroPanelContext } from "./HeroPanel"
+import { useCarousel } from "./use-carousel"
 
 // ---- Announcement bar ----
 
@@ -81,6 +83,8 @@ export type HeroSlide = {
   fit?: "cover" | "contain"
   /** contain 時圖片後方的底色 */
   background?: string
+  /** 登入頁用的直式照片；沒填就把 image 裁成直式 */
+  portraitImage?: string
 }
 
 export type HeroSectionProps = {
@@ -96,7 +100,17 @@ export type HeroSectionProps = {
   buttonTextColor?: string
 }
 
-export function HeroSection({
+/** 首頁畫成橫幅輪播；在登入頁（HeroPanelContext）改畫成直式照片 */
+export function HeroSection(props: HeroSectionProps) {
+  const asPanel = useContext(HeroPanelContext)
+
+  return asPanel ? (
+    <HeroPanel slides={props.slides} autoplaySeconds={props.autoplaySeconds} />
+  ) : (
+    <HeroCarousel {...props} />
+  )
+}
+function HeroCarousel({
   slides,
   height = 480,
   maxWidth = 1200,
@@ -109,19 +123,7 @@ export function HeroSection({
   const link = useCountryPrefix()
   const list = slides ?? []
   const count = list.length
-  const [index, setIndex] = useState(0)
-  const [paused, setPaused] = useState(false)
-
-  const goTo = useCallback(
-    (next: number) => count && setIndex(((next % count) + count) % count),
-    [count]
-  )
-
-  useEffect(() => {
-    if (paused || count < 2 || !autoplaySeconds) return
-    const id = setTimeout(() => goTo(index + 1), autoplaySeconds * 1000)
-    return () => clearTimeout(id)
-  }, [index, paused, count, autoplaySeconds, goTo])
+  const { index, goTo, setPaused } = useCarousel(count, autoplaySeconds)
 
   if (!count) return null
 
