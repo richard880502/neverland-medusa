@@ -4,6 +4,12 @@ import type { MedusaRequest, MedusaResponse } from "@medusajs/framework/http"
 import type { INotificationModuleService } from "@medusajs/framework/types"
 import { Modules } from "@medusajs/framework/utils"
 
+import { EMAIL_DELIVERY_REPORT } from "../../../../../modules/email-delivery-report"
+import type EmailDeliveryReportModuleService from "../../../../../modules/email-delivery-report/service"
+
+/** 一筆訂單最多列出幾封信；送達結果也用同一個上限，不然會漏抓 */
+const MAX_EMAILS = 50
+
 export const GET = async (
   req: MedusaRequest,
   res: MedusaResponse
@@ -14,7 +20,17 @@ export const GET = async (
 
   const emails = await notifications.listNotifications(
     { channel: "email", resource_type: "order", resource_id: req.params.id },
-    { take: 50, order: { created_at: "DESC" } }
+    { take: MAX_EMAILS, order: { created_at: "DESC" } }
+  )
+
+  const reports = await req.scope
+    .resolve<EmailDeliveryReportModuleService>(EMAIL_DELIVERY_REPORT)
+    .listEmailDeliveryReports(
+      { email_id: emails.flatMap(({ external_id }) => external_id ?? []) },
+      { take: MAX_EMAILS }
+    )
+  const deliveries = new Map(
+    reports.map(({ email_id, status }) => [email_id, status])
   )
 
   // 不回傳 data：裡面是整封信的內容
@@ -27,6 +43,7 @@ export const GET = async (
       created_at: email.created_at,
       updated_at: (email as { updated_at?: unknown }).updated_at,
       is_resend: Boolean(email.original_notification_id),
+      delivery: deliveries.get(email.external_id ?? "") ?? null,
     })),
   })
 }

@@ -24,6 +24,7 @@ import type { AdminOrder, DetailWidgetProps } from "@medusajs/types"
 import { sdk } from "../lib/sdk"
 import {
   emailBadge,
+  emailHint,
   emailTitle,
   formatEmailTime,
   type OrderEmail,
@@ -105,7 +106,8 @@ const OrderEmailsWidget = ({ data: order }: DetailWidgetProps<AdminOrder>) => {
           </Text>
         ) : (
           emails.map((email) => {
-            const badge = emailBadge(email.status)
+            const badge = emailBadge(email.status, email.delivery)
+            const hint = emailHint(email)
 
             return (
               <div key={email.id} className="flex flex-col gap-y-2">
@@ -120,9 +122,9 @@ const OrderEmailsWidget = ({ data: order }: DetailWidgetProps<AdminOrder>) => {
                   {`${email.to}・${formatEmailTime(email.updated_at)}`}
                 </Text>
 
-                {email.status === "failure" && (
+                {hint && (
                   <Text size="small" className="text-ui-fg-subtle">
-                    系統會自動再試，也可以按「重寄」立刻再寄一次。
+                    {hint}
                   </Text>
                 )}
 

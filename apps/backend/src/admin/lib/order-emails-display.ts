@@ -14,6 +14,8 @@ export type OrderEmail = {
   created_at: string
   updated_at: string
   is_resend: boolean
+  /** Resend 回報的送達結果；null 代表還沒收到回報 */
+  delivery: string | null
 }
 
 export type EmailBadge = {
@@ -45,9 +47,50 @@ export function emailTitle(
   return email.is_resend ? `${base}（人工重寄）` : base
 }
 
-/** 寄送狀態徽章，未知狀態一律顯示「狀態不明」，不要猜 */
-export function emailBadge(status: string): EmailBadge {
-  return STATUS_BADGES[status] ?? { label: "狀態不明", color: "grey" }
+const DELIVERY_BADGES: Record<string, EmailBadge> = {
+  delivered: { label: "已送達", color: "green" },
+  bounced: { label: "被退信", color: "red" },
+  suppressed: { label: "Resend 未寄出", color: "red" },
+  failed: { label: "寄送失敗", color: "red" },
+  complained: { label: "被標成垃圾信", color: "orange" },
+}
+
+const UNDELIVERABLE_HINT =
+  "這個信箱收不到信。請用電話聯絡客人，並確認 Email 有沒有打錯。"
+
+const DELIVERY_HINTS: Record<string, string> = {
+  bounced: UNDELIVERABLE_HINT,
+  suppressed: UNDELIVERABLE_HINT,
+  failed: "Resend 沒有寄出這封信。可以按「重寄」再試，還是不行就用電話聯絡客人。",
+  complained: "客人把這封信標成垃圾信，之後的信可能也收不到。",
+}
+
+/**
+ * 寄送狀態徽章，未知狀態一律顯示「狀態不明」，不要猜。
+ *
+ * 「已寄出」只代表 Resend 收下了；有送達結果時改顯示送達結果。
+ */
+export function emailBadge(status: string, delivery?: string | null): EmailBadge {
+  const delivered =
+    status === "success" && delivery ? DELIVERY_BADGES[delivery] : undefined
+
+  return (
+    delivered ??
+    STATUS_BADGES[status] ?? { label: "狀態不明", color: "grey" }
+  )
+}
+
+/** 徽章下面的說明：告訴店家要不要做什麼，不用處理時回傳 null */
+export function emailHint(
+  email: Pick<OrderEmail, "status" | "delivery">
+): string | null {
+  if (email.status === "failure") {
+    return "系統會自動再試，也可以按「重寄」立刻再寄一次。"
+  }
+
+  return email.status === "success" && email.delivery
+    ? DELIVERY_HINTS[email.delivery] ?? null
+    : null
 }
 
 const TAIPEI_TIME_FORMATTER = new Intl.DateTimeFormat("zh-TW", {
