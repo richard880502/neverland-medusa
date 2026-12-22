@@ -17,7 +17,10 @@ export default function Login() {
   const [message, formAction] = useActionState(login, null)
 
   return (
-    <div className="w-full" data-testid="login-page">
+    <div
+      className="w-full small:flex small:flex-1 small:flex-col"
+      data-testid="login-page"
+    >
       {message?.state === "verification_required" && (
         <div
           className={authNoticeClass}
@@ -62,7 +65,7 @@ export default function Login() {
           登入
         </SubmitButton>
       </form>
-      <div className="mt-6 border-t border-sand-200 pt-5 text-[14px] leading-[1.9] text-ink">
+      <div className="mt-6 border-t border-sand-200 pt-5 text-[14px] small:mt-auto leading-[1.9] text-ink">
         <p>
           <strong className="font-semibold">還沒有帳號？</strong>
           註冊後可以隨時查看訂單進度，下次結帳不用重填收件資料。

@@ -19,8 +19,9 @@ export default function LoginTemplate({
 }) {
   const [mode, setMode] = useState<AuthMode>(initialMode)
 
+  // 撐滿外框的高度，分頁才會固定在最上面，不會跟著表單長短上下跳
   return (
-    <div>
+    <div className="small:flex small:flex-1 small:flex-col">
       <h1 className="sr-only">會員登入與註冊</h1>
       <div
         role="tablist"
@@ -38,7 +39,7 @@ export default function LoginTemplate({
             onClick={() => setMode(tab.mode)}
             data-testid={`${tab.mode}-tab`}
             className={clx(
-              "-mb-px border-b-2 pb-3 text-[18px] font-semibold transition-colors",
+              "-mb-px select-none border-b-2 pb-3 text-[18px] font-semibold transition-colors",
               mode === tab.mode
                 ? "border-brand text-ink"
                 : "border-transparent text-sand-600 hover:text-ink"
@@ -48,7 +49,12 @@ export default function LoginTemplate({
           </button>
         ))}
       </div>
-      <div role="tabpanel" id="auth-panel" aria-labelledby={`auth-tab-${mode}`}>
+      <div
+        role="tabpanel"
+        id="auth-panel"
+        aria-labelledby={`auth-tab-${mode}`}
+        className="small:flex small:flex-1 small:flex-col"
+      >
         {mode === "login" ? <Login /> : <Register />}
       </div>
     </div>

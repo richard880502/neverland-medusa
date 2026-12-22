@@ -101,15 +101,16 @@ const CartDropdown = ({
       onMouseLeave={close}
     >
       <Popover className="relative h-full">
-        <PopoverButton className="h-full">
+        {/* 按鈕和連結都要 flex，圖示才會照高度置中；預設的文字排版會跟著基線往上偏 */}
+        <PopoverButton className="flex h-full items-center">
           <LocalizedClientLink
-            className="hover:text-ui-fg-base"
+            className="flex items-center hover:text-ui-fg-base"
             href="/cart"
             data-testid="nav-cart-link"
             aria-label={variant === "icon" ? `購物車 (${totalItems})` : undefined}
           >
             {variant === "icon" ? (
-              <span className="relative inline-flex items-center">
+              <span className="relative flex items-center">
                 <BagIcon />
                 <span className="ml-1 text-[11px] leading-none">{totalItems}</span>
               </span>
