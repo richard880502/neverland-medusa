@@ -3,7 +3,7 @@ import React from "react"
 import { HttpTypes } from "@medusajs/types"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
 import { convertToLocale } from "@lib/util/money"
-import { sanitizeHtml } from "@lib/util/sanitize-html"
+import { buildShortDescriptionHtml } from "@lib/util/product-html"
 
 type ProductInfoProps = {
   product: HttpTypes.StoreProduct
@@ -67,10 +67,9 @@ const ProductInfo = ({
   showShortDescription = true,
 }: ProductInfoProps & ProductInfoStyleProps) => {
   const range = getPriceRange(product)
-  const shortDescription =
-    typeof product.metadata?.short_description_html === "string"
-      ? sanitizeHtml(product.metadata.short_description_html)
-      : ""
+  const shortDescription = buildShortDescriptionHtml(
+    product.metadata?.short_description_html
+  )
 
   return (
     <div id="product-info">
@@ -127,7 +126,7 @@ const ProductInfo = ({
 
       {showShortDescription && !!shortDescription && (
         <div
-          className="pb-5 border-b border-[#e6e6e6] text-[14px] leading-[1.8] text-[#202020]"
+          className="pb-5 border-b border-[#e6e6e6] whitespace-normal text-[14px] leading-[1.8] text-[#202020]"
           dangerouslySetInnerHTML={{ __html: shortDescription }}
         />
       )}
@@ -164,9 +163,11 @@ export const ProductMeta = ({ product }: ProductInfoProps) => {
   )
 }
 
+// whitespace-normal：Plasmic 外層是 white-space: pre-wrap，會繼承進來，把標籤之間的
+// 換行也畫成一整行空白。段落間距只由下面的 margin 決定。
 const introClass =
-  "mt-7 pt-[22px] border-t border-[#e6e6e6] text-left text-[#333] text-[14px] leading-[1.8] " +
-  "[&_*]:!text-left [&_p]:m-0 [&_p]:mb-[14px] [&_strong]:font-bold " +
+  "mt-7 pt-[22px] border-t border-[#e6e6e6] whitespace-normal text-left text-[#333] text-[14px] leading-[1.8] " +
+  "[&_*]:!text-left [&_p]:m-0 [&_p]:mb-[14px] [&_table]:mb-[14px] [&_hr]:my-[14px] [&_strong]:font-bold " +
   "[&_h2]:m-0 [&_h2]:mb-3 [&_h2]:font-[Arial,sans-serif] [&_h2]:text-[15px] [&_h2]:font-semibold [&_h2]:leading-[1.5] " +
   "[&_h3]:m-0 [&_h3]:mb-3 [&_h3]:font-[Arial,sans-serif] [&_h3]:text-[15px] [&_h3]:font-semibold [&_h3]:leading-[1.5] " +
   "[&_h4]:m-0 [&_h4]:mb-3 [&_h4]:font-[Arial,sans-serif] [&_h4]:text-[15px] [&_h4]:font-semibold [&_h4]:leading-[1.5]"

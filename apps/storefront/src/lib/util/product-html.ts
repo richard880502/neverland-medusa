@@ -63,13 +63,22 @@ function splitAtFirstMedia(html: string): SplitDescription {
   }
 }
 
-const EMPTY_PARAGRAPH = /<p[^>]*>(?:\s|&nbsp;| |<br\s*\/?>)*<\/p>/gi
+/** 沒有文字也沒有圖片的段落或標題（只剩空格、&nbsp;、換行或空的行內標籤） */
+const EMPTY_BLOCK =
+  /<(p|h[1-6])\b[^>]*>(?:\s|&nbsp;|<br\s*\/?>|<\/?(?:a|b|strong|em|span)\b[^>]*>)*<\/\1>/gi
+
+/** 拿掉空白段落：上架時多按的 Enter、舊網站留下的 &nbsp;，都不該變成頁面上的空白 */
+function dropEmptyBlocks(html: string): string {
+  return html.replace(EMPTY_BLOCK, "").trim()
+}
 
 function hasText(html: string): boolean {
-  return html
-    .replace(/<[^>]+>/g, "")
-    .replace(/&nbsp;| /g, " ")
-    .trim().length > 0
+  return (
+    html
+      .replace(/<[^>]+>/g, "")
+      .replace(/&nbsp;/g, " ")
+      .trim().length > 0
+  )
 }
 
 function splitDescription(raw: unknown): SplitDescription | null {
@@ -85,7 +94,7 @@ export function buildIntroHtml(raw: unknown): string | null {
   if (!parts || !hasText(parts.intro)) {
     return null
   }
-  return parts.intro.replace(EMPTY_PARAGRAPH, "").trim() || null
+  return dropEmptyBlocks(parts.intro) || null
 }
 
 /**
@@ -98,7 +107,12 @@ export function buildDescriptionHtml(raw: unknown): string | undefined {
     return typeof raw === "string" ? raw : undefined
   }
   if (!hasText(parts.intro)) {
-    return parts.intro + parts.rest
+    return dropEmptyBlocks(parts.intro + parts.rest)
   }
-  return parts.rest.replace(EMPTY_PARAGRAPH, "").trim()
+  return dropEmptyBlocks(parts.rest)
+}
+
+/** 價格下方的短說明；內容全是空白時回傳空字串，頁面就不顯示這一塊 */
+export function buildShortDescriptionHtml(raw: unknown): string {
+  return typeof raw === "string" ? dropEmptyBlocks(sanitizeHtml(raw)) : ""
 }

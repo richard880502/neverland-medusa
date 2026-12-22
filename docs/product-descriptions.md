@@ -14,3 +14,12 @@
 - 前台用 `apps/storefront/src/lib/util/sanitize-html.ts` 過濾描述 HTML，只留下允許的標籤和屬性。
 - 連到外部網站的連結一律加上 `target="_blank"` 和 `rel="noopener noreferrer"`，客人點了 IG 以後商店頁還在。是不是外站由 `lib/util/external-link.ts` 判斷：`neverland-shop.com` 和它的子網域都算站內。
 - 這條規則在前台顯示時套用，舊描述不用重新存檔就有效。
+
+## 空白與段落間距
+
+說明裡的空白不用靠後台內容控制，前台會整理：
+
+- 換行變成段落或 `<br />` 只在 `lib/util/autop.ts` 做一次。表格和清單標籤之間的換行會拿掉；留著的話瀏覽器會把它們移到表格上方，尺寸表前面就是一大片空白。
+- 沒有文字也沒有圖片的段落和標題由 `lib/util/product-html.ts` 的 `dropEmptyBlocks` 拿掉，右欄介紹、描述分頁、短說明共用。短說明整段都是空白時，那一塊不顯示。
+- 商品頁外層是 Plasmic，它的樣式是 `white-space: pre-wrap`，會繼承到裡面的內容。直接顯示 HTML 的區塊都要加 `whitespace-normal`，不然標籤之間的換行會各多出一行。
+- 改 `autop.ts` 之後執行 `node apps/storefront/scripts/test-autop.mjs`。

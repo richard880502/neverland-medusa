@@ -11,7 +11,8 @@ type ProductTabsProps = {
 
 const DESCRIPTION_CLASSES = [
   // 置中、14px、行高 1.8，圖片填滿內容寬
-  "text-center text-[14px] leading-[1.8] text-[#202020] break-words [&_img]:w-full",
+  // whitespace-normal：不繼承 Plasmic 外層的 pre-wrap（原因見 product-info 的 introClass）
+  "whitespace-normal text-center text-[14px] leading-[1.8] text-[#202020] break-words [&_img]:w-full",
   "[&_h1]:text-xl [&_h2]:text-xl [&_h2]:font-semibold [&_h2]:my-3",
   "[&_h3]:text-lg [&_h4]:text-base [&_h5]:text-base [&_h5]:my-1 [&_h6]:text-base",
   "[&_p]:my-2 [&_hr]:my-6 [&_hr]:border-ui-border-base",

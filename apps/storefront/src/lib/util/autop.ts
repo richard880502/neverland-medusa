@@ -7,9 +7,18 @@
 const BLOCK =
   /^<\/?(h[1-6]|p|div|ul|ol|li|table|thead|tbody|tr|td|th|blockquote|figure|hr|section|pre)\b/i
 
+/**
+ * 表格和清單的骨架標籤，連同前後的空格與換行。那些換行只是原始碼排版，變成
+ * <br /> 的話，瀏覽器會把表格裡的 <br> 全部移到表格上方，尺寸表前就多出一大片空白。
+ */
+const STRUCTURE_WITH_SPACING =
+  /[ \t\n]*(<\/?(?:table|thead|tbody|tfoot|tr|td|th|caption|colgroup|col|ul|ol|li)\b[^>]*>)[ \t\n]*/gi
+
 export function autop(html: string): string {
   if (!html) return ""
-  const normalized = html.replace(/\r\n?/g, "\n")
+  const normalized = html
+    .replace(/\r\n?/g, "\n")
+    .replace(STRUCTURE_WITH_SPACING, "$1")
   // 區塊標籤前後補空行，讓它們自成一段
   const spaced = normalized
     .replace(
