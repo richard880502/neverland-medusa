@@ -2,6 +2,10 @@
 
 import { sdk } from "@lib/config"
 import medusaError from "@lib/util/medusa-error"
+import {
+  PROMOTION_ERRORS,
+  promotionErrorMessage,
+} from "@lib/util/promotion-error"
 import { FetchError } from "@medusajs/js-sdk"
 import { HttpTypes } from "@medusajs/types"
 import { revalidateTag } from "next/cache"
@@ -307,25 +311,36 @@ export async function applyPromotions(codes: string[]) {
 
   return sdk.store.cart
     .update(cartId, { promo_codes: codes }, {}, headers)
-    .then(async () => {
+    .then(async ({ cart }) => {
       const cartCacheTag = await getCacheTag("carts")
       revalidateTag(cartCacheTag, { expire: 0 })
 
       const fulfillmentCacheTag = await getCacheTag("fulfillment")
       revalidateTag(fulfillmentCacheTag, { expire: 0 })
+
+      return cart
     })
     .catch(medusaError)
 }
 
-export async function submitPromotionForm(
-  currentState: unknown,
-  formData: FormData
-) {
-  const code = formData.get("code") as string
+/**
+ * 在已套用的優惠碼之外再加一個。回傳要給顧客看的錯誤訊息，成功則回傳 null。
+ *
+ * - 已停用、過期、用完或不適用的碼，Medusa 不會報錯，只是不放進購物車的 promotions，
+ *   所以要看更新後的購物車才知道有沒有生效。
+ * - 用回傳值而不是丟錯誤：正式環境的 Server Action 會把錯誤訊息遮掉，前端讀不到原因。
+ */
+export async function addPromotionCode(
+  code: string,
+  appliedCodes: string[]
+): Promise<string | null> {
   try {
-    await applyPromotions([code])
-  } catch (e) {
-    return e instanceof Error ? e.message : String(e)
+    const cart = await applyPromotions([...appliedCodes, code])
+    const applied = cart.promotions?.some((p) => p.code === code)
+
+    return applied ? null : PROMOTION_ERRORS.notApplied
+  } catch (error) {
+    return promotionErrorMessage(error)
   }
 }
 
