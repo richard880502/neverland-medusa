@@ -4,7 +4,8 @@ import { merchantGroupId, merchantItemId } from "@lib/util/merchant-item-id"
 import { getRequestOrigin } from "@lib/util/site"
 import { isVariantInStock } from "@lib/util/inventory"
 import { isVariantPreorder, preorderAvailabilityDate } from "@lib/util/preorder"
-import { getVariantOptionValue, OPTION_KINDS } from "@lib/util/variant-options"
+import { getVariantColor, getVariantOptionValue, OPTION_KINDS } from "@lib/util/variant-options"
+import { productAttribute, productSearchText } from "@lib/util/product-text"
 import type { HttpTypes } from "@medusajs/types"
 
 // 每次請求時才產生，不在 next build 時預先產生（建置機常連不到後端）。
@@ -33,34 +34,6 @@ const esc = (value: string) =>
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;")
     .replace(/'/g, "&apos;")
-
-const NAMED_ENTITIES: Record<string, string> = {
-  amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ", hellip: "…",
-  ndash: "–", mdash: "—", lsquo: "‘", rsquo: "’", ldquo: "“", rdquo: "”",
-}
-
-const decodeEntities = (text: string) =>
-  text.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (match, body: string) => {
-    if (body[0] === "#") {
-      const code = body[1].toLowerCase() === "x" ? parseInt(body.slice(2), 16) : parseInt(body.slice(1), 10)
-      try {
-        return String.fromCodePoint(code)
-      } catch {
-        return ""
-      }
-    }
-    return NAMED_ENTITIES[body.toLowerCase()] ?? match
-  })
-
-const plainText = (html: string) =>
-  decodeEntities(
-    html
-      .replace(/<(script|style)[\s\S]*?<\/\1>/gi, " ")
-      .replace(/<\/?(p|div|br|li|ul|ol|h[1-6]|tr)[^>]*>/gi, " ")
-      .replace(/<[^>]*>/g, "")
-  )
-    .replace(/\s+/g, " ")
-    .trim()
 
 const truncate = (text: string, max: number) => {
   const chars = Array.from(text)
@@ -124,13 +97,7 @@ function buildItem(
     150
   )
 
-  const shortHtml = product.metadata?.short_description_html
-  const description = truncate(
-    plainText(typeof shortHtml === "string" && shortHtml ? shortHtml : product.description ?? "") ||
-      plainText(product.description ?? "") ||
-      product.title,
-    5000
-  )
+  const description = productSearchText(product)
 
   const link = `${ctx.origin}/${COUNTRY}/products/${encodeURIComponent(product.handle)}${
     multi ? `?v_id=${encodeURIComponent(variant.id)}` : ""
@@ -171,7 +138,9 @@ function buildItem(
     tag("condition", "new"),
     tag("identifier_exists", "no"),
     tag("size", getVariantOptionValue(product, variant, OPTION_KINDS.size)),
-    tag("color", getVariantOptionValue(product, variant, OPTION_KINDS.color)),
+    tag("color", getVariantColor(product, variant)),
+    tag("pattern", productAttribute(product, "pattern")),
+    tag("material", productAttribute(product, "material")),
     tag("product_type", ctx.productType),
     "</item>",
   ].join("")

@@ -1,7 +1,12 @@
 import { HttpTypes } from "@medusajs/types"
 import { isVariantInStock } from "./inventory"
 import { isVariantPreorder } from "./preorder"
-import { getVariantOptionValue, OPTION_KINDS } from "./variant-options"
+import { productAttribute, productSearchText } from "./product-text"
+import {
+  getVariantColor,
+  getVariantOptionValue,
+  OPTION_KINDS,
+} from "./variant-options"
 import { STORE_NAME } from "./site"
 import {
   buildReturnPolicy,
@@ -36,7 +41,9 @@ export const buildProductStructuredData = ({
   if (!images.length && product.thumbnail) {
     images.push(product.thumbnail)
   }
-  const description = product.description || product.title
+  const description = productSearchText(product)
+  const pattern = productAttribute(product, "pattern")
+  const material = productAttribute(product, "material")
   const brand = { "@type": "Brand", name: STORE_NAME }
   const policies = getRegionPolicies(region)
   const optionTitles = new Map(
@@ -73,6 +80,9 @@ export const buildProductStructuredData = ({
       description,
       image: images,
       brand,
+      color: variants[0] ? getVariantColor(product, variants[0]) : undefined,
+      pattern,
+      material,
       sku: variants[0]?.sku || undefined,
       url: productUrl,
       offers: variants[0] ? buildOffer(variants[0], productUrl) : undefined,
@@ -86,6 +96,8 @@ export const buildProductStructuredData = ({
     description,
     image: images,
     brand,
+    pattern,
+    material,
     url: productUrl,
     productGroupID: product.id,
     variesBy: (product.options ?? []).map((option) =>
@@ -102,7 +114,7 @@ export const buildProductStructuredData = ({
         name: `${product.title} - ${variant.title}`,
         description,
         size: getVariantOptionValue(product, variant, OPTION_KINDS.size),
-        color: getVariantOptionValue(product, variant, OPTION_KINDS.color),
+        color: getVariantColor(product, variant),
         sku: variant.sku || undefined,
         image: variant.images?.[0]?.url || images[0],
         additionalProperty: (variant.options ?? []).map((value) => ({
