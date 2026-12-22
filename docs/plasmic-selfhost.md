@@ -80,7 +80,8 @@ flowchart LR
 ## 備份與還原
 
 - **資料庫**：Coolify 排程每天 03:00 備份到 S3（已確認備份有成功跑完，還沒做過還原演練）。專案、版本、帳號都在資料庫裡。
-- **S3 資料卷**（`plasmic-s3-data`）沒有備份。裡面的 Loader 程式可以重新編譯；Studio 上傳的圖片會遺失（目前沒有）。
+- **S3 資料卷**（`plasmic-s3-data`，Studio 上傳的圖片在這裡）：Coolify 排程每天 03:30（台灣時間）備份，本機和 R2 各留 7 份、14 天，超過 2 天沒有備份會通知。
+  12/22 手動跑過一次並逐檔比對，內容和資料卷一樣。還原：把 tar.gz 解壓縮回資料卷，再重開 `plasmic` 服務。
 - **映像**：主機上是本機建的，Coolify 只在本機沒有時才去拉。備份在 GitHub 的私有套件：
   `ghcr.io/richard880502/plasmic-wab-backend:595917f`、`ghcr.io/richard880502/plasmic-wab-frontend:595917f`。
   主機上的映像被清掉時，先拉下來改回本機名稱，再 Redeploy：
