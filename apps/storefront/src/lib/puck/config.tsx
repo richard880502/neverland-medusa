@@ -5,6 +5,7 @@ import HeroCarousel, {
   type HeroSlide,
 } from "@modules/home/components/hero-carousel"
 import { legacyImageUrl } from "@lib/util/legacy-image-url"
+import { mediaUrl } from "@lib/util/media-url"
 
 // Plain REST fetch (not the shared `sdk` in @lib/config, which wraps every
 // request with a server-only locale header read from cookies()) used from
@@ -238,14 +239,13 @@ export const puckConfig: Config<{
         // doesn't include its own call-to-action text.
         slides: [
           {
-            image:
-              "https://staging-media.neverland-shop.com/neverland-products-staging/2323-scaled-01M9ER0XVDDVWY35ZZV2MEA1H3.jpg",
+            image: mediaUrl("2323-scaled-01M9ER0XVDDVWY35ZZV2MEA1H3.jpg"),
             href: "/store",
             showButton: false,
           },
           {
             image:
-              "https://staging-media.neverland-shop.com/neverland-products-staging/Neverland-Summer-New-Arrival-01M9ER0NV5SQZTYP6AQK8Y06MM.jpg",
+              mediaUrl("Neverland-Summer-New-Arrival-01M9ER0NV5SQZTYP6AQK8Y06MM.jpg"),
             href: "/store",
             showButton: false,
           },
@@ -324,8 +324,7 @@ export const puckConfig: Config<{
         // products).
         heading: "NEW ARRIVALS",
         viewAllHref: "/store",
-        bannerImage:
-          "https://staging-media.neverland-shop.com/neverland-products-staging/1212-scaled-01M9ER0GXA9NM9KGZ8B1YY0GK8.jpg",
+        bannerImage: mediaUrl("1212-scaled-01M9ER0GXA9NM9KGZ8B1YY0GK8.jpg"),
         bannerHref: "/store",
         limit: 4,
       },
@@ -395,25 +394,25 @@ export const puckConfig: Config<{
         tiles: [
           {
             image:
-              "https://staging-media.neverland-shop.com/neverland-products-staging/Short-Cut-Shirt15-scaled-01M9DBWFMG3W5XFNT4YNV5EKHK.jpg",
+              mediaUrl("Short-Cut-Shirt15-scaled-01M9DBWFMG3W5XFNT4YNV5EKHK.jpg"),
             href: "/categories/top",
             label: "TOPS",
           },
           {
             image:
-              "https://staging-media.neverland-shop.com/neverland-products-staging/Neverland-Rivet-Suit-Pants6-scaled-01M9ER0TVTPNDGNWMFT571WZ01.jpg",
+              mediaUrl("Neverland-Rivet-Suit-Pants6-scaled-01M9ER0TVTPNDGNWMFT571WZ01.jpg"),
             href: "/categories/bottoms",
             label: "BOTTOMS",
           },
           {
             image:
-              "https://staging-media.neverland-shop.com/neverland-products-staging/Square-Denim-Jacket08-01M9ER0JDPBEHVA1M7WCDNTSB2.jpg",
+              mediaUrl("Square-Denim-Jacket08-01M9ER0JDPBEHVA1M7WCDNTSB2.jpg"),
             href: "/categories/outerwears",
             label: "OUTERWEAR",
           },
           {
             image:
-              "https://staging-media.neverland-shop.com/neverland-products-staging/Neverland-SEED-CAP5-scaled-01M9ER0RKAJB620PF3Y3ZW2B4S.jpg",
+              mediaUrl("Neverland-SEED-CAP5-scaled-01M9ER0RKAJB620PF3Y3ZW2B4S.jpg"),
             href: "/categories/accessory",
             label: "ACCESSORIES",
           },
@@ -477,7 +476,7 @@ export const puckConfig: Config<{
         viewAllHref: "/categories/neverland",
         categoryHandle: "neverland",
         bannerImage:
-          "https://staging-media.neverland-shop.com/neverland-products-staging/Neverland-Apple-tee-9-01M9ER0W5Z3WCXTKBSB61A65CV.jpg",
+          mediaUrl("Neverland-Apple-tee-9-01M9ER0W5Z3WCXTKBSB61A65CV.jpg"),
         bannerHref: "/products/neverland-apple-tee",
         limit: 4,
       },
@@ -600,14 +599,13 @@ export const DEFAULT_HOME_DATA = {
         id: "hero-1",
         slides: [
           {
-            image:
-              "https://staging-media.neverland-shop.com/neverland-products-staging/2323-scaled-01M9ER0XVDDVWY35ZZV2MEA1H3.jpg",
+            image: mediaUrl("2323-scaled-01M9ER0XVDDVWY35ZZV2MEA1H3.jpg"),
             href: "/store",
             showButton: false,
           },
           {
             image:
-              "https://staging-media.neverland-shop.com/neverland-products-staging/Neverland-Summer-New-Arrival-01M9ER0NV5SQZTYP6AQK8Y06MM.jpg",
+              mediaUrl("Neverland-Summer-New-Arrival-01M9ER0NV5SQZTYP6AQK8Y06MM.jpg"),
             href: "/store",
             showButton: false,
           },
@@ -620,8 +618,7 @@ export const DEFAULT_HOME_DATA = {
         id: "new-arrivals-1",
         heading: "NEW ARRIVALS",
         viewAllHref: "/store",
-        bannerImage:
-          "https://staging-media.neverland-shop.com/neverland-products-staging/1212-scaled-01M9ER0GXA9NM9KGZ8B1YY0GK8.jpg",
+        bannerImage: mediaUrl("1212-scaled-01M9ER0GXA9NM9KGZ8B1YY0GK8.jpg"),
         bannerHref: "/store",
         limit: 4,
       },
@@ -634,25 +631,25 @@ export const DEFAULT_HOME_DATA = {
         tiles: [
           {
             image:
-              "https://staging-media.neverland-shop.com/neverland-products-staging/Short-Cut-Shirt15-scaled-01M9DBWFMG3W5XFNT4YNV5EKHK.jpg",
+              mediaUrl("Short-Cut-Shirt15-scaled-01M9DBWFMG3W5XFNT4YNV5EKHK.jpg"),
             href: "/categories/top",
             label: "TOPS",
           },
           {
             image:
-              "https://staging-media.neverland-shop.com/neverland-products-staging/Neverland-Rivet-Suit-Pants6-scaled-01M9ER0TVTPNDGNWMFT571WZ01.jpg",
+              mediaUrl("Neverland-Rivet-Suit-Pants6-scaled-01M9ER0TVTPNDGNWMFT571WZ01.jpg"),
             href: "/categories/bottoms",
             label: "BOTTOMS",
           },
           {
             image:
-              "https://staging-media.neverland-shop.com/neverland-products-staging/Square-Denim-Jacket08-01M9ER0JDPBEHVA1M7WCDNTSB2.jpg",
+              mediaUrl("Square-Denim-Jacket08-01M9ER0JDPBEHVA1M7WCDNTSB2.jpg"),
             href: "/categories/outerwears",
             label: "OUTERWEAR",
           },
           {
             image:
-              "https://staging-media.neverland-shop.com/neverland-products-staging/Neverland-SEED-CAP5-scaled-01M9ER0RKAJB620PF3Y3ZW2B4S.jpg",
+              mediaUrl("Neverland-SEED-CAP5-scaled-01M9ER0RKAJB620PF3Y3ZW2B4S.jpg"),
             href: "/categories/accessory",
             label: "ACCESSORIES",
           },
@@ -667,7 +664,7 @@ export const DEFAULT_HOME_DATA = {
         viewAllHref: "/categories/neverland",
         categoryHandle: "neverland",
         bannerImage:
-          "https://staging-media.neverland-shop.com/neverland-products-staging/Neverland-Apple-tee-9-01M9ER0W5Z3WCXTKBSB61A65CV.jpg",
+          mediaUrl("Neverland-Apple-tee-9-01M9ER0W5Z3WCXTKBSB61A65CV.jpg"),
         bannerHref: "/products/neverland-apple-tee",
         limit: 4,
       },

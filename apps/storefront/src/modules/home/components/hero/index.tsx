@@ -1,4 +1,5 @@
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
+import { mediaUrl } from "@lib/util/media-url"
 
 const Hero = () => {
   return (
@@ -7,7 +8,7 @@ const Hero = () => {
         <div className="bg-white px-8 py-4">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
-            src="https://staging-media.neverland-shop.com/neverland-products-staging/cropped-Logo-1-01M9ER0Q5HA6GT31Q71TAZTY4Y.jpg"
+            src={mediaUrl("cropped-Logo-1-01M9ER0Q5HA6GT31Q71TAZTY4Y.jpg")}
             alt="Neverland"
             className="h-10 w-auto"
           />

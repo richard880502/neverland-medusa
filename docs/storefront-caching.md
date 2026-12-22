@@ -32,6 +32,6 @@
 
 ## 商品圖片
 
-- 圖片網址（`staging-media.neverland-shop.com`）回應 `Cache-Control: public, max-age=31536000, immutable`，瀏覽器會快取一年。
+- 圖片網址（`media.neverland-shop.com`）回應 `Cache-Control: public, max-age=31536000, immutable`，瀏覽器會快取一年。
 - 後台上傳圖片時，檔名會加上新的編號，網址跟著改變，所以換圖不受一年快取影響。
 - **不要用同一個檔名覆蓋圖片儲存裡的舊圖**：已經快取舊圖的瀏覽器，一年內都不會重新下載。

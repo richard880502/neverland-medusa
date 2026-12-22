@@ -7,10 +7,11 @@
 import { getPlasmicLayout } from "@lib/plasmic/get-plasmic-layout"
 import ResponsiveImage from "@modules/common/components/responsive-image"
 import HeroPanelRoot from "./hero-panel-root"
+import { mediaUrl } from "@lib/util/media-url"
 
 const BANNER_COMPONENT = "HomeBanner"
 const FALLBACK_PHOTO =
-  "https://staging-media.neverland-shop.com/neverland-products-staging/04_img_01M9DBX8S14WSNWY8HSV2X1975-01MA0VHQ1A0NWPNMEAXVMW05DN.jpg"
+  mediaUrl("04_img_01M9DBX8S14WSNWY8HSV2X1975-01MA0VHQ1A0NWPNMEAXVMW05DN.jpg")
 
 export default async function AuthPhoto() {
   const banner = await getPlasmicLayout(BANNER_COMPONENT)

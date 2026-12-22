@@ -23,6 +23,7 @@ import {
   FaqAccordion,
   NewsletterSignup,
 } from "../../components/plasmic/sections"
+import { mediaUrl } from "@lib/util/media-url"
 
 // 單一註冊表：Studio 畫布（/plasmic-host）跟正式站的 Loader 都讀這一份，
 // 新增或修改可調設定只要改這裡。
@@ -143,7 +144,7 @@ export const PLASMIC_REGISTRY: PlasmicRegistration[] = [
           type: "string",
           displayName: "Logo 圖片網址",
           defaultValue:
-            "https://staging-media.neverland-shop.com/neverland-products-staging/neverland-logo-white-01M9EX6CEW37KK5WX8RK2Z98T8.png",
+            mediaUrl("neverland-logo-white-01M9EX6CEW37KK5WX8RK2Z98T8.png"),
         },
         logoHeight: num("Logo 高度", 65),
         background: {
@@ -157,7 +158,7 @@ export const PLASMIC_REGISTRY: PlasmicRegistration[] = [
         innerTextColor: color("其他頁頁首文字顏色", "#303030"),
         innerLogoImage: text(
           "其他頁 Logo 圖片網址",
-          "https://staging-media.neverland-shop.com/neverland-products-staging/cropped-Logo-1-01M9ER0Q5HA6GT31Q71TAZTY4Y.jpg"
+          mediaUrl("cropped-Logo-1-01M9ER0Q5HA6GT31Q71TAZTY4Y.jpg")
         ),
         innerScrolledLogoHeight: num("其他頁往下捲時 Logo 高度", 28),
         iconOrder: {
@@ -276,14 +277,13 @@ export const PLASMIC_REGISTRY: PlasmicRegistration[] = [
           type: "array",
           defaultValue: [
             {
-              image:
-                "https://staging-media.neverland-shop.com/neverland-products-staging/2323-scaled-01M9ER0XVDDVWY35ZZV2MEA1H3.jpg",
+              image: mediaUrl("2323-scaled-01M9ER0XVDDVWY35ZZV2MEA1H3.jpg"),
               href: "/store",
               fit: "cover",
             },
             {
               image:
-                "https://staging-media.neverland-shop.com/neverland-products-staging/motion-track-banner-2200-01M9EW99CSS2W84BMHDTW6DR3C.jpg",
+                mediaUrl("motion-track-banner-2200-01M9EW99CSS2W84BMHDTW6DR3C.jpg"),
               href: "/store",
               fit: "contain",
               background: "#ffffff",
@@ -360,25 +360,25 @@ export const PLASMIC_REGISTRY: PlasmicRegistration[] = [
           defaultValue: [
             {
               image:
-                "https://staging-media.neverland-shop.com/neverland-products-staging/Short-Cut-Shirt15-scaled-01M9DBWFMG3W5XFNT4YNV5EKHK.jpg",
+                mediaUrl("Short-Cut-Shirt15-scaled-01M9DBWFMG3W5XFNT4YNV5EKHK.jpg"),
               href: "/categories/top",
               label: "TOPS",
             },
             {
               image:
-                "https://staging-media.neverland-shop.com/neverland-products-staging/Neverland-Rivet-Suit-Pants6-scaled-01M9ER0TVTPNDGNWMFT571WZ01.jpg",
+                mediaUrl("Neverland-Rivet-Suit-Pants6-scaled-01M9ER0TVTPNDGNWMFT571WZ01.jpg"),
               href: "/categories/bottoms",
               label: "BOTTOMS",
             },
             {
               image:
-                "https://staging-media.neverland-shop.com/neverland-products-staging/Square-Denim-Jacket08-01M9ER0JDPBEHVA1M7WCDNTSB2.jpg",
+                mediaUrl("Square-Denim-Jacket08-01M9ER0JDPBEHVA1M7WCDNTSB2.jpg"),
               href: "/categories/outerwears",
               label: "OUTERWEAR",
             },
             {
               image:
-                "https://staging-media.neverland-shop.com/neverland-products-staging/Neverland-SEED-CAP5-scaled-01M9ER0RKAJB620PF3Y3ZW2B4S.jpg",
+                mediaUrl("Neverland-SEED-CAP5-scaled-01M9ER0RKAJB620PF3Y3ZW2B4S.jpg"),
               href: "/categories/accessory",
               label: "ACCESSORIES",
             },
@@ -427,7 +427,7 @@ export const PLASMIC_REGISTRY: PlasmicRegistration[] = [
         bannerImage: {
           type: "string",
           defaultValue:
-            "https://staging-media.neverland-shop.com/neverland-products-staging/Neverland-Apple-tee-9-01M9ER0W5Z3WCXTKBSB61A65CV.jpg",
+            mediaUrl("Neverland-Apple-tee-9-01M9ER0W5Z3WCXTKBSB61A65CV.jpg"),
         },
         bannerHref: { type: "string", defaultValue: "/products/neverland-apple-tee" },
         bannerButtonLabel: text("大圖按鈕文字", ""),
