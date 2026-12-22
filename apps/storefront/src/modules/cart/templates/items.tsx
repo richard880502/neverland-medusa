@@ -2,7 +2,7 @@
 
 import { FormEvent, useState } from "react"
 
-import { applyPromotions } from "@lib/data/cart"
+import { addPromotionCode } from "@lib/data/cart"
 import repeat from "@lib/util/repeat"
 import { HttpTypes } from "@medusajs/types"
 import { Heading, Table } from "@modules/common/components/ui"
@@ -35,14 +35,13 @@ const ItemsTemplate = ({ cart }: ItemsTemplateProps) => {
       .filter((p) => p.code !== undefined)
       .map((p) => p.code!)
 
-    try {
-      await applyPromotions([...codes, value])
-      setCode("")
-    } catch (e) {
-      setCouponError(promotionErrorMessage(e))
-    } finally {
-      setIsApplying(false)
-    }
+    const error = await addPromotionCode(value, codes).catch(
+      promotionErrorMessage
+    )
+
+    setCouponError(error)
+    if (!error) setCode("")
+    setIsApplying(false)
   }
 
   return (

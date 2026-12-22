@@ -3,7 +3,7 @@
 import { Badge, Heading, Input, Label, Text } from "@modules/common/components/ui"
 import React from "react"
 
-import { applyPromotions } from "@lib/data/cart"
+import { addPromotionCode, applyPromotions } from "@lib/data/cart"
 import { convertToLocale } from "@lib/util/money"
 import { HttpTypes } from "@medusajs/types"
 import Trash from "@modules/common/icons/trash"
@@ -30,10 +30,10 @@ const DiscountCode: React.FC<DiscountCodeProps> = ({ cart }) => {
     )
   }
 
-  const addPromotionCode = async (formData: FormData) => {
+  const submitCode = async (formData: FormData) => {
     setErrorMessage("")
 
-    const code = formData.get("code")
+    const code = formData.get("code")?.toString().trim()
     if (!code) {
       return
     }
@@ -41,13 +41,11 @@ const DiscountCode: React.FC<DiscountCodeProps> = ({ cart }) => {
     const codes = promotions
       .filter((p) => p.code !== undefined)
       .map((p) => p.code!)
-    codes.push(code.toString())
 
-    try {
-      await applyPromotions(codes)
-    } catch (e) {
-      setErrorMessage(promotionErrorMessage(e))
-    }
+    const error = await addPromotionCode(code, codes).catch(
+      promotionErrorMessage
+    )
+    setErrorMessage(error ?? "")
 
     if (input) {
       input.value = ""
@@ -57,7 +55,7 @@ const DiscountCode: React.FC<DiscountCodeProps> = ({ cart }) => {
   return (
     <div className="w-full bg-white flex flex-col">
       <div className="txt-medium">
-        <form action={(a) => addPromotionCode(a)} className="w-full mb-5">
+        <form action={submitCode} className="w-full mb-5">
           <Label className="flex gap-x-1 my-2 items-center">
             <button
               onClick={() => setIsOpen(!isOpen)}
