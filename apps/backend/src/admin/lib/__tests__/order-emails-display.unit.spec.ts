@@ -3,7 +3,7 @@
  * 每個分支都要走到（包含跨日與無法解析的日期）。
  */
 
-import { emailBadge, emailTitle, formatEmailTime } from "../order-emails-display"
+import { emailBadge, emailHint, emailTitle, formatEmailTime } from "../order-emails-display"
 
 describe("emailTitle", () => {
   it("order-placed 顯示成訂單確認信", () => {
@@ -101,5 +101,72 @@ describe("formatEmailTime", () => {
 
   it("空字串回傳空字串", () => {
     expect(formatEmailTime("")).toBe("")
+  })
+})
+
+describe("emailBadge 的送達結果", () => {
+  it.each([
+    { delivery: "delivered", label: "已送達", color: "green" },
+    { delivery: "bounced", label: "被退信", color: "red" },
+    { delivery: "suppressed", label: "Resend 未寄出", color: "red" },
+    { delivery: "failed", label: "寄送失敗", color: "red" },
+    { delivery: "complained", label: "被標成垃圾信", color: "orange" },
+  ])(
+    "success 且 delivery 為 $delivery 時顯示 $label，$color",
+    ({ delivery, label, color }) => {
+      expect(emailBadge("success", delivery)).toEqual({ label, color })
+    }
+  )
+
+  it("success 且 delivery 為 null 時仍顯示已寄出", () => {
+    expect(emailBadge("success", null)).toEqual({
+      label: "已寄出",
+      color: "green",
+    })
+  })
+
+  it("success 且 delivery 是未知值時退回已寄出", () => {
+    expect(emailBadge("success", "unknown")).toEqual({
+      label: "已寄出",
+      color: "green",
+    })
+  })
+
+  it("failure 即使 delivery 是 delivered 也顯示寄送失敗", () => {
+    expect(emailBadge("failure", "delivered")).toEqual({
+      label: "寄送失敗",
+      color: "red",
+    })
+  })
+})
+
+describe("emailHint", () => {
+  it("failure 告知系統會自動再試，也可以重寄", () => {
+    expect(emailHint({ status: "failure", delivery: null })).toBe(
+      "系統會自動再試，也可以按「重寄」立刻再寄一次。"
+    )
+  })
+
+  it.each(["bounced", "suppressed", "failed"])(
+    "%s 給出電話聯絡提示",
+    (delivery) => {
+      expect(emailHint({ status: "success", delivery })).toBe(
+        "這個信箱收不到信。請用電話聯絡客人，並確認 Email 有沒有打錯。"
+      )
+    }
+  )
+
+  it("complained 告知客人把信標成垃圾信", () => {
+    expect(
+      emailHint({ status: "success", delivery: "complained" })
+    ).toBe("客人把這封信標成垃圾信，之後的信可能也收不到。")
+  })
+
+  it.each([
+    { status: "success", delivery: "delivered" },
+    { status: "success", delivery: null },
+    { status: "pending", delivery: null },
+  ])("status 為 $status、delivery 為 $delivery 時回傳 null", (email) => {
+    expect(emailHint(email)).toBeNull()
   })
 })

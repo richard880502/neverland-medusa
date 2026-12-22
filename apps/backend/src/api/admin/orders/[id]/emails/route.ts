@@ -4,6 +4,9 @@ import type { MedusaRequest, MedusaResponse } from "@medusajs/framework/http"
 import type { INotificationModuleService } from "@medusajs/framework/types"
 import { Modules } from "@medusajs/framework/utils"
 
+import { EMAIL_DELIVERY_REPORT } from "../../../../../modules/email-delivery-report"
+import type EmailDeliveryReportModuleService from "../../../../../modules/email-delivery-report/service"
+
 export const GET = async (
   req: MedusaRequest,
   res: MedusaResponse
@@ -17,6 +20,15 @@ export const GET = async (
     { take: 50, order: { created_at: "DESC" } }
   )
 
+  const reports = await req.scope
+    .resolve<EmailDeliveryReportModuleService>(EMAIL_DELIVERY_REPORT)
+    .listEmailDeliveryReports({
+      email_id: emails.flatMap(({ external_id }) => external_id ?? []),
+    })
+  const deliveries = new Map(
+    reports.map(({ email_id, status }) => [email_id, status])
+  )
+
   // 不回傳 data：裡面是整封信的內容
   res.json({
     emails: emails.map((email) => ({
@@ -27,6 +39,7 @@ export const GET = async (
       created_at: email.created_at,
       updated_at: (email as { updated_at?: unknown }).updated_at,
       is_resend: Boolean(email.original_notification_id),
+      delivery: deliveries.get(email.external_id ?? "") ?? null,
     })),
   })
 }
