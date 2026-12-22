@@ -11,6 +11,7 @@ import {
   getPricedVariants,
   toJsonLd,
 } from "@lib/util/product-structured-data"
+import { productSearchText } from "@lib/util/product-text"
 import { getSiteOrigin, listCountryCodes, STORE_NAME } from "@lib/util/site"
 import { getPageUrl } from "@lib/util/canonical"
 import TrackViewItem from "@modules/tracking/components/track-view-item"
@@ -48,7 +49,8 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
   const [origin, regions] = await Promise.all([getSiteOrigin(), listRegions()])
   const path = `/products/${product.handle}`
   const productUrl = await getPageUrl(params.countryCode, path)
-  const description = product.description || product.title
+  // 搜尋結果大約只顯示前 160 個字
+  const description = productSearchText(product, 160)
 
   return {
     title: `${product.title} | ${STORE_NAME}`,

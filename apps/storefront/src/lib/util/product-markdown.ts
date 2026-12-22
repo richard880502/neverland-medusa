@@ -3,6 +3,7 @@ import { isVariantInStock } from "./inventory"
 import { isPreorderOnly, isVariantPreorder, PREORDER_LEAD_DAYS } from "./preorder"
 import { convertToLocale } from "./money"
 import { getPricedVariants } from "./product-structured-data"
+import { productSearchText } from "./product-text"
 import { formatDayRange, getRegionPolicies } from "./store-policies"
 
 const PREORDER_AVAILABILITY = `Preorder (ships in ${PREORDER_LEAD_DAYS.min / 7}–${PREORDER_LEAD_DAYS.max / 7} weeks)`
@@ -57,7 +58,7 @@ export const renderProductMarkdown = ({
 
   return `# ${product.title}
 
-${product.description ?? ""}
+${productSearchText(product)}
 
 - URL: ${productUrl}
 - Availability: ${!variants.some(isVariantInStock) ? "Out of stock" : isPreorderOnly(variants) ? PREORDER_AVAILABILITY : "In stock"}${policyLines}

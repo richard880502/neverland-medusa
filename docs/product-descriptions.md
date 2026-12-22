@@ -23,3 +23,15 @@
 - 沒有文字也沒有圖片的段落和標題由 `lib/util/product-html.ts` 的 `dropEmptyBlocks` 拿掉，右欄介紹、描述分頁、短說明共用。短說明整段都是空白時，那一塊不顯示。
 - 商品頁外層是 Plasmic，它的樣式是 `white-space: pre-wrap`，會繼承到裡面的內容。直接顯示 HTML 的區塊都要加 `whitespace-normal`，不然標籤之間的換行會各多出一行。
 - 改 `autop.ts` 之後執行 `node apps/storefront/scripts/test-autop.mjs`。
+
+## 給 Google 的說明、顏色、圖案、材質
+
+Google 商品清單（`/feeds/google-merchant.xml`）、搜尋結果的頁面說明、結構化資料和 markdown 商品頁，都用 `apps/storefront/src/lib/util/product-text.ts` 整理出來的文字。
+
+- 文字來自「商品描述（含圖片）」；那裡沒有文字時才用內建的 Description。短說明不送，因為幾乎都是免運活動。
+- 從「洗滌建議」或「提醒事項」開始的內容不送，每件商品都一樣。提到預購、現貨、免運、價格的整行也不送，Google 不收這些內容。
+- 要讓 Google 知道顏色、圖案、材質，在「洗滌建議」前面加一行：「顏色：黑、灰｜圖案：格紋｜材質：100% 棉」。客人在商品頁也看得到這一行。
+- 顏色和材質最多送三個，圖案只送一種，這是 Google 的上限。
+- 商品有「顏色」選項時，每個規格送自己的顏色。有「款式」「樣式」這類選項時，說明裡的顏色對不到規格，所以不送，要送就改用「顏色」選項。
+- 不要直接在 Google Merchant Center 改商品，改過的欄位之後不會再跟著網站更新。
+- 改規則之後執行 `node apps/storefront/scripts/test-product-text.mjs`。
