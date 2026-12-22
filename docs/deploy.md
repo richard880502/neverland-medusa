@@ -190,6 +190,9 @@ Medusa 升級時照以下步驟手動做：
 
    升級到 2.24 後，`required_quantity` 的 `data_type` 預期是 `numeric`。
 
+**2.24 的這一步正式站已於 2026-12-22 做完。** 只有 `required_quantity` 從 `integer` 變成 `numeric`，資料沒有變。
+執行前的備份在主機 `/root/backups/before-links-20261222-1002/`（先還原到隔離的資料庫演練過）。
+
 ## 升級 Medusa 版本（改版號與鎖定檔）
 
 **不要只改 `package.json` 再跑 `npm install`。** `@medusajs` 套件之間用完全相同的版本互相宣告 peer dependency，npm 會把新版裝進 `apps/backend/node_modules`，後台介面就找不到 `@medusajs/types`、`medusa build` 失敗；`npm dedupe` 會順便動到幾十個無關的套件（2026-12-19 升 2.24.1 時兩種都踩過）。
@@ -245,8 +248,8 @@ git fetch --tags && git tag --list 'prod-*' --sort=-refname -n1
 **注意：**
 
 - **tag 只退程式，不退資料庫。** 訂單和會員資料會留在最新狀態。
-- **退回 2.18：** 先在 Coolify 停止 `staging-medusa-worker`，等 API 換好再啟動。2.23 換了背景工作佇列的版本，新舊不能同時處理同一個佇列。資料庫不用還原（2026-12-15 已用本機和正式站資料的副本演練過）。
-- **在正式站跑過 `--execute-all-links` 之後，就不能直接退回 2.18**，原因見上面「資料庫更新」。
+- **退回 2.18（2026-12-22 起不適用，見下一點）：** 先在 Coolify 停止 `staging-medusa-worker`，等 API 換好再啟動。2.23 換了背景工作佇列的版本，新舊不能同時處理同一個佇列。資料庫不用還原（2026-12-15 已用本機和正式站資料的副本演練過）。
+- **正式站已在 2026-12-22 跑過 `--execute-all-links`，不能再直接退回 2.18**，原因見上面「資料庫更新」。退回 2.24 的版本不受影響。
 - 下次合併到 `main` 時，workflow 會再把 `deploy` 移到新的 commit。有問題的改動要先在 `main` 上 revert，否則會跟著再上線一次。
 
 ## 失敗時看哪裡
