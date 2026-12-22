@@ -5,7 +5,7 @@ import { createPageMetadata } from "@lib/util/canonical"
 import { parseOptionValueIds } from "@lib/util/product-option-filters"
 import StoreTemplate from "@modules/store/templates"
 import { SortOptions } from "@modules/store/components/refinement-list/sort-products"
-import { PLASMIC } from "@lib/plasmic/plasmic-init"
+import { getPlasmicLayout } from "@lib/plasmic/get-plasmic-layout"
 import PlasmicClientRoot from "../../../../components/plasmic/PlasmicClientRoot"
 import { prefetchProductListing } from "@lib/plasmic/prefetch-product-listing"
 
@@ -48,7 +48,7 @@ export default async function StorePage(props: Props) {
   // 留空就是「全部商品」），這樣在 Studio 裡只要調一次版面，/store 跟每個
   // /categories/[handle] 都會一起套用。
   const [plasmicData, listing] = await Promise.all([
-    PLASMIC.maybeFetchComponentData("/product-listing"),
+    getPlasmicLayout("/product-listing"),
     prefetchProductListing(""),
   ])
 

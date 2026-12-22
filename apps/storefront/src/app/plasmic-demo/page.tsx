@@ -1,9 +1,9 @@
 import { notFound } from "next/navigation"
-import { PLASMIC } from "../../lib/plasmic/plasmic-init"
+import { getPlasmicLayout } from "../../lib/plasmic/get-plasmic-layout"
 import PlasmicClientRoot from "../../components/plasmic/PlasmicClientRoot"
 
 export default async function PlasmicDemoPage() {
-  const plasmicData = await PLASMIC.maybeFetchComponentData("/")
+  const plasmicData = await getPlasmicLayout("/")
   if (!plasmicData) {
     notFound()
   }

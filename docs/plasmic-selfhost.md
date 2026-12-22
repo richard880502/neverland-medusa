@@ -105,6 +105,27 @@ flowchart LR
   （nginx.conf 只是預設值，實際用 compose 裡的 `web_nginx`。）
 - 換版本後，專案資料格式可能要升級：先在一份資料庫備份上試開專案。
 
+## Plasmic 連不上時
+
+客人的瀏覽器不直接連 Plasmic，只有前台伺服器會。連不上時，前台照這個順序找版面：
+
+1. **問 Plasmic**：手上有存檔時最多等 2 秒，沒有存檔時最多等 5 秒。
+2. **用上次成功的版面**：每次拿到新版本就把整站的版面存成一份，記憶體和硬碟（`.plasmic-copies/`）都有，
+   所以主機重開機後還在。
+3. **用程式內建的版面**：連存檔都沒有時才會用到。商品、價格、庫存照樣從後台拿，只是樣子比較簡單。
+
+失敗一次之後，30 秒內不再問 Plasmic，直接用第 2 或第 3 項，不讓每個客人都等。恢復後自動換回最新的版面。
+
+- 頁面一律呼叫 `getPlasmicLayout()`（`src/lib/plasmic/get-plasmic-layout.ts`），不要直接呼叫
+  `PLASMIC.maybeFetchComponentData()`：那個沒有逾時，連不上時會讓客人等 10 秒，或整頁變成 500。
+- 前台用到哪些版面、等幾秒，都在 `src/lib/plasmic/plasmic-config.ts`。新增版面要加進 `PLASMIC_LAYOUTS`。
+- 部署新版本會換新的容器：先用建置映像時存進去的那一份（`/plasmic-demo` 在建置時會讀一次版面），
+  第一次成功讀到 Plasmic 後就換成最新的。
+- 前台 log 出現 `[plasmic] unavailable` 就是正在用存檔或內建版面。
+- 測試：`node apps/storefront/scripts/test-last-good-copy.mjs`。
+- **升級 `@plasmicapp/*` 套件後要重測一次「斷線＋重啟」**：存檔會一起放回套件內部的全域變數
+  `__PLASMIC_BUNDLES`，套件改了名字的話，伺服器送出的頁面會缺版面（瀏覽器仍會自己補畫）。
+
 ## 要注意的地方
 
 - **從後台程式發布的版本，前台讀不到**，直到呼叫 `POST /api/v1/loader/code/prefill/<pkgVersionId>`

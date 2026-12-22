@@ -4,7 +4,7 @@
  * 首頁的 banner 在 Plasmic Studio 裡是一個叫「HomeBanner」的元件，首頁和這裡讀
  * 同一份。元件還沒建立或抓不到時，退回固定的一張照片，登入頁不會少一半。
  */
-import { PLASMIC } from "@lib/plasmic/plasmic-init"
+import { getPlasmicLayout } from "@lib/plasmic/get-plasmic-layout"
 import ResponsiveImage from "@modules/common/components/responsive-image"
 import HeroPanelRoot from "./hero-panel-root"
 
@@ -13,9 +13,7 @@ const FALLBACK_PHOTO =
   "https://staging-media.neverland-shop.com/neverland-products-staging/04_img_01M9DBX8S14WSNWY8HSV2X1975-01MA0VHQ1A0NWPNMEAXVMW05DN.jpg"
 
 export default async function AuthPhoto() {
-  const banner = await PLASMIC.maybeFetchComponentData(BANNER_COMPONENT).catch(
-    () => null
-  )
+  const banner = await getPlasmicLayout(BANNER_COMPONENT)
 
   return (
     <div className="relative h-[170px] overflow-hidden rounded-rounded bg-sand-200 small:h-auto small:rounded-none">
