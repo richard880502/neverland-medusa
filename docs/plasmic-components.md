@@ -45,7 +45,9 @@
 - 元件名稱要維持 `HomeBanner`，登入頁是用這個名字去抓的（`auth-photo/index.tsx`）。抓不到時登入頁會改用一張固定的照片。
 - 登入、註冊、忘記密碼、重設密碼、Email 驗證五頁共用這張照片和外框（`auth-shell.tsx`）；表單欄位的樣式集中在
   `auth-field/index.tsx`，給客人看的錯誤訊息和密碼長度集中在 `lib/util/auth-error.ts`。
-- 在 Studio 上傳的圖片存在自架 Plasmic 的 S3，備份方式見 [plasmic-selfhost.md](./plasmic-selfhost.md)。
+- 上傳：點照片欄位，把檔案拖進去、貼上圖片，或貼網址都可以。Studio **不會幫忙壓縮**，上傳前先壓到 500 KB 左右（JPG 或 WebP），首頁才不會變慢。
+- 上傳的圖片存在自架 Plasmic 的 S3，備份方式見 [plasmic-selfhost.md](./plasmic-selfhost.md)。
+- 改壞了要退回：Publish 視窗的 View history 可以還原舊版本，還原後再 Publish 一次。
 
 ## 浮動按鈕（FloatingActions）
 
