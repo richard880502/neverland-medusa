@@ -2,79 +2,83 @@
 
 import { useActionState } from "react"
 import { useSearchParams } from "next/navigation"
-
 import { resetPassword } from "@lib/data/customer"
+import { MIN_PASSWORD_LENGTH } from "@lib/util/auth-error"
+import {
+  AuthHeading,
+  PasswordField,
+  authButtonClass,
+  authLinkClass,
+} from "@modules/account/components/auth-field"
 import ErrorMessage from "@modules/checkout/components/error-message"
 import { SubmitButton } from "@modules/checkout/components/submit-button"
-import Input from "@modules/common/components/input"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
 
-const ResetPassword = () => {
+export default function ResetPassword() {
   const token = useSearchParams().get("token") ?? ""
   const [state, formAction] = useActionState(resetPassword, null)
 
-  return (
-    <div
-      className="max-w-sm w-full flex flex-col items-center"
-      data-testid="reset-password-page"
-    >
-      <h1 className="text-large-semi mb-6">設定新密碼</h1>
-
-      {state?.state === "success" ? (
-        <>
-          <p
-            className="text-center text-base-regular text-ui-fg-base mb-6"
-            data-testid="reset-password-success"
-          >
-            密碼已更新，請使用新密碼登入。
-          </p>
-          <LocalizedClientLink href="/account" className="underline">
+  if (state?.state === "success") {
+    return (
+      <div className="w-full" data-testid="reset-password-page">
+        <div data-testid="reset-password-success">
+          <AuthHeading title="密碼已更新">請用新密碼登入。</AuthHeading>
+          <LocalizedClientLink href="/account" className={authLinkClass}>
             前往登入
           </LocalizedClientLink>
-        </>
-      ) : !token ? (
-        <>
-          <p className="text-center text-base-regular text-ui-fg-base mb-6">
-            重設密碼連結無效，請重新申請。
-          </p>
-          <LocalizedClientLink href="/forgot-password" className="underline">
-            重新申請
-          </LocalizedClientLink>
-        </>
-      ) : (
-        <form className="w-full" action={formAction}>
-          <input type="hidden" name="token" value={token} />
-          <div className="flex flex-col w-full gap-y-2">
-            <Input
-              label="新密碼（至少 8 個字元）"
-              name="password"
-              type="password"
-              autoComplete="new-password"
-              minLength={8}
-              required
-              data-testid="new-password-input"
-            />
-            <Input
-              label="再次輸入新密碼"
-              name="password_confirm"
-              type="password"
-              autoComplete="new-password"
-              minLength={8}
-              required
-              data-testid="confirm-password-input"
-            />
-          </div>
-          <ErrorMessage
-            error={state?.state === "error" ? state.error : null}
-            data-testid="reset-password-error"
-          />
-          <SubmitButton className="w-full mt-6" data-testid="reset-submit">
-            更新密碼
-          </SubmitButton>
-        </form>
-      )}
+        </div>
+      </div>
+    )
+  }
+
+  if (!token) {
+    return (
+      <div className="w-full" data-testid="reset-password-page">
+        <AuthHeading title="連結無效">
+          這個重設密碼的連結無效，請重新申請一次。
+        </AuthHeading>
+        <LocalizedClientLink href="/forgot-password" className={authLinkClass}>
+          重新申請
+        </LocalizedClientLink>
+      </div>
+    )
+  }
+
+  return (
+    <div className="w-full" data-testid="reset-password-page">
+      <AuthHeading title="設定新密碼" />
+      <form action={formAction}>
+        <input type="hidden" name="token" value={token} />
+        <PasswordField
+          id="reset-password"
+          label="新密碼"
+          name="password"
+          autoComplete="new-password"
+          minLength={MIN_PASSWORD_LENGTH}
+          required
+          hint={`至少 ${MIN_PASSWORD_LENGTH} 個字元`}
+          data-testid="new-password-input"
+        />
+        <PasswordField
+          id="reset-password-confirm"
+          label="再輸入一次新密碼"
+          name="password_confirm"
+          autoComplete="new-password"
+          minLength={MIN_PASSWORD_LENGTH}
+          required
+          data-testid="confirm-password-input"
+        />
+        <ErrorMessage
+          message={state?.error}
+          data-testid="reset-password-error"
+        />
+        <SubmitButton
+          className={authButtonClass}
+          data-testid="reset-submit"
+        >
+          更新密碼
+        </SubmitButton>
+      </form>
     </div>
   )
 }
-
-export default ResetPassword

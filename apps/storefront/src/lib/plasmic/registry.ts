@@ -292,7 +292,17 @@ export const PLASMIC_REGISTRY: PlasmicRegistration[] = [
           itemType: {
             type: "object",
             fields: {
-              image: { type: "string" },
+              image: {
+                type: "imageUrl",
+                displayName: "照片（橫式）",
+                description: "首頁 banner 用，建議 2000×1125",
+              },
+              portraitImage: {
+                type: "imageUrl",
+                displayName: "登入頁直式照片（選填）",
+                description:
+                  "不填就把橫式照片裁成直式；字靠近左右兩邊會被裁掉時再填，建議 1200×1400",
+              },
               href: { type: "string" },
               title: { type: "string" },
               buttonLabel: { type: "string" },

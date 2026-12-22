@@ -1,94 +1,75 @@
+"use client"
+
 import { useActionState } from "react"
 import { login } from "@lib/data/customer"
-import { LOGIN_VIEW } from "@modules/account/templates/login-template"
-import ErrorMessage from "@modules/checkout/components/error-message"
+import { ErrorMessage } from "@modules/checkout/components/error-message"
 import { SubmitButton } from "@modules/checkout/components/submit-button"
-import LocalizedClientLink from "@modules/common/components/localized-client-link"
+import { LocalizedClientLink } from "@modules/common/components/localized-client-link"
+import {
+  AuthField,
+  PasswordField,
+  authButtonClass,
+  authLinkClass,
+  authNoticeClass
+} from "@modules/account/components/auth-field"
 
-type Props = {
-  // 保留舊呼叫端傳入的 prop，不再使用
-  setCurrentView?: (view: LOGIN_VIEW) => void
-}
-
-// 欄位間距改由外層 wrapper 控制，避免 label 與 input 為同層兄弟節點時被 globals.css 的浮動標籤規則縮小
-const inputClass =
-  "h-10 w-full rounded-none border border-[#e6e6e6] bg-white px-3 text-[14px] text-[#202020] focus:outline-none"
-const labelClass = "mb-1.5 block text-[13px] font-semibold text-[#333]"
-
-const Login = (_props: Props) => {
+export default function Login() {
   const [message, formAction] = useActionState(login, null)
 
   return (
     <div className="w-full" data-testid="login-page">
-      <h2
-        className="mb-5 text-[20px] font-semibold text-[#333]"
-        style={{ fontFamily: "Arial, sans-serif" }}
-      >
-        登入
-      </h2>
       {message?.state === "verification_required" && (
-        <div
-          className="w-full mb-4 border border-[#e6e6e6] p-3 text-[13px] text-[#202020]"
-          data-testid="login-verification-message"
-        >
-          我們已將驗證連結傳送至
-          <strong>{message.email}</strong>
-          。請驗證你的電子郵件，然後登入。
+        <div className={authNoticeClass} data-testid="login-verification-message">
+          我們已將驗證連結寄到 <strong>{message.email}</strong>，請先點信中的連結完成驗證，再回來登入。
         </div>
       )}
-      <form className="w-full" action={formAction}>
-        {/* 每個 label 與其 input 各自包一層 div，避免同頁其他表單造成 id 重複與標籤被縮小 */}
-        <div className="mb-4">
-          <label htmlFor="login-email" className={labelClass}>
-            電子郵件地址<span className="text-[#d0021b]">*</span>
-          </label>
-          <input
-            id="login-email"
-            name="email"
-            type="email"
-            title="請輸入有效的電子郵件地址。"
-            autoComplete="email"
-            required
-            data-testid="email-input"
-            className={inputClass}
-          />
-        </div>
-        <div className="mb-4">
-          <label htmlFor="login-password" className={labelClass}>
-            密碼<span className="text-[#d0021b]">*</span>
-          </label>
-          <input
-            id="login-password"
-            name="password"
-            type="password"
-            autoComplete="current-password"
-            required
-            data-testid="password-input"
-            className={inputClass}
-          />
-        </div>
+      <form action={formAction} className="w-full">
+        <AuthField
+          id="login-email"
+          label="Email"
+          name="email"
+          type="email"
+          autoComplete="email"
+          required
+          data-testid="email-input"
+        />
+        <PasswordField
+          id="login-password"
+          label="密碼"
+          name="password"
+          autoComplete="current-password"
+          required
+          data-testid="password-input"
+          aside={
+            <LocalizedClientLink
+              href="/forgot-password"
+              className={authLinkClass}
+              data-testid="forgot-password-link"
+            >
+              忘記密碼？
+            </LocalizedClientLink>
+          }
+        />
         <ErrorMessage
           error={message?.state === "error" ? message.error : null}
           data-testid="login-error-message"
         />
-        <SubmitButton
-          data-testid="sign-in-button"
-          className="mt-2 inline-flex h-[43px] w-auto items-center justify-center bg-[#53565a] px-5 text-[12px] font-semibold text-white hover:bg-[#333] disabled:bg-[#aaaaaa]"
-        >
+        <SubmitButton className={authButtonClass} data-testid="sign-in-button">
           登入
         </SubmitButton>
       </form>
-      <div className="mt-4">
+      <div className="mt-6 border-t border-sand-200 pt-5 text-[14px] leading-[1.9] text-ink">
+        <p>
+          <strong className="font-semibold">還沒有帳號？</strong>註冊後可以隨時查看訂單進度，下次結帳不用重填收件資料。
+        </p>
         <LocalizedClientLink
-          href="/forgot-password"
-          className="text-[13px] text-[#202020] underline"
-          data-testid="forgot-password-link"
+          href="/track-order"
+          className={`mt-3 inline-block ${authLinkClass}`}
+          data-testid="track-order-link"
         >
-          忘記密碼？
+          沒有帳號，直接查詢訂單
         </LocalizedClientLink>
       </div>
     </div>
   )
 }
-
-export default Login

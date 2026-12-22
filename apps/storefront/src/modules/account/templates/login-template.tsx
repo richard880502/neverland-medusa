@@ -1,27 +1,59 @@
 "use client"
 
-import Register from "@modules/account/components/register"
+import { useState } from "react"
+import { clx } from "@modules/common/components/ui"
 import Login from "@modules/account/components/login"
+import Register from "@modules/account/components/register"
 
-export enum LOGIN_VIEW {
-  SIGN_IN = "sign-in",
-  REGISTER = "register",
-}
+export type AuthMode = "login" | "register"
 
-const LoginTemplate = () => {
+const TABS: { mode: AuthMode; label: string }[] = [
+  { mode: "login", label: "登入" },
+  { mode: "register", label: "註冊" }
+]
+
+export default function LoginTemplate({
+  initialMode = "login"
+}: {
+  initialMode?: AuthMode
+}) {
+  const [mode, setMode] = useState<AuthMode>(initialMode)
+
   return (
-    // 登入與註冊並排，桌面兩欄、手機堆疊
-    <div className="mx-auto w-full max-w-[1040px] px-5 pt-[30px] pb-[80px] small:px-0 small:pt-[50px]">
-      <div className="flex flex-col gap-10 small:flex-row small:gap-10">
-        <div className="w-full border border-[#e6e6e6] p-[30px]">
-          <Login />
-        </div>
-        <div className="w-full border border-[#e6e6e6] p-[30px]">
-          <Register />
-        </div>
+    <div>
+      <div
+        role="tablist"
+        aria-label="登入或註冊"
+        className="mb-7 flex gap-7 border-b border-sand-200"
+      >
+        {TABS.map((tab) => (
+          <button
+            key={tab.mode}
+            type="button"
+            role="tab"
+            id={`auth-tab-${tab.mode}`}
+            aria-selected={mode === tab.mode}
+            aria-controls="auth-panel"
+            onClick={() => setMode(tab.mode)}
+            data-testid={`${tab.mode}-tab`}
+            className={clx(
+              "-mb-px border-b-2 pb-3 text-[18px] font-semibold transition-colors",
+              mode === tab.mode
+                ? "border-brand text-ink"
+                : "border-transparent text-sand-600 hover:text-ink"
+            )}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </div>
+      <div
+        role="tabpanel"
+        id="auth-panel"
+        aria-labelledby={`auth-tab-${mode}`}
+      >
+        {mode === "login" ? <Login /> : <Register />}
       </div>
     </div>
   )
 }
-
-export default LoginTemplate

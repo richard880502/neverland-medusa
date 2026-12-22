@@ -2,6 +2,12 @@
 
 import { sdk } from "@lib/config"
 import medusaError from "@lib/util/medusa-error"
+import {
+  AUTH_ERRORS,
+  authErrorMessage,
+  isIdentityExistsError,
+  MIN_PASSWORD_LENGTH,
+} from "@lib/util/auth-error"
 import { HttpTypes } from "@medusajs/types"
 import { FetchError } from "@medusajs/js-sdk"
 import { revalidateTag } from "next/cache"
@@ -113,6 +119,11 @@ export async function signup(
   formData: FormData
 ): Promise<CustomerAuthState> {
   const password = formData.get("password") as string
+  if (password.length < MIN_PASSWORD_LENGTH) {
+    return { state: "error", error: AUTH_ERRORS.passwordTooShort }
+  }
+
+  let identityExists = false
   const customerForm = {
     email: formData.get("email") as string,
     first_name: formData.get("first_name") as string,
@@ -130,11 +141,9 @@ export async function signup(
     // An existing identity (for example, an admin user with the same email) is
     // expected and handled: the customer can still log in to link a customer
     // record. Any other error is surfaced.
-    if (
-      fetchError.statusText !== "Unauthorized" ||
-      fetchError.message !== "Identity with email already exists"
-    ) {
-      return { state: "error", error: String(error) }
+    identityExists = isIdentityExistsError(fetchError)
+    if (!identityExists) {
+      return { state: "error", error: authErrorMessage(error) }
     }
   }
 
@@ -145,7 +154,12 @@ export async function signup(
 
   // Continue by logging in. The login response tells us whether the backend
   // requires email verification — we don't need a storefront-side flag.
-  return completeLogin(customerForm.email, password)
+  const result = await completeLogin(customerForm.email, password)
+
+  // Email 已經註冊過又登不進去，代表密碼不是當初那組：直接說清楚，不要只說密碼錯
+  return identityExists && result?.state === "error"
+    ? { state: "error", error: AUTH_ERRORS.emailTaken }
+    : result
 }
 
 export async function login(
@@ -170,7 +184,7 @@ async function completeLogin(
   try {
     result = await sdk.auth.login("customer", "emailpass", { email, password })
   } catch (error) {
-    return { state: "error", error: String(error) }
+    return { state: "error", error: authErrorMessage(error) }
   }
 
   // A `location` is returned by third-party auth providers, which this flow
@@ -178,7 +192,7 @@ async function completeLogin(
   if (typeof result === "object" && "location" in result) {
     return {
       state: "error",
-      error: "This login method isn't supported by the storefront.",
+      error: AUTH_ERRORS.unsupported,
     }
   }
 
@@ -200,7 +214,7 @@ async function completeLogin(
   if (typeof result !== "string") {
     return {
       state: "error",
-      error: "Authentication requires additional steps that aren't supported.",
+      error: AUTH_ERRORS.unsupported,
     }
   }
 
@@ -236,7 +250,7 @@ async function completeLogin(
         password,
       })) as string
     } catch (error) {
-      return { state: "error", error: String(error) }
+      return { state: "error", error: authErrorMessage(error) }
     }
 
     await removePendingCustomer()
@@ -250,7 +264,7 @@ async function completeLogin(
   try {
     await transferCart()
   } catch (error) {
-    return { state: "error", error: String(error) }
+    return { state: "error", error: authErrorMessage(error) }
   }
 
   return { state: "success" }
@@ -308,9 +322,10 @@ export async function resetPassword(
   if (!token) {
     return { state: "error", error: "重設密碼連結無效或已過期，請重新申請。" }
   }
-  if (password.length < 8) {
-    return { state: "error", error: "密碼至少需要 8 個字元。" }
+  if (password.length < MIN_PASSWORD_LENGTH) {
+    return { state: "error", error: AUTH_ERRORS.passwordTooShort }
   }
+
   if (password !== confirm) {
     return { state: "error", error: "兩次輸入的密碼不一致。" }
   }

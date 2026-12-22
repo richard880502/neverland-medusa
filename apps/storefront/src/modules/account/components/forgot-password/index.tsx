@@ -1,36 +1,36 @@
 "use client"
 
-
 import { useActionState } from "react"
 import { requestPasswordReset } from "@lib/data/customer"
+import {
+  AuthField,
+  AuthHeading,
+  authButtonClass,
+  authLinkClass,
+  authNoticeClass,
+} from "@modules/account/components/auth-field"
 import ErrorMessage from "@modules/checkout/components/error-message"
 import { SubmitButton } from "@modules/checkout/components/submit-button"
-import Input from "@modules/common/components/input"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
 
-const ForgotPassword = () => {
+export default function ForgotPassword() {
   const [state, formAction] = useActionState(requestPasswordReset, null)
 
   return (
-    <div
-      className="max-w-sm w-full flex flex-col items-center"
-      data-testid="forgot-password-page"
-    >
-      <h1 className="text-large-semi mb-6">忘記密碼</h1>
-      <p className="text-center text-base-regular text-ui-fg-base mb-8">
-        忘記您的密碼嗎？請輸入註冊時使用的電子郵件，您將會在電子郵件信箱中收到重設密碼的連結。
-      </p>
+    <div className="w-full" data-testid="forgot-password-page">
+      <AuthHeading title="忘記密碼">
+        輸入註冊時用的 Email，我們會寄一封重設密碼的信給你。
+      </AuthHeading>
+
       {state?.state === "sent" ? (
-        <div
-          className="w-full text-center text-base-regular text-ui-fg-base bg-ui-bg-subtle border border-ui-border-base rounded-rounded p-4"
-          data-testid="forgot-password-sent"
-        >
-          若該 Email 已註冊，重設密碼信將寄出，請至信箱查收。
+        <div className={authNoticeClass} data-testid="forgot-password-sent">
+          如果這個 Email 有註冊過，重設密碼的信會在幾分鐘內寄到。沒收到的話，請先看看垃圾郵件匣。
         </div>
       ) : (
-        <form className="w-full" action={formAction}>
-          <Input
-            label="電子郵件"
+        <form action={formAction}>
+          <AuthField
+            id="forgot-email"
+            label="Email"
             name="email"
             type="email"
             autoComplete="email"
@@ -38,21 +38,24 @@ const ForgotPassword = () => {
             data-testid="forgot-email-input"
           />
           <ErrorMessage
-            error={state?.state === "error" ? state.error : null}
+            message={state?.error}
             data-testid="forgot-password-error"
           />
-          <SubmitButton className="w-full mt-6" data-testid="forgot-submit">
-            重設密碼
+          <SubmitButton
+            className={authButtonClass}
+            data-testid="forgot-submit"
+          >
+            寄出重設信
           </SubmitButton>
         </form>
       )}
-      <span className="text-center text-ui-fg-base text-small-regular mt-6">
-        <LocalizedClientLink href="/account" className="underline">
-          返回登入
-        </LocalizedClientLink>
-      </span>
+
+      <LocalizedClientLink
+        href="/account"
+        className={`mt-5 inline-block ${authLinkClass}`}
+      >
+        返回登入
+      </LocalizedClientLink>
     </div>
   )
 }
-
-export default ForgotPassword
