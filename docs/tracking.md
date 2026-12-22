@@ -12,8 +12,8 @@
 | GA4（新） | `G-847PCVDMY5` | 店家 Google 帳號：帳戶「Neverland」、資源「neverland-shop.com」、串流「Neverland 官網」 | 程式（見下） |
 | GA4（舊） | `G-CZGFSY4W1Y` | 舊站沿用，擁有者不明，店家帳號看不到 | GTM |
 | GTM | `GTM-KLC8FW9M` | 同上，擁有者不明 | — |
-| Google Ads | `AW-18590776231` | 未核對 | — |
-| Meta Pixel | `1924498948030290` | 未核對 | 程式 |
+| Google Ads | `AW-18590776231` | 店家 Google 帳號：帳戶「Neverland」193-039-7345 | — |
+| Meta Pixel | `1924498948030290` | 未核對：不在開發者的 Facebook 帳號底下，要請店家的 Meta 管理者確認 | 程式 |
 
 報表看新的 GA4。舊的 GA4 照樣送，等找到擁有者再決定要不要留；
 不要的話刪掉 `GA4_LEGACY_MEASUREMENT_ID`，並從 `GA4_SEND_TO` 拿掉。
@@ -28,6 +28,8 @@
 - **頁面瀏覽（舊 GA4）**：GTM 負責；程式只把 `page_view` 推進 dataLayer。
 - **電商事件**（`view_item`、`add_to_cart`、`begin_checkout`、`purchase`）和**站內搜尋**（`search`）：
   直接用 gtag 送到 `GA4_SEND_TO`（新舊兩個）。金額規則寫在 `events.ts` 註解。
+- **交易編號**：`purchase` 送給三個平台的都是 `NL…` 訂單編號（`getTransactionId`），可以直接和後台訂單對。
+  2026-12-22 以前送的是內部編號 `order_…`。
 - **Google Ads 轉換**：只有 `purchase`，送到 `GOOGLE_ADS_PURCHASE_SEND_TO`。
 - **Meta**：`PageView`、`ViewContent`、`AddToCart`、`InitiateCheckout`、`Purchase`、`Search`。
 
