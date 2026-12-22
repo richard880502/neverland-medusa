@@ -18,7 +18,7 @@ export default async function AuthPhoto() {
   )
 
   return (
-    <div className="relative h-[170px] overflow-hidden rounded-rounded bg-sand-200 small:h-auto small:min-h-[640px] small:rounded-none">
+    <div className="relative h-[170px] overflow-hidden rounded-rounded bg-sand-200 small:h-auto small:rounded-none">
       {/* 內容用絕對定位放進來，banner 裡放了別的東西也不會把登入頁撐高。
           Plasmic 會在外面包 position: relative 的框，改成 static 才會對齊這一層。 */}
       <div className="absolute inset-0 [&_*:has([data-hero-panel])]:!static">
