@@ -13,6 +13,7 @@ import {
   getSiteOrigin,
   INSTAGRAM_URL,
   listCountryCodes,
+  STORE_ALTERNATE_NAME,
   STORE_NAME,
 } from "@lib/util/site"
 import { getPageUrl } from "@lib/util/canonical"
@@ -60,6 +61,7 @@ export default async function Home(props: {
       "@context": "https://schema.org",
       "@type": "Organization",
       name: STORE_NAME,
+      alternateName: STORE_ALTERNATE_NAME,
       url: origin,
       sameAs: [INSTAGRAM_URL],
       ...(returnPolicies.length
@@ -70,6 +72,7 @@ export default async function Home(props: {
       "@context": "https://schema.org",
       "@type": "WebSite",
       name: STORE_NAME,
+      alternateName: STORE_ALTERNATE_NAME,
       url: homeUrl,
       potentialAction: {
         "@type": "SearchAction",

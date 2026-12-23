@@ -4,6 +4,9 @@ import { getConfiguredBaseURL } from "@lib/util/env"
 
 export const STORE_NAME = "Neverland"
 
+/** IG 和蝦皮用的名稱。只放在給 Google 的品牌資料（alternateName），頁面上不顯示。 */
+export const STORE_ALTERNATE_NAME = "Neverland Studio"
+
 /** 官方 IG。頁面連結和給 Google 的品牌資料（sameAs）都用這裡，換帳號只改這一處。 */
 export const INSTAGRAM_HANDLE = "neverland.studio_"
 export const INSTAGRAM_URL = `https://www.instagram.com/${INSTAGRAM_HANDLE}/`
