@@ -9,7 +9,12 @@ import {
 } from "@lib/puck/config"
 import { listRegions } from "@lib/data/regions"
 import { toJsonLd } from "@lib/util/product-structured-data"
-import { getSiteOrigin, listCountryCodes, STORE_NAME } from "@lib/util/site"
+import {
+  getSiteOrigin,
+  INSTAGRAM_URL,
+  listCountryCodes,
+  STORE_NAME,
+} from "@lib/util/site"
 import { getPageUrl } from "@lib/util/canonical"
 import { buildRegionsReturnPolicies } from "@lib/util/store-policies"
 import { getPlasmicLayout } from "@lib/plasmic/get-plasmic-layout"
@@ -56,6 +61,7 @@ export default async function Home(props: {
       "@type": "Organization",
       name: STORE_NAME,
       url: origin,
+      sameAs: [INSTAGRAM_URL],
       ...(returnPolicies.length
         ? { hasMerchantReturnPolicy: returnPolicies }
         : {}),

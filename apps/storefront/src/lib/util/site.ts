@@ -4,6 +4,10 @@ import { getConfiguredBaseURL } from "@lib/util/env"
 
 export const STORE_NAME = "Neverland"
 
+/** 官方 IG。頁面連結和給 Google 的品牌資料（sameAs）都用這裡，換帳號只改這一處。 */
+export const INSTAGRAM_HANDLE = "neverland.studio_"
+export const INSTAGRAM_URL = `https://www.instagram.com/${INSTAGRAM_HANDLE}/`
+
 export const DEFAULT_COUNTRY_CODE = (
   process.env.NEXT_PUBLIC_DEFAULT_REGION || "dk"
 ).toLowerCase()

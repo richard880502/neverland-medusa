@@ -1,5 +1,6 @@
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
 import { mediaUrl } from "@lib/util/media-url"
+import { INSTAGRAM_URL } from "@lib/util/site"
 
 // Matches neverland-shop.com's real 3-column footer (About / Customer
 // Service / Contact Us) - no dynamic category/collection nav, same as the
@@ -57,7 +58,7 @@ export default function Footer() {
           <h3 style={headingStyle}>About</h3>
           <div style={columnStyle}>
             <a
-              href="https://www.instagram.com/neverland.studio_/"
+              href={INSTAGRAM_URL}
               target="_blank"
               rel="noreferrer"
               className={linkClassName}

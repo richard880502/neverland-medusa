@@ -1,4 +1,5 @@
 import { createPageMetadata } from "@lib/util/canonical"
+import { INSTAGRAM_HANDLE, INSTAGRAM_URL } from "@lib/util/site"
 
 import { PolicyPage } from "@modules/policies/templates"
 
@@ -51,8 +52,8 @@ export default function ReturnsPage() {
           neverland1332@gmail.com
         </a>
         {" 或 "}
-        <a className="underline" href="https://www.instagram.com/neverland.studio_/">
-          Instagram @neverland.studio_
+        <a className="underline" href={INSTAGRAM_URL}>
+          Instagram @{INSTAGRAM_HANDLE}
         </a>
         。
       </p>
