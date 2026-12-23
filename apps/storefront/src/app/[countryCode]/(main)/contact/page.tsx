@@ -1,5 +1,5 @@
 import { createPageMetadata } from "@lib/util/canonical"
-import { STORE_NAME } from "@lib/util/site"
+import { INSTAGRAM_HANDLE, INSTAGRAM_URL, STORE_NAME } from "@lib/util/site"
 import { PolicyPage } from "@modules/policies/templates"
 
 export const dynamic = "force-static"
@@ -30,12 +30,12 @@ export default function ContactPage() {
         <li>客服時間：週一至週六 10:00–18:00</li>
         <li>
           <a
-            href="https://www.instagram.com/neverland.studio_"
+            href={INSTAGRAM_URL}
             target="_blank"
             rel="noreferrer"
-            aria-label="Instagram 私訊：@neverland.studio_"
+            aria-label={`Instagram 私訊：@${INSTAGRAM_HANDLE}`}
           >
-            Instagram 私訊：@neverland.studio_
+            Instagram 私訊：@{INSTAGRAM_HANDLE}
           </a>
         </li>
       </ul>
