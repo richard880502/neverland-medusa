@@ -24,6 +24,15 @@
 - 商品頁外層是 Plasmic，它的樣式是 `white-space: pre-wrap`，會繼承到裡面的內容。直接顯示 HTML 的區塊都要加 `whitespace-normal`，不然標籤之間的換行會各多出一行。
 - 改 `autop.ts` 之後執行 `node apps/storefront/scripts/test-autop.mjs`。
 
+## 只給搜尋用的中文名稱
+
+商品名稱只有英文時，在後台商品的「副標題」（Subtitle）填中文，例如「打摺鉚釘寬版長褲」。
+
+- Google 搜尋結果的標題會是「商品名稱＋副標題」，站內搜尋也找得到副標題。
+- 商品頁、列表、購物車、訂單和分享連結的預覽都只顯示商品名稱。Google 購物的名稱也維持商品名稱，因為要和商品頁一致。
+- 副標題只寫這件商品是什麼，不要堆關鍵字，也不要寫價格或活動。
+- 規則在 `product-text.ts` 的 `productSearchTitle`。不要用看不見的文字把中文藏在頁面裡，Google 會當成作弊。
+
 ## 給 Google 的說明、顏色、圖案、材質
 
 Google 商品清單（`/feeds/google-merchant.xml`）、搜尋結果的頁面說明、結構化資料和 markdown 商品頁，都用 `apps/storefront/src/lib/util/product-text.ts` 整理出來的文字。

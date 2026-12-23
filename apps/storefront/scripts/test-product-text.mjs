@@ -1,6 +1,6 @@
 // Run: node apps/storefront/scripts/test-product-text.mjs
 import assert from "node:assert/strict"
-import { productAttribute, productSearchText } from "../src/lib/util/product-text.ts"
+import { productAttribute, productSearchText, productSearchTitle } from "../src/lib/util/product-text.ts"
 
 const t = (name, actual, expected) => {
   assert.equal(actual, expected, name)
@@ -14,6 +14,19 @@ const html = (description_html, more = {}) => ({
 })
 const text = (...args) => productSearchText(html(...args))
 const attr = (line, kind) => productAttribute(html(`<p>${line}</p>`), kind)
+
+t(
+  "搜尋標題接上副標題",
+  productSearchTitle({ title: "《NEVERLAND 》Pleated Pants ", subtitle: " 打摺鉚釘寬版長褲 " }),
+  "《NEVERLAND 》Pleated Pants 打摺鉚釘寬版長褲"
+)
+t("沒有副標題時只用商品名稱", productSearchTitle({ title: "Apple Tee", subtitle: null }), "Apple Tee")
+t("副標題只有空白時不加", productSearchTitle({ title: "Apple Tee", subtitle: "  " }), "Apple Tee")
+t(
+  "名稱已經有同樣的中文就不重複",
+  productSearchTitle({ title: "Cloud Angel Tee 雲朵天使上衣", subtitle: "雲朵天使上衣" }),
+  "Cloud Angel Tee 雲朵天使上衣"
+)
 
 t("用編輯器的內容，不用 Description", text("<p>星形刺繡</p>", { description: "舊說明" }), "星形刺繡")
 t("編輯器只有圖片時用 Description", text('<p><img src="a.jpg"></p>', { description: "純文字說明" }), "純文字說明")
