@@ -5,6 +5,7 @@
 
 export type ProductText = {
   title: string
+  subtitle?: string | null
   description?: string | null
   metadata?: Record<string, unknown> | null
 }
@@ -75,6 +76,16 @@ const contentLines = (product: ProductText) => {
 const truncate = (text: string, max: number) => {
   const chars = Array.from(text)
   return chars.length > max ? `${chars.slice(0, max - 1).join("").trimEnd()}…` : text
+}
+
+/**
+ * 搜尋結果用的標題：商品名稱後面接後台「副標題」的中文。
+ * 頁面、購物車和訂單只顯示商品名稱，不要拿這個去顯示。
+ */
+export function productSearchTitle(product: ProductText): string {
+  const title = product.title.trim()
+  const subtitle = product.subtitle?.trim()
+  return subtitle && !title.includes(subtitle) ? `${title} ${subtitle}` : title
 }
 
 /** 給搜尋引擎的說明；沒有內容時用商品名稱 */

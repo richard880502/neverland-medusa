@@ -11,7 +11,7 @@ import {
   getPricedVariants,
   toJsonLd,
 } from "@lib/util/product-structured-data"
-import { productSearchText } from "@lib/util/product-text"
+import { productSearchText, productSearchTitle } from "@lib/util/product-text"
 import { getSiteOrigin, listCountryCodes, STORE_NAME } from "@lib/util/site"
 import { getPageUrl } from "@lib/util/canonical"
 import TrackViewItem from "@modules/tracking/components/track-view-item"
@@ -53,7 +53,7 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
   const description = productSearchText(product, 160)
 
   return {
-    title: `${product.title} | ${STORE_NAME}`,
+    title: `${productSearchTitle(product)} | ${STORE_NAME}`,
     description,
     alternates: {
       canonical: productUrl,
