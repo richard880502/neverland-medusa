@@ -1,6 +1,10 @@
 import { sdk } from "@lib/config"
 import { listRegions } from "@lib/data/regions"
-import { getSiteOrigin, listCountryCodes } from "@lib/util/site"
+import {
+  getHomePageUrl,
+  getSiteOrigin,
+  listCountryCodes,
+} from "@lib/util/site"
 import type { MetadataRoute } from "next"
 
 // 每次請求時才產生，不在 next build 時預先產生：建置當下後端常常也在重新部署
@@ -8,8 +12,8 @@ import type { MetadataRoute } from "next"
 // 讓整個前台建置失敗。
 export const dynamic = "force-dynamic"
 
+// 首頁另外處理（預設國家的首頁是根網址，見 getHomePageUrl）
 const STATIC_PATHS = [
-  "",
   "/store",
   "/shipping",
   "/returns",
@@ -68,6 +72,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   return listCountryCodes(regions).flatMap((countryCode) => {
     const base = `${origin}/${countryCode}`
     return [
+      { url: getHomePageUrl(origin, countryCode, regions) },
       ...STATIC_PATHS.map((path) => ({ url: `${base}${path}` })),
       ...toEntries(base, "products", products),
       ...toEntries(base, "categories", categories),

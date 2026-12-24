@@ -56,3 +56,18 @@ export const getDefaultCountryCode = (
   const codes = listCountryCodes(regions)
   return codes.includes(DEFAULT_COUNTRY_CODE) ? DEFAULT_COUNTRY_CODE : codes[0]
 }
+
+/**
+ * 首頁的標準網址。預設國家的首頁用根網址（例如 https://neverland-shop.com）：
+ * 根網址會直接顯示預設國家的首頁（見 middleware），Google 也選根網址當標準，
+ * 所以 canonical、sitemap、結構化資料都跟著用根網址，不要再宣告 /tw。
+ * 其他國家的首頁照舊用 /國碼。
+ */
+export const getHomePageUrl = (
+  origin: string,
+  countryCode: string,
+  regions: { countries?: { iso_2?: string | null }[] | null }[]
+) => {
+  const code = countryCode.toLowerCase()
+  return code === getDefaultCountryCode(regions) ? origin : `${origin}/${code}`
+}
