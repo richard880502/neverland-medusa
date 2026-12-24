@@ -206,6 +206,16 @@ Medusa 升級時照以下步驟手動做：
 **2.24 的這一步正式站已於 2026-12-22 做完。** 只有 `required_quantity` 從 `integer` 變成 `numeric`，資料沒有變。
 執行前的備份在主機 `/root/backups/before-links-20261222-1002/`（先還原到隔離的資料庫演練過）。
 
+## 新增 migration 時
+
+**migration 檔只能匯出 migration 類別一個東西。** Medusa 載入時拿的是檔案的「第一個匯出」，多匯出一個常數，
+正式環境建置後就可能拿錯，啟動時報 `MigrationClass is not a constructor`，API 整個起不來（2026-12-24 發生過，
+退回上一版後恢復）。測試環境的匯出順序不同，一般測試抓不到，所以有 `src/lib/__tests__/migration-files.unit.spec.ts`
+專門檢查。
+
+想在本機用正式站的方式跑一次：`npx medusa build` 後，到 `apps/backend/.medusa/server` 對一個拋棄式資料庫執行
+`npx medusa db:migrate --execute-safe-links`。
+
 ## 升級 Medusa 版本（改版號與鎖定檔）
 
 **不要只改 `package.json` 再跑 `npm install`。** `@medusajs` 套件之間用完全相同的版本互相宣告 peer dependency，npm 會把新版裝進 `apps/backend/node_modules`，後台介面就找不到 `@medusajs/types`、`medusa build` 失敗；`npm dedupe` 會順便動到幾十個無關的套件（2026-12-19 升 2.24.1 時兩種都踩過）。

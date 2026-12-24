@@ -9,9 +9,13 @@ import { Migration } from "@medusajs/framework/mikro-orm/migrations";
  * 下一輪補上。可以重複執行。
  *
  * 代碼清單要跟 status-table.ts 裡有 stage 的代碼一致
- * （__tests__/status-semantics.unit.spec.ts 會檢查）。
+ * （__tests__/migrations.unit.spec.ts 會檢查產生的 SQL）。
+ *
+ * 這個檔案只能匯出 migration 類別一個東西：Medusa 載入 migration 時拿的是
+ * 「第一個匯出」，多匯出一個常數，正式環境就會因為拿錯東西而整個起不來
+ * （2026-12-24 發生過）。
  */
-export const STAGE_BACKFILL: Array<{
+const STAGE_BACKFILL: Array<{
   subType: string
   stage: string
   codes: string[]
