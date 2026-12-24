@@ -52,6 +52,11 @@ module.exports = {
         rounded: "8px",
         large: "16px",
         circle: "9999px",
+        // 選單列浮動視窗（會員、購物車、下拉選單）共用的圓角；陰影在 boxShadow.popover
+        popover: "16px",
+      },
+      boxShadow: {
+        popover: "0 12px 40px rgba(0,0,0,0.18)",
       },
       maxWidth: {
         "8xl": "100rem",
