@@ -66,13 +66,14 @@ describe("fulfillmentsToShip", () => {
     ])
   })
 
-  it("已經手動標記寄出或已取消的不動", () => {
+  it("已經手動標記寄出、直接標記送達、或已取消的不動", () => {
     expect(
       fulfillmentsToShip(
         order({
           fulfillments: [
             fulfillment({ id: "ful_1", shipped_at: "2026-12-20T00:00:00Z" }),
             fulfillment({ id: "ful_2", canceled_at: "2026-12-20T00:00:00Z" }),
+            fulfillment({ id: "ful_3", delivered_at: "2026-12-21T00:00:00Z" }),
           ],
         })
       )

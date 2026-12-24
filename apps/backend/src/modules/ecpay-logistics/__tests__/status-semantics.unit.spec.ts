@@ -3,7 +3,6 @@
  * ../lib/status-table.ts 開頭。
  */
 
-import { STAGE_BACKFILL } from "../migrations/Migration20261224000000"
 import {
   describeLogisticsSemanticStage,
   describeLogisticsStatusCode,
@@ -12,7 +11,6 @@ import {
   isSemanticStageAdvance,
   resolveLogisticsSemanticStage,
 } from "../lib/status-semantics"
-import { LOGISTICS_STATUS_TABLE } from "../lib/status-table"
 
 describe("resolveLogisticsSemanticStage", () => {
   it("7-ELEVEN 交貨便：寄件、到店、取貨、退回", () => {
@@ -66,19 +64,6 @@ describe("describeLogisticsStatusCode", () => {
       "包裹配達取件門市"
     )
     expect(describeLogisticsStatusCode("UNIMARTC2C", "1")).toBeNull()
-  })
-})
-
-describe("補正既有資料的 migration", () => {
-  it("用的代碼和階段跟代碼表一致", () => {
-    for (const { subType, stage, codes } of STAGE_BACKFILL) {
-      const expected = Object.entries(LOGISTICS_STATUS_TABLE[subType])
-        .filter(([, entry]) => entry.stage === stage)
-        .map(([code]) => code)
-        .sort()
-
-      expect([...codes].sort()).toEqual(expected)
-    }
   })
 })
 

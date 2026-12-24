@@ -44,12 +44,15 @@ export function itemsLeftToFulfill(order: OrderForAlignment): ItemQuantity[] {
 const activeFulfillments = (order: OrderForAlignment) =>
   order.fulfillments.filter((fulfillment) => !fulfillment.canceled_at)
 
-/** 已建立、還沒標記寄出的出貨，連同裡面的商品 */
+/**
+ * 已建立、還沒標記寄出的出貨，連同裡面的商品。店家直接標記「已送達」的出貨
+ * 沒有寄出時間，但已經走完了，不再補標寄出。
+ */
 export function fulfillmentsToShip(
   order: OrderForAlignment
 ): Array<{ id: string; items: ItemQuantity[] }> {
   return activeFulfillments(order)
-    .filter((fulfillment) => !fulfillment.shipped_at)
+    .filter((fulfillment) => !fulfillment.shipped_at && !fulfillment.delivered_at)
     .map((fulfillment) => ({
       id: fulfillment.id,
       items: fulfillment.items
