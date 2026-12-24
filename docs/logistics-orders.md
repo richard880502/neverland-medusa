@@ -46,3 +46,55 @@
 
 在測試站的 API 容器擋掉 `logistics-stage.ecpay.com.tw`，下一張貨到付款＋超商取貨的訂單，訂單頁
 應顯示「還沒建成」；解除後，下一輪排程會補建。
+
+## 寄出之後：貨態與 Medusa 出貨狀態
+
+物流單建好之後，系統會自己追蹤綠界的貨態，並讓 Medusa 訂單的出貨狀態跟上。只有「有綠界物流單」
+的訂單會這樣；宅配、或物流單還沒建成的訂單，照 Medusa 原本的方式由店家在後台操作。
+
+### 貨態從哪裡來
+
+| 管道 | 程式 |
+|---|---|
+| 綠界主動通知 | `src/api/ecpay/logistics/notify/route.ts` |
+| 每 6 小時主動查詢還沒結束的物流單（建立 14 天內） | `src/jobs/recheck-stale-logistics-orders.ts` |
+| 後台訂單頁「重新查詢狀態」按鈕 | `src/api/admin/ecpay-logistics/orders/query/route.ts` |
+
+三條路最後都進 `src/workflows/ecpay-logistics/record-status-notification.ts`。
+
+### 代碼怎麼解讀
+
+代碼對照只有一份：`src/modules/ecpay-logistics/lib/status-table.ts`，內容照綠界官方的
+「物流貨態代碼表」（檔案開頭有來源與取得日期）。代碼的意思每家超商不同，所以要連同物流子類型
+一起查；目前只收 7-ELEVEN 交貨便和全家店到店。
+
+| 階段 | 意思 | 7-ELEVEN | 全家 |
+|---|---|---|---|
+| `shipped` | 賣家已把包裹交給超商 | 2068、2030、2041 | 3032、3024 |
+| `arrived` | 到了取件門市 | 2073、2098 | 3018、3029 |
+| `picked_up` | 客人已取貨 | 2067 | 3022 |
+| `delivery_failed` | 客人沒取，包裹退回 | 2074、2076 等 | 3020、3025 等 |
+
+其他代碼（處理中、門市關轉、包裹異常…）只記錄，不改變階段。
+
+綠界改了代碼表時：下載新的官方檔，整份重新產生 `status-table.ts`，不要只改一行。
+
+### Medusa 出貨狀態怎麼跟上
+
+`src/workflows/ecpay-logistics/sync-order-fulfillment.ts`：
+
+| 綠界階段 | Medusa 訂單 |
+|---|---|
+| `shipped`、`arrived` | 建立出貨、標記已寄出（追蹤號碼填寄貨編號） |
+| `picked_up` | 再標記已送達 |
+| `delivery_failed` | 不動，由店家處理退回的包裹 |
+
+- 只補還沒做的步驟。店家已經手動建立出貨或標記寄出的，不會重做；所以手動和自動可以混用，
+  後台的按鈕都照常可用。
+- 出貨通知信只寄一封：店家手動標記寄出時由 Medusa 的出貨事件寄；系統自動標記時由這裡寄。
+  事後才補齊的（綠界已經顯示取貨）不寄。
+- 同步失敗（例如庫存保留不見了）不影響貨態的記錄，後台鈴鐺提醒一次，排程每 6 小時再試。
+- 只用 Medusa 公開的三個 workflow（建立出貨、標記寄出、標記送達），和後台按鈕走同一條路。
+  升級 Medusa 後跑 `integration-tests/http/logistics-fulfillment-sync.spec.ts` 確認。
+
+客人看到的進度條用的是同一個階段，見 `docs/order-status.md`。

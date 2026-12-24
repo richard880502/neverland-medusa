@@ -14,11 +14,13 @@ import {
 } from "../../modules/ecpay-logistics/lib/status"
 import type { StatusNotificationLike } from "../../modules/ecpay-logistics/lib/status"
 import {
+  describeLogisticsStatusCode,
   isSemanticStageAdvance,
   resolveLogisticsSemanticStage,
 } from "../../modules/ecpay-logistics/lib/status-semantics"
+import type { LogisticsSemanticStage } from "../../modules/ecpay-logistics/lib/status-semantics"
 import type EcpayLogisticsModuleService from "../../modules/ecpay-logistics/service"
-import { sendCvsArrivedEmailWorkflow } from "./send-cvs-arrived-email"
+import { syncOrderFulfillmentWorkflow } from "./sync-order-fulfillment"
 
 export interface RecordStatusNotificationInput {
   merchantTradeNo: string
@@ -56,9 +58,8 @@ export interface RecordStatusNotificationResult {
  * 不能只用狀態碼判重：7-ELEVEN C2C 二次進店會重新發送狀態通知，同一個代碼會在
  * 不同時間合法地出現第二次，那是兩個真實事件。
  *
- * 這裡**不解讀狀態碼的語意**，只原樣保存。原因見
- * modules/ecpay-logistics/lib/status.ts 開頭（官方文件對 2067 的說法自相矛盾，
- * 需先向綠界確認）。
+ * 記錄之後，代碼認得的話會更新物流單的階段（lib/status-semantics.ts），再讓 Medusa
+ * 訂單的出貨狀態跟上（sync-order-fulfillment.ts）。
  */
 const recordStatusNotificationStep = createStep(
   "record-status-notification",
@@ -143,10 +144,14 @@ const recordStatusNotificationStep = createStep(
       incoming
     )
 
+    const subType = order.logistics_sub_type as string | null
+
     if (advanced) {
       await service.setCurrentStatus(order.id as string, {
         rtnCode: input.rtnCode,
-        rtnMsg: input.rtnMsg,
+        // 主動查詢的回應沒有說明文字，用官方代碼表補上，後台才看得到狀態
+        rtnMsg:
+          input.rtnMsg ?? describeLogisticsStatusCode(subType, input.rtnCode),
         updateStatusDate: input.updateStatusDate,
         allPayLogisticsId: input.allPayLogisticsId,
         cvsPaymentNo: input.cvsPaymentNo,
@@ -154,46 +159,19 @@ const recordStatusNotificationStep = createStep(
       })
     }
 
-    // 語意狀態解讀——見 lib/status-semantics.ts 開頭記錄的已知風險
-    // （使用者已知情並明確要求建置）。獨立於上面的 `advanced`（那是
-    // 「原始代碼要不要覆寫成目前狀態」的時間序判斷），這裡是「語意上
-    // 算不算往前推進」，兩者判斷依據不同，刻意分開。
-    const semanticStage = resolveLogisticsSemanticStage(input.rtnCode)
+    // 階段和上面的 `advanced` 分開判斷：`advanced` 只看時間先後，階段看的是
+    // 這個代碼代表進度走到哪。認不得的代碼不改階段。
+    const stage = resolveLogisticsSemanticStage(subType, input.rtnCode)
+    const currentStage =
+      (order.semantic_stage as LogisticsSemanticStage | null) ?? null
 
-    if (semanticStage) {
-      const currentStage =
-        (order.semantic_stage as
-          | "arrived"
-          | "picked_up"
-          | "delivery_failed"
-          | null) ?? null
+    if (stage && isSemanticStageAdvance(currentStage, stage)) {
+      await service.setSemanticStage(order.id as string, stage)
 
-      if (isSemanticStageAdvance(currentStage, semanticStage)) {
-        await service.setSemanticStage(order.id as string, semanticStage)
-
-        const alreadyNotified = Boolean(order.shipped_email_sent_at)
-        const orderId = order.order_id as string | null
-
-        if (semanticStage === "arrived" && !alreadyNotified && orderId) {
-          try {
-            await sendCvsArrivedEmailWorkflow(container).run({
-              input: {
-                orderId,
-                cvsPaymentNo:
-                  input.cvsPaymentNo ?? (order.cvs_payment_no as string | null),
-              },
-            })
-            await service.markShippedEmailSent(order.id as string, new Date())
-          } catch (error) {
-            // 通知信寄失敗不該讓狀態通知本身回報失敗——物流狀態已經記錄
-            // 成功了，這裡只記 log，跟這個專案其他通知信失敗處理方式一致。
-            logger.error(
-              `[ecpay-logistics] 已到店出貨通知信寄送失敗（物流單 ${order.id}｜訂單 ${orderId}）：` +
-                `${error instanceof Error ? error.message : String(error)}`
-            )
-          }
-        }
-      }
+      // 失敗不會丟出來（裡面自己記錄並提醒），貨態的記錄不受影響
+      await syncOrderFulfillmentWorkflow(container).run({
+        input: { logisticsOrderId: order.id as string },
+      })
     }
 
     logger.info(

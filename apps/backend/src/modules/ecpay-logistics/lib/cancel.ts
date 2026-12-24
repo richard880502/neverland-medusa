@@ -50,12 +50,12 @@ export function checkCancelEligibility(
     }
   }
 
-  // semantic_stage 有值代表貨已經到店／被取走／已退回（見 status-semantics.ts），
+  // semantic_stage 有值代表包裹已經交給超商、到店、被取走或已退回（見 status-semantics.ts），
   // 這時候取消只會讓我們的紀錄跟實際狀況脫節。
   if (order.semantic_stage) {
     return {
       ok: false,
-      reason: "包裹已經到店、被取走或已退回，不能取消物流單。",
+      reason: "包裹已經交給超商（或已到店、被取走、退回），不能取消物流單。",
     }
   }
 

@@ -1,6 +1,6 @@
 /**
  * 超商物流單：沒建成會補建，而且不管怎麼重試、重複觸發，綠界那邊都只有一張。
- * fakeEcpay 照 2026-12-16 在綠界測試站實測到的行為回應。
+ * fakeEcpay（helpers/fake-ecpay-logistics.ts）照 2026-12-16 在綠界測試站實測到的行為回應。
  */
 
 import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils"
@@ -12,7 +12,8 @@ import type EcpayLogisticsModuleService from "../../src/modules/ecpay-logistics/
 import { calculateCheckMacValue } from "../../src/modules/ecpay-payment/lib/checkmacvalue"
 import retryLogisticsOrdersJob from "../../src/jobs/retry-logistics-orders"
 import { createLogisticsForOrderWorkflow } from "../../src/workflows/ecpay-logistics/create-logistics-for-order"
-import { TEST_ENV, outgoingRequests, stubOutgoing } from "../helpers/env"
+import { TEST_ENV, outgoingRequests } from "../helpers/env"
+import { fakeEcpay } from "../helpers/fake-ecpay-logistics"
 import { listOrders } from "../helpers/place-order"
 import {
   completeCart,
@@ -27,81 +28,6 @@ import {
   type Headers,
   type StoreFixture,
 } from "../helpers/store"
-
-type Mode =
-  | "ok"
-  /** 連不上 */
-  | "down"
-  /** 綠界建好了，但回覆沒送到我們這裡 */
-  | "reply_lost"
-  | "store_closed"
-  | "rate_limited"
-
-const withCmv = (params: Record<string, string>) =>
-  new URLSearchParams({
-    ...params,
-    CheckMacValue: calculateCheckMacValue(
-      params,
-      TEST_ENV.ECPAY_LOGISTICS_HASH_KEY,
-      TEST_ENV.ECPAY_LOGISTICS_HASH_IV,
-      "MD5"
-    ),
-  }).toString()
-
-function fakeEcpay() {
-  const shipments = new Map<string, URLSearchParams>()
-  const state = { mode: "ok" as Mode, queryDown: false }
-
-  stubOutgoing((request) => {
-    if (!request.url.includes("logistics-stage.ecpay.com.tw")) {
-      return undefined
-    }
-    const params = new URLSearchParams(request.body)
-    const tradeNo = params.get("MerchantTradeNo") ?? ""
-
-    if (request.url.includes("QueryLogisticsTradeInfo")) {
-      if (state.queryDown) return undefined
-      if (!shipments.has(tradeNo)) {
-        return new Response("0|找不到訂單", { status: 500 })
-      }
-      return new Response(
-        withCmv({
-          MerchantTradeNo: tradeNo,
-          AllPayLogisticsID: "1718546",
-          CVSPaymentNo: "F0012345",
-          CVSValidationNo: "6789",
-          LogisticsStatus: "300",
-          LogisticsType: "CVS_UNIMARTC2C",
-        })
-      )
-    }
-
-    if (state.mode === "down") return undefined
-    if (state.mode === "rate_limited") return new Response("", { status: 403 })
-    if (shipments.has(tradeNo)) {
-      return new Response("0|廠商訂單編號重覆，請重新設定")
-    }
-    if (state.mode === "store_closed") {
-      return new Response("0|門市不存在，請重新選擇取貨門市")
-    }
-
-    shipments.set(tradeNo, params)
-    if (state.mode === "reply_lost") return undefined
-
-    return new Response(
-      `1|${withCmv({
-        MerchantTradeNo: tradeNo,
-        AllPayLogisticsID: "1718546",
-        CVSPaymentNo: "F0012345",
-        CVSValidationNo: "6789",
-        RtnCode: "300",
-        RtnMsg: "訂單處理中",
-      })}`
-    )
-  })
-
-  return { shipments, state }
-}
 
 httpSuite(({ api, getContainer }) => {
   let fixture: StoreFixture

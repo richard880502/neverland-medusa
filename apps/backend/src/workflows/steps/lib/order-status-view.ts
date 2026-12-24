@@ -14,6 +14,7 @@ import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 
 import { ECPAY_LOGISTICS } from "../../../modules/ecpay-logistics"
 import { describeLogisticsSemanticStage } from "../../../modules/ecpay-logistics/lib/status-semantics"
+import type { LogisticsSemanticStage } from "../../../modules/ecpay-logistics/lib/status-semantics"
 import type EcpayLogisticsModuleService from "../../../modules/ecpay-logistics/service"
 
 export type OrderStatusItem = {
@@ -35,7 +36,7 @@ export type OrderStatusResult = {
   shipping_method: string | null
   items: OrderStatusItem[]
   /**
-   * 超商取貨的語意物流狀態中文說明（例如「已到店（已出貨）」），沒有
+   * 超商取貨的語意物流狀態中文說明（例如「已到店，可取貨」），沒有
    * 對應的物流單（例如走宅配）就是 null。見本檔案開頭 2026-09-11 的說明。
    */
   logistics_status: string | null
@@ -103,7 +104,7 @@ export type OrderStatusProgress = {
 export type LogisticsOrderCandidate = {
   /** 這張物流單屬於哪一筆訂單；一次查多筆訂單時用它分組 */
   order_id?: string | null
-  semantic_stage: "arrived" | "picked_up" | "delivery_failed" | null
+  semantic_stage: LogisticsSemanticStage | null
   last_status_at: string | null
   // 選填：既有的 deriveProgress() 單元測試(見 __tests__/lookup-order-status-
   // progress.unit.spec.ts)只建構了 semantic_stage／last_status_at 兩個
@@ -135,7 +136,7 @@ export function formatLogisticsNumber(
   return cvsValidationNo ? `${cvsPaymentNo}${cvsValidationNo}` : cvsPaymentNo
 }
 
-const CVS_STAGE_LABELS = ["下達訂單", "正在處理", "備妥待取", "已取貨"]
+const CVS_STAGE_LABELS = ["下達訂單", "正在處理", "已寄出", "備妥待取", "已取貨"]
 const HOME_STAGE_LABELS = ["下達訂單", "正在處理", "已出貨", "已送達"]
 
 /**
@@ -173,13 +174,22 @@ export function deriveProgress(
     if (logisticsOrder.semantic_stage === "picked_up") {
       return {
         stage_labels: stageLabels,
-        active_index: 3,
+        active_index: 4,
         is_failed: false,
         failed_label: null,
         updated_at: logisticsOrder.last_status_at,
       }
     }
     if (logisticsOrder.semantic_stage === "arrived") {
+      return {
+        stage_labels: stageLabels,
+        active_index: 3,
+        is_failed: false,
+        failed_label: null,
+        updated_at: logisticsOrder.last_status_at,
+      }
+    }
+    if (logisticsOrder.semantic_stage === "shipped") {
       return {
         stage_labels: stageLabels,
         active_index: 2,
