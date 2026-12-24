@@ -10,13 +10,13 @@ import {
 import { listRegions } from "@lib/data/regions"
 import { toJsonLd } from "@lib/util/product-structured-data"
 import {
+  getHomePageUrl,
   getSiteOrigin,
   INSTAGRAM_URL,
   listCountryCodes,
   STORE_ALTERNATE_NAME,
   STORE_NAME,
 } from "@lib/util/site"
-import { getPageUrl } from "@lib/util/canonical"
 import { buildRegionsReturnPolicies } from "@lib/util/store-policies"
 import { getPlasmicLayout } from "@lib/plasmic/get-plasmic-layout"
 import PlasmicClientRoot from "../../../components/plasmic/PlasmicClientRoot"
@@ -34,12 +34,12 @@ export async function generateMetadata(props: {
     title: STORE_NAME,
     description: "Neverland",
     alternates: {
-      canonical: await getPageUrl(countryCode),
+      canonical: getHomePageUrl(origin, countryCode, regions),
       languages: {
         ...Object.fromEntries(
           listCountryCodes(regions).map((code) => [
             `en-${code.toUpperCase()}`,
-            `${origin}/${code}`,
+            getHomePageUrl(origin, code, regions),
           ])
         ),
         "x-default": origin,
@@ -54,7 +54,8 @@ export default async function Home(props: {
   const { countryCode } = await props.params
 
   const [origin, regions] = await Promise.all([getSiteOrigin(), listRegions()])
-  const homeUrl = `${origin}/${countryCode}`
+  const homeUrl = getHomePageUrl(origin, countryCode, regions)
+  const countryUrl = `${origin}/${countryCode}`
   const returnPolicies = buildRegionsReturnPolicies(regions)
   const structuredData = [
     {
@@ -78,7 +79,7 @@ export default async function Home(props: {
         "@type": "SearchAction",
         target: {
           "@type": "EntryPoint",
-          urlTemplate: `${homeUrl}/search?q={search_term_string}`,
+          urlTemplate: `${countryUrl}/search?q={search_term_string}`,
         },
         "query-input": "required name=search_term_string",
       },
