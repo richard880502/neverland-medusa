@@ -7,7 +7,7 @@ type OrderProgressProps = {
 }
 
 /**
- * 訂單進度：四個階段的進度條；訂單取消或逾期退回時改顯示一句說明。
+ * 訂單進度：依後端給的階段畫進度條；訂單取消或逾期退回時改顯示一句說明。
  * 階段名稱與目前進度都由後端算好（見 docs/order-status.md），這裡只負責畫。
  */
 const OrderProgress = ({ progress }: OrderProgressProps) => {

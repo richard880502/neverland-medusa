@@ -71,8 +71,8 @@ describe("buildOrderStatusResult", () => {
 
     expect(result.pickup_store_name).toBe("測試門市")
     expect(result.logistics_number).toBe("D88398676712")
-    expect(result.logistics_status).toBe("已到店（已出貨）")
-    expect(result.progress.active_index).toBe(2)
+    expect(result.logistics_status).toBe("已到店，可取貨")
+    expect(result.progress.active_index).toBe(3)
   })
 
   it("沒有物流單（宅配）時物流欄位都是 null，並使用宅配階段標籤", () => {

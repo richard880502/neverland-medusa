@@ -30,26 +30,35 @@ describe("deriveProgress — 超商取貨（有 ecpay_logistics_order）", () =>
       semantic_stage: null,
       last_status_at: null,
     })
-    expect(result.stage_labels).toEqual(["下達訂單", "正在處理", "備妥待取", "已取貨"])
+    expect(result.stage_labels).toEqual(["下達訂單", "正在處理", "已寄出", "備妥待取", "已取貨"])
     expect(result.active_index).toBe(1)
     expect(result.is_failed).toBe(false)
   })
 
-  it("arrived → 「備妥待取」（index 2）", () => {
+  it("shipped → 「已寄出」（index 2）", () => {
+    const result = deriveProgress(baseOrder(), {
+      semantic_stage: "shipped",
+      last_status_at: "2026/09/10 10:00:00",
+    })
+    expect(result.active_index).toBe(2)
+    expect(result.updated_at).toBe("2026/09/10 10:00:00")
+  })
+
+  it("arrived → 「備妥待取」（index 3）", () => {
     const result = deriveProgress(baseOrder(), {
       semantic_stage: "arrived",
       last_status_at: "2026/09/11 10:00:00",
     })
-    expect(result.active_index).toBe(2)
+    expect(result.active_index).toBe(3)
     expect(result.updated_at).toBe("2026/09/11 10:00:00")
   })
 
-  it("picked_up → 「已取貨」（index 3）", () => {
+  it("picked_up → 「已取貨」（index 4）", () => {
     const result = deriveProgress(baseOrder(), {
       semantic_stage: "picked_up",
       last_status_at: "2026/09/12 09:00:00",
     })
-    expect(result.active_index).toBe(3)
+    expect(result.active_index).toBe(4)
   })
 
   it("delivery_failed → 失敗狀態，不落在線性進度上（index -1）", () => {
@@ -69,7 +78,7 @@ describe("deriveProgress — 超商取貨（有 ecpay_logistics_order）", () =>
     )
     expect(result.active_index).toBe(-1)
     expect(result.failed_label).toBe("訂單已取消")
-    expect(result.stage_labels).toEqual(["下達訂單", "正在處理", "備妥待取", "已取貨"])
+    expect(result.stage_labels).toEqual(["下達訂單", "正在處理", "已寄出", "備妥待取", "已取貨"])
   })
 })
 

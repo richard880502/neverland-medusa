@@ -19,9 +19,9 @@
 
 ## 狀態怎麼算
 
-- 進度條固定四段。超商取貨：下達訂單 → 正在處理 → 備妥待取 → 已取貨。宅配：下達訂單 → 正在處理 → 已出貨 → 已送達。
+- 進度條的階段由後端決定。超商取貨五段：下達訂單 → 正在處理 → 已寄出 → 備妥待取 → 已取貨。宅配四段：下達訂單 → 正在處理 → 已出貨 → 已送達。
 
-- 有綠界超商物流單就是超商取貨，進度看物流單的 `semantic_stage`（到店、已取、逾期退回）；沒有就是宅配，看 Medusa 的出貨紀錄。
+- 有綠界超商物流單就是超商取貨，進度看物流單的 `semantic_stage`（已寄出、到店、已取、逾期退回，對照見 `docs/logistics-orders.md`）；沒有就是宅配，看 Medusa 的出貨紀錄。
 
 - 訂單取消、逾期未取、出貨取消不畫進度條，改顯示一句說明（`failed_label`）。
 
@@ -38,7 +38,7 @@
 | 元件或檔案 | 用途 |
 |---|---|
 | `lib/util/order-status-labels.ts` | 付款狀態、訂單狀態的中文、目前階段的文字與日期格式，全站共用。 |
-| `modules/order/components/order-progress` | 四段進度條（查詢訂單狀態頁、會員訂單詳情共用）。 |
+| `modules/order/components/order-progress` | 進度條，有幾段就畫幾段（查詢訂單狀態頁、會員訂單詳情共用）。 |
 | `modules/order/components/order-status-badge` | 訂單列表、帳號總覽的狀態標籤。 |
 | `modules/order/components/order-status-panel` | 會員訂單詳情最上面的狀態區塊。 |
 | `lib/data/order-status.ts` | 會員頁向後端查狀態；不快取，因為物流通知隨時會改狀態。 |

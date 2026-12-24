@@ -13,11 +13,15 @@
  *
  * ## 為什麼是「還沒到終點狀態」而不是全部
  *
- * `semantic_stage` 是 "picked_up"（已取貨）或 "delivery_failed"（逾期
- * 退回)的，已經是這張物流單的最終結果，不會再變，重查只是浪費一次 API
- * 呼叫（還可能撞到官方 403 限速)。只有 null（還沒解讀出語意狀態,包含
- * 剛建單、還在「處理中」)或 "arrived"（已到店,等客人來取)這兩種還可能
- * 繼續往下走，才值得重查。
+ * 已取貨和退回是這張物流單的最終結果（lib/status-semantics.ts 的
+ * isFinalStage），不會再變，重查只是浪費一次 API 呼叫（還可能撞到官方 403
+ * 限速）。其他階段（還沒認出階段、已寄出、已到店）都還會往下走，才值得重查。
+ *
+ * ## 順便把 Medusa 的出貨狀態對一次
+ *
+ * 查完之後，對同一段時間內的物流單再跑一次
+ * workflows/ecpay-logistics/sync-order-fulfillment.ts。平常貨態一更新就會同步，
+ * 這裡是補救：當時同步失敗的，最慢 6 小時後會補上。已經一致的訂單不會被動到。
  *
  * ## 為什麼只掃最近一段時間內建立的
  *
@@ -38,11 +42,26 @@ import type { Logger, MedusaContainer } from "@medusajs/framework/types"
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 
 import { ECPAY_LOGISTICS } from "../modules/ecpay-logistics"
+import {
+  hasLeftSeller,
+  isFinalStage,
+} from "../modules/ecpay-logistics/lib/status-semantics"
+import type { LogisticsSemanticStage } from "../modules/ecpay-logistics/lib/status-semantics"
 import type EcpayLogisticsModuleService from "../modules/ecpay-logistics/service"
 import { queryLogisticsStatusWorkflow } from "../workflows/ecpay-logistics/query-logistics-status"
+import { syncOrderFulfillmentWorkflow } from "../workflows/ecpay-logistics/sync-order-fulfillment"
 
 const LOOKBACK_DAYS = 14
-const NON_TERMINAL_STAGES: Array<string | null> = [null, "arrived"]
+
+type LogisticsOrderRow = {
+  id: string
+  merchant_trade_no: string
+  all_pay_logistics_id: string | null
+  order_id: string | null
+  semantic_stage: LogisticsSemanticStage | null
+  canceled_at: Date | string | null
+  created_at: Date | string
+}
 
 export default async function recheckStaleLogisticsOrdersJob(
   container: MedusaContainer
@@ -55,29 +74,22 @@ export default async function recheckStaleLogisticsOrdersJob(
   // 不依賴自動產生的 list 方法是否支援 $gte/$in 這類運算子（沒有在這個
   // 模組驗證過)，改成先撈全部、記憶體裡篩選——這個商店的訂單量目前很小，
   // 篩選成本可以忽略，篩選邏輯也因此不用去賭運算子語意猜不猜得對。
-  const allOrders = (await service.listEcpayLogisticsOrders(
-    {}
-  )) as unknown as Array<{
-    id: string
-    merchant_trade_no: string
-    all_pay_logistics_id: string | null
-    semantic_stage: string | null
-    canceled_at: Date | string | null
-    created_at: Date | string
-  }>
+  const listRecent = async () =>
+    (
+      (await service.listEcpayLogisticsOrders(
+        {}
+      )) as unknown as LogisticsOrderRow[]
+    ).filter(
+      (order) =>
+        // 已取消的物流單（見 workflows/ecpay-logistics/cancel-logistics-order.ts）
+        // 狀態不會再變，不用再查。
+        !order.canceled_at &&
+        new Date(order.created_at).getTime() >= cutoff.getTime()
+    )
 
-  const candidates = allOrders.filter((order) => {
-    if (!NON_TERMINAL_STAGES.includes(order.semantic_stage)) {
-      return false
-    }
-    // 已取消的物流單（見 workflows/ecpay-logistics/cancel-logistics-order.ts）
-    // 狀態不會再變，不用再查。
-    if (order.canceled_at) {
-      return false
-    }
-    const createdAt = new Date(order.created_at)
-    return createdAt.getTime() >= cutoff.getTime()
-  })
+  const candidates = (await listRecent()).filter(
+    (order) => !isFinalStage(order.semantic_stage)
+  )
 
   let advancedCount = 0
   let unchangedCount = 0
@@ -117,9 +129,38 @@ export default async function recheckStaleLogisticsOrdersJob(
     }
   }
 
+  // 重新讀一次：上面的查詢可能剛把階段往前推
+  let syncedCount = 0
+  let syncFailedCount = 0
+
+  for (const order of await listRecent()) {
+    if (!order.order_id || !hasLeftSeller(order.semantic_stage)) {
+      continue
+    }
+    try {
+      const { result } = await syncOrderFulfillmentWorkflow(container).run({
+        input: { logisticsOrderId: order.id },
+      })
+      if (result.status === "failed") {
+        syncFailedCount++
+      } else if (result.fulfilled || result.shipped || result.delivered) {
+        syncedCount++
+      }
+    } catch (error) {
+      logger.error(
+        `[ecpay-logistics-recheck] 同步出貨狀態時發生例外：` +
+          `merchant_trade_no=${order.merchant_trade_no}｜錯誤=${
+            error instanceof Error ? error.message : String(error)
+          }`
+      )
+      syncFailedCount++
+    }
+  }
+
   logger.info(
     `[ecpay-logistics-recheck] 本輪執行完畢：候選=${candidates.length}｜` +
-      `狀態有更新=${advancedCount}｜狀態無變化=${unchangedCount}｜查詢失敗=${failedCount}`
+      `狀態有更新=${advancedCount}｜狀態無變化=${unchangedCount}｜查詢失敗=${failedCount}｜` +
+      `補上出貨狀態=${syncedCount}｜出貨狀態同步失敗=${syncFailedCount}`
   )
 }
 

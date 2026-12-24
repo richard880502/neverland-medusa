@@ -6,26 +6,16 @@
  * payload 只有 `{ id, no_notification }`，這裡的 `id` 是 fulfillment id，
  * 不是 order id）。
  *
- * ## 為什麼不是靠綠界物流狀態碼（RtnCode）觸發
+ * ## 超商取貨訂單
  *
- * 這個商店的綠界 C2C 物流（超商取貨）目前是完全獨立的一張表
- * （ecpay_logistics_order），跟 Medusa 核心的 Fulfillment 模組沒有建立
- * 任何連結——建立物流單的 workflow（ecpay-logistics/create-logistics-order.ts）
- * 只呼叫綠界 API 跟寫自己的表，從來不碰 `Modules.FULFILLMENT`。而且
- * ecpay-logistics/lib/status.ts 的檔頭已經記錄過綠界自己的狀態碼文件會
- * 自相矛盾（同一個代碼在不同官方文件裡代表相反的意思），所以那個模組
- * 刻意不對狀態碼做任何語意判斷、不觸發任何後續動作——這裡沿用同一個
- * 判斷，不去猜哪個 RtnCode 代表「已出貨」。
- *
- * 這表示：這封信目前只會在管理員用 Medusa 原生的「Create shipment」
- * 動作（訂單詳情頁，需要先建立 fulfillment）標記出貨時寄出，綠界 C2C
- * 物流單本身狀態更新不會觸發這封信——這是目前這兩套系統沒有打通的已知
- * 限制，不是這裡的判斷失誤。
+ * 綠界回報包裹已交給超商時，系統會自動標記寄出
+ * （workflows/ecpay-logistics/sync-order-fulfillment.ts），那時帶 no_notification，
+ * 不會走到這裡，信由 send-cvs-shipped-email.ts 寄。這封信只在店家自己在後台
+ * 標記寄出時寄出，所以同一張訂單不會收到兩封。
  *
  * ## 追蹤號碼
  *
- * 綠界物流的追蹤號碼（cvs_payment_no）目前也沒有寫回
- * `fulfillment.labels`，多數情況下這裡查到的 labels 會是空的——見
+ * 手動建立出貨時沒填追蹤號碼的話，這裡查到的 labels 會是空的——見
  * emails/order-shipped.tsx 的說明，版面設計成「有才顯示」。
  *
  * fields 選法沿用 send-order-confirmation.ts 同一個地雷、同一個解法：

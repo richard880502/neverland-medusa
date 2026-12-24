@@ -7,8 +7,7 @@ import { sendOrderShippedEmailWorkflow } from "../workflows/send-order-shipped-e
  * shipment」時 emit（見 @medusajs/core-flows 的
  * createOrderShipmentWorkflow）。Payload 只有
  * `{ id, no_notification }`——`id` 是 fulfillment id，不是 order id，
- * 見 send-order-shipped-email.ts 開頭的完整說明（含「為什麼不是靠綠界
- * 物流狀態碼觸發」）。
+ * 見 send-order-shipped-email.ts 開頭的完整說明。
  *
  * `no_notification`：後台「Create shipment」對話框有一個「Send
  * notifications」開關，關掉時這裡會是 `true`——尊重這個選擇，管理員

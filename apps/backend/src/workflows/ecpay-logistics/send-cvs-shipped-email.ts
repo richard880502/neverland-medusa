@@ -1,10 +1,8 @@
 /**
- * 綠界超商取貨物流單第一次進到「已到店」（語意上等同「已出貨」，見
- * modules/ecpay-logistics/lib/status-semantics.ts 的說明）時寄的通知信。
- * 重用 send-order-shipped-email.ts 同一個 "order-shipped" 範本——內容
- * 概念完全一樣（「你的訂單出貨了」），只是這裡從 ecpay_logistics_order
- * 直接用 order_id 查訂單，不像那邊要從 fulfillment_id 反查（這裡的
- * order_id 是物流單自己表上就有的欄位，不需要繞一手）。
+ * 超商取貨訂單的「已出貨」通知信：綠界回報包裹已交給超商、而且出貨是系統自動
+ * 標記的時候寄一次（什麼時候寄由 sync-order-fulfillment.ts 決定，這裡只負責寄）。
+ * 店家手動標記寄出時走的是 send-order-shipped-email.ts，兩封用同一個
+ * "order-shipped" 範本。
  *
  * fields 選法沿用同一個地雷、同一個解法：不要混著點名 items 底下的
  * 個別欄位，一律用 `items.*`。
@@ -21,8 +19,8 @@ type WorkflowInput = {
   cvsPaymentNo?: string | null
 }
 
-export const sendCvsArrivedEmailWorkflow = createWorkflow(
-  "send-cvs-arrived-email",
+export const sendCvsShippedEmailWorkflow = createWorkflow(
+  "send-cvs-shipped-email",
   ({ orderId, cvsPaymentNo }: WorkflowInput) => {
     const { data: orders } = useQueryGraphStep({
       entity: "order",
@@ -43,7 +41,7 @@ export const sendCvsArrivedEmailWorkflow = createWorkflow(
 
       return {
         order,
-        // 重建物流單會有新的寄貨編號，那是另一封信
+        // 重建物流單會有新的寄貨編號，那是另一封信。key 的開頭沿用舊名，改了會讓寄過的訂單再收到一次
         emailKey: `cvs-arrived:${order.id}:${data.cvsPaymentNo ?? ""}`,
         orderCode,
         customerName: customerName || null,
