@@ -15,6 +15,7 @@ import { isEqual } from "lodash"
 import { useParams, usePathname } from "next/navigation"
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react"
 import ProductPrice from "../product-price"
+import { hasVaryingVariantPrices } from "@lib/util/variant-prices"
 import MobileActions from "./mobile-actions"
 import { useRouter } from "next/navigation"
 
@@ -241,7 +242,10 @@ export default function ProductActions({
 
           {isValidVariant && selectedVariant && (
             <div className="mt-4">
-              <ProductPrice product={product} variant={selectedVariant} />
+              {/* 全部規格同價時，標題下面已經有同一個價錢，不再重複 */}
+              {hasVaryingVariantPrices(product) && (
+                <ProductPrice product={product} variant={selectedVariant} />
+              )}
               <p
                 className={`mt-1 text-[13px] ${
                   inStock ? "text-[#333]" : "text-[#c0392b]"
