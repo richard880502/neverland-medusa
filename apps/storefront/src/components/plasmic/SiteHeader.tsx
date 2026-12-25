@@ -169,13 +169,9 @@ const ChevronDown = () => (
   </svg>
 )
 
-const PANEL_STYLE: CSSProperties = {
-  width: 161,
-  background: "#fff",
-  borderTop: "3px solid #e5e5e5",
-  boxShadow: "0 8px 22px rgba(0,0,0,0.08)",
-  zIndex: 50,
-}
+const PANEL_WIDTH = 161
+/** 下拉選單跟上層的間距；用 padding 墊出來，滑鼠經過時選單才不會關掉 */
+const PANEL_GAP = { top: 8, side: 4 }
 
 const ENTRY_STYLE: CSSProperties = {
   padding: "12px 15px",
@@ -199,51 +195,61 @@ function MenuPanel({
   link: (href: string) => string
 }) {
   return (
-    <ul
+    <div
       className={
         level === 0
           ? "absolute hidden group-hover:block group-focus-within:block"
           : "absolute hidden group-hover/sub:block group-focus-within/sub:block"
       }
       style={{
-        ...PANEL_STYLE,
-        top: level === 0 ? "100%" : -3,
+        zIndex: 50,
+        top: level === 0 ? "100%" : 0,
         left: level === 0 ? 0 : "100%",
+        paddingTop: level === 0 ? PANEL_GAP.top : 0,
+        paddingLeft: level === 0 ? 0 : PANEL_GAP.side,
       }}
     >
-      {items.map((item, i) => {
-        const kids = item.children ?? []
-        return (
-          <li
-            key={i}
-            className={kids.length > 0 ? "relative group/sub" : undefined}
-          >
-            <a
-              href={link(item.href)}
-              className="block no-underline hover:bg-[#f7f7f7]"
-              style={{
-                ...ENTRY_STYLE,
-                borderBottom:
-                  i === items.length - 1 ? undefined : "1px solid #f1f1f1",
-              }}
+      {/* 卡片外觀跟會員、購物車視窗共用（tailwind.config.js 的 popover） */}
+      <ul
+        className="rounded-popover bg-white shadow-popover"
+        style={{ width: PANEL_WIDTH }}
+      >
+        {items.map((item, i) => {
+          const kids = item.children ?? []
+          return (
+            <li
+              key={i}
+              className={kids.length > 0 ? "relative group/sub" : undefined}
             >
-              {item.label}
-              {item.sublabel ? (
-                <span
-                  className="block"
-                  style={{ fontSize: 12, color: "#777", marginTop: 8 }}
-                >
-                  {item.sublabel}
-                </span>
+              <a
+                href={link(item.href)}
+                className={`block no-underline hover:bg-[#f7f7f7] ${
+                  i === 0 ? "rounded-t-popover" : ""
+                } ${i === items.length - 1 ? "rounded-b-popover" : ""}`}
+                style={{
+                  ...ENTRY_STYLE,
+                  borderBottom:
+                    i === items.length - 1 ? undefined : "1px solid #f1f1f1",
+                }}
+              >
+                {item.label}
+                {item.sublabel ? (
+                  <span
+                    className="block"
+                    style={{ fontSize: 12, color: "#777", marginTop: 8 }}
+                  >
+                    {item.sublabel}
+                  </span>
+                ) : null}
+              </a>
+              {kids.length > 0 ? (
+                <MenuPanel items={kids} level={level + 1} link={link} />
               ) : null}
-            </a>
-            {kids.length > 0 ? (
-              <MenuPanel items={kids} level={level + 1} link={link} />
-            ) : null}
-          </li>
-        )
-      })}
-    </ul>
+            </li>
+          )
+        })}
+      </ul>
+    </div>
   )
 }
 
@@ -482,7 +488,11 @@ export default function SiteHeader({
               {order.map((icon) => {
                 if (icon === "cart") {
                   return (
-                    <div key="cart" className="flex items-center px-3">
+                    // self-stretch：跟選單列等高，購物車視窗才會跟會員視窗、下拉選單從同一條線往下開
+                    <div
+                      key="cart"
+                      className="flex items-center self-stretch px-3"
+                    >
                       <CartDropdown variant="icon" />
                     </div>
                   )

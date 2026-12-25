@@ -111,7 +111,7 @@ export default function AccountPopover(props: AccountPopoverProps) {
         aria-modal="true"
         aria-label="會員"
         style={{ fontFamily: "Arial, sans-serif" }}
-        className="fixed inset-x-0 bottom-0 z-[60] max-h-[85vh] overflow-y-auto rounded-t-[20px] bg-white p-6 text-left text-[#333] normal-case shadow-[0_12px_40px_rgba(0,0,0,0.18)] small:absolute small:inset-x-auto small:bottom-auto small:right-0 small:top-full small:mt-2 small:max-h-none small:w-[360px] small:overflow-visible small:rounded-[16px]"
+        className="fixed inset-x-0 bottom-0 z-[60] max-h-[85vh] overflow-y-auto rounded-t-[20px] bg-white p-6 text-left text-[#333] normal-case shadow-popover small:absolute small:inset-x-auto small:bottom-auto small:right-0 small:top-full small:mt-2 small:max-h-none small:w-[360px] small:overflow-visible small:rounded-popover"
       >
         <div className="flex items-center justify-between">
           <h2 className="text-[20px] font-bold">{title}</h2>
