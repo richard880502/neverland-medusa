@@ -2,6 +2,8 @@ import { ProductStatus } from "@medusajs/framework/utils"
 import {
   createProductsWorkflow,
   deleteCustomersWorkflow,
+  deleteProductsWorkflow,
+  updateProductsWorkflow,
 } from "@medusajs/medusa/core-flows"
 
 import { NEVERLAND_WISHLIST } from "../../src/modules/neverland-wishlist"
@@ -52,6 +54,39 @@ httpSuite(({ api, getContainer }) => {
 
   const remove = (member: Member, productId: string) =>
     request("DELETE", `${WISHLIST_URL}/${productId}`, member.headers)
+
+  const setStatus = (productIds: string[], status: ProductStatus) =>
+    updateProductsWorkflow(getContainer()).run({
+      input: { selector: { id: productIds }, update: { status } },
+    })
+
+  // 「我的最愛」頁是用這支前台 API 抓商品的，抓不到的就不會顯示
+  const storeCanSee = async (
+    member: Member,
+    productId: string
+  ): Promise<boolean> => {
+    const response = await api.get(`/store/products?id[]=${productId}`, {
+      headers: member.headers,
+    })
+    return response.data.products.length === 1
+  }
+
+  const createPublishedProducts = async (
+    count: number,
+    prefix: string
+  ): Promise<string[]> => {
+    const { result } = await createProductsWorkflow(getContainer()).run({
+      input: {
+        products: Array.from({ length: count }, (_, i) => ({
+          title: `${prefix} ${i}`,
+          handle: `${prefix}-${i}`,
+          status: ProductStatus.PUBLISHED,
+          options: [{ title: "尺寸", values: ["F"] }],
+        })),
+      },
+    })
+    return result.map((product) => product.id)
+  }
 
   it("沒登入不能讀、不能加、不能移除", async () => {
     const guest = fixture.storeHeaders
@@ -153,21 +188,74 @@ httpSuite(({ api, getContainer }) => {
     expect(await readIds(memberA)).toEqual([])
   })
 
-  it("收藏滿了回 limit_reached，不會多存", async () => {
+  it("收藏後商品下架：紀錄留著但前台抓不到，重新上架就回來", async () => {
+    await add(memberA, fixture.productId)
+    expect(await storeCanSee(memberA, fixture.productId)).toBe(true)
+
+    await setStatus([fixture.productId], ProductStatus.DRAFT)
+    expect(await readIds(memberA)).toEqual([fixture.productId])
+    expect(await storeCanSee(memberA, fixture.productId)).toBe(false)
+    // 下架後不能再新加入，但原本收藏的人還是可以自己拿掉
+    expect((await add(memberB, fixture.productId)).status).toBe(404)
+
+    await setStatus([fixture.productId], ProductStatus.PUBLISHED)
+    expect(await readIds(memberA)).toEqual([fixture.productId])
+    expect(await storeCanSee(memberA, fixture.productId)).toBe(true)
+
+    await remove(memberA, fixture.productId)
+  })
+
+  it("收藏滿了回 limit_reached；有下架的就先清掉騰出名額", async () => {
+    const savedIds = await createPublishedProducts(WISHLIST_MAX_ITEMS, "full")
     await wishlistService().createWishlistItems(
-      Array.from({ length: WISHLIST_MAX_ITEMS }, (_, i) => ({
+      savedIds.map((productId) => ({
         customer_id: memberB.customerId,
-        product_id: `prod_full_${i}`,
+        product_id: productId,
       }))
     )
 
-    const response = await add(memberB, fixture.productId)
-    expect(response.status).toBe(200)
-    expect(response.data.result).toBe("limit_reached")
-    expect(response.data.product_ids).toHaveLength(WISHLIST_MAX_ITEMS)
-    expect(response.data.product_ids).not.toContain(fixture.productId)
+    // 收藏的都還在架上：滿了就是滿了
+    const full = await add(memberB, fixture.productId)
+    expect(full.status).toBe(200)
+    expect(full.data.result).toBe("limit_reached")
+    expect(full.data.product_ids).toHaveLength(WISHLIST_MAX_ITEMS)
+    expect(full.data.product_ids).not.toContain(fixture.productId)
+
+    // 其中三件下架了：清掉它們，新的這件就放得進去
+    const hidden = savedIds.slice(0, 3)
+    await setStatus(hidden, ProductStatus.DRAFT)
+
+    const retried = await add(memberB, fixture.productId)
+    expect(retried.data.result).toBe("added")
+    expect(retried.data.product_ids).toHaveLength(WISHLIST_MAX_ITEMS - 3 + 1)
+    expect(retried.data.product_ids).toContain(fixture.productId)
+    for (const productId of hidden) {
+      expect(retried.data.product_ids).not.toContain(productId)
+    }
 
     await wishlistService().removeAllForCustomer(memberB.customerId)
+  })
+
+  it("商品被刪除後，所有會員對它的收藏一起刪掉", async () => {
+    const [productId] = await createPublishedProducts(1, "to-delete")
+    await add(memberA, productId)
+    await add(memberB, productId)
+    await add(memberA, fixture.productId)
+    expect(await wishlistService().countByProduct(productId)).toBe(2)
+
+    await deleteProductsWorkflow(getContainer()).run({
+      input: { ids: [productId] },
+    })
+
+    const remaining = await waitFor(
+      () => wishlistService().countByProduct(productId),
+      (count) => count === 0
+    )
+    expect(remaining).toBe(0)
+    // 別的商品不受影響
+    expect(await readIds(memberA)).toEqual([fixture.productId])
+
+    await remove(memberA, fixture.productId)
   })
 
   it("後台看得到每件商品有幾位會員收藏", async () => {
