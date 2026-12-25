@@ -64,6 +64,7 @@ httpSuite(({ api, getContainer }) => {
   it.each([
     "/admin/neverland-settings",
     "/admin/orders/cancellation-requests",
+    "/admin/abandoned-carts",
     "/admin/mcp/connections",
     "/admin/erp-product-candidates",
     "/admin/products/test-id/wishlist-count",
