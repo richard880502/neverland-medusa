@@ -1,7 +1,7 @@
 import { MedusaService } from "@medusajs/framework/utils"
 
 import WishlistItem from "./models/wishlist-item"
-import { WISHLIST_MAX_ITEMS } from "./lib/limits"
+import { WISHLIST_DELETE_BATCH_SIZE, WISHLIST_MAX_ITEMS } from "./lib/limits"
 
 export type AddWishlistProductResult = "added" | "exists" | "limit_reached"
 
@@ -73,6 +73,52 @@ class NeverlandWishlistModuleService extends MedusaService({ WishlistItem }) {
       await this.deleteWishlistItems(rows.map((row) => row.id))
     }
     return rows.length
+  }
+
+  /** 把這位會員最愛裡指定的幾件商品拿掉，回傳拿掉幾筆。 */
+  async removeProducts(
+    customerId: string,
+    productIds: string[]
+  ): Promise<number> {
+    if (productIds.length === 0) {
+      return 0
+    }
+
+    const rows = (await this.listWishlistItems(
+      { customer_id: customerId, product_id: productIds },
+      { take: WISHLIST_MAX_ITEMS }
+    )) as unknown as Array<{ id: string }>
+
+    if (rows.length > 0) {
+      await this.deleteWishlistItems(rows.map((row) => row.id))
+    }
+    return rows.length
+  }
+
+  /** 商品被刪除時，把所有會員對它的收藏拿掉，回傳拿掉幾筆。 */
+  async removeAllForProduct(productId: string): Promise<number> {
+    let total = 0
+
+    // 收藏的人可能很多，分批刪
+    while (true) {
+      const rows = (await this.listWishlistItems(
+        { product_id: productId },
+        { take: WISHLIST_DELETE_BATCH_SIZE }
+      )) as unknown as Array<{ id: string }>
+
+      if (rows.length === 0) {
+        break
+      }
+
+      await this.deleteWishlistItems(rows.map((row) => row.id))
+      total += rows.length
+
+      if (rows.length < WISHLIST_DELETE_BATCH_SIZE) {
+        break
+      }
+    }
+
+    return total
   }
 
   private async findRow(
