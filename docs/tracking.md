@@ -3,7 +3,16 @@
 前台送哪些追蹤、送到哪裡、在哪裡看。程式在 `apps/storefront/src/lib/tracking/`
 （編號在 `config.ts`、事件在 `events.ts`）和 `src/modules/tracking/components/`。
 
-測試站（`IS_STAGING`）不載入任何追蹤碼，所以只有正式站會送資料。
+只有正式站會送資料，其他地方都不送：
+
+- **測試站**（`IS_STAGING`）：整個追蹤元件不輸出。
+- **本機預覽和其他網域**：`tracking.tsx` 的兩段程式開頭會檢查網址的主機名稱，
+  不在 `config.ts` 的 `TRACKING_HOSTNAMES` 裡（目前只有 `neverland-shop.com`，子網域不算）就不建立
+  gtag／fbq、也不下載追蹤碼，事件函式找不到 gtag／fbq 會自己略過。
+  這一層是 2026-12-25 加的，在那之前本機測試的瀏覽、加購、加入最愛都送進了正式的 GA4；
+  看那之前的報表要加次要維度「主機名稱」，只算 `neverland-shop.com`。
+- **要在本機試追蹤**：暫時把 `"localhost"` 加進 `TRACKING_HOSTNAMES`，試完拿掉，不要 commit。
+  送出去的資料會進正式報表，試的次數越少越好。
 
 ## 編號與擁有者
 
