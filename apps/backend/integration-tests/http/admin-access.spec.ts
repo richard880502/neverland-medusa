@@ -64,6 +64,7 @@ httpSuite(({ api, getContainer }) => {
   it.each([
     "/admin/neverland-settings",
     "/admin/orders/cancellation-requests",
+    "/admin/abandoned-carts",
     "/admin/mcp/connections",
     "/admin/erp-product-candidates",
   ])("管理員打得開 %s", async (url) => {
