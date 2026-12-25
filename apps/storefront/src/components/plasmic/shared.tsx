@@ -9,6 +9,7 @@ import SaleBadge from "@modules/products/components/sale-badge"
 import { PREORDER_LABEL } from "@lib/util/preorder"
 import { PRODUCT_CARD_IMAGE_SIZES } from "@lib/util/image-variants"
 import ResponsiveImage from "@modules/common/components/responsive-image"
+import WishlistButton from "@modules/wishlist/components/wishlist-button"
 
 // 字型檔放在 repo 裡，理由見 app/layout.tsx。
 export const inter = localFont({
@@ -102,75 +103,88 @@ export function ProductCard({
 }: CardStyleProps & { product: MedusaPlasmicProduct }) {
   const link = useCountryPrefix()
   return (
-    <a href={link(`/products/${product.handle}`)} className="group block">
-      <div
-        className="relative w-full overflow-hidden bg-white"
-        style={{ aspectRatio: imageAspect.replace("/", " / ") }}
-      >
-        {/* 售完／特價標籤照正式站 OceanWP：售完黑底方塊，特價深紅圓標（售完時不顯示特價） */}
-        {product.soldOut ? (
-          <span
-            className="absolute uppercase"
-            style={{
-              top: 20,
-              left: 20,
-              zIndex: 1,
-              background: "rgba(0, 0, 0, 0.8)",
-              color: "#ffffff",
-              fontSize: 12,
-              fontWeight: 300,
-              lineHeight: "12px",
-              padding: "8px 12px",
-              fontFamily: "Arial, sans-serif",
-            }}
-          >
-            OUT OF STOCK
-          </span>
-        ) : (
-          <SaleBadge percent={product.salePercent} />
-        )}
-        {product.thumbnail ? (
-          <ResponsiveImage
-            src={legacyImageUrl(product.thumbnail)}
-            alt={product.title}
-            sizes={PRODUCT_CARD_IMAGE_SIZES}
-            className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.03]"
-          />
-        ) : (
-          <div className="w-full h-full bg-[#f5f5f4]" />
-        )}
-      </div>
-      <div className="mt-4 pr-4">
-        {showTag && (
-          <p className="mb-1 flex items-center gap-x-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] opacity-70">
-            <span className="inline-block w-[5px] h-[5px] bg-current" />
-            {tagLabel}
-          </p>
-        )}
-        <p
-          className="leading-[1.45] group-hover:underline underline-offset-4"
-          style={{ fontSize: titleSize, fontWeight: boldTitle ? 600 : 400 }}
+    // 愛心是按鈕，不能包在連結裡，所以跟連結並排、疊在圖片右上角
+    <div className="group relative">
+      <WishlistButton
+        productId={product.id}
+        trackItem={{
+          id: product.trackId,
+          name: product.title,
+          price: product.priceNumber ?? 0,
+          quantity: 1,
+        }}
+        className="absolute right-3 top-3 z-[2]"
+      />
+      <a href={link(`/products/${product.handle}`)} className="block">
+        <div
+          className="relative w-full overflow-hidden bg-white"
+          style={{ aspectRatio: imageAspect.replace("/", " / ") }}
         >
-          {product.title}
-        </p>
-        <p
-          className="mt-1 leading-[1.5]"
-          style={{ fontSize: priceSize, fontWeight: boldPrice ? 700 : 400 }}
-        >
-          {product.originalPrice && (
-            <span className="mr-2 line-through opacity-50 font-normal">
-              {product.originalPrice}
+          {/* 售完／特價標籤照正式站 OceanWP：售完黑底方塊，特價深紅圓標（售完時不顯示特價） */}
+          {product.soldOut ? (
+            <span
+              className="absolute uppercase"
+              style={{
+                top: 20,
+                left: 20,
+                zIndex: 1,
+                background: "rgba(0, 0, 0, 0.8)",
+                color: "#ffffff",
+                fontSize: 12,
+                fontWeight: 300,
+                lineHeight: "12px",
+                padding: "8px 12px",
+                fontFamily: "Arial, sans-serif",
+              }}
+            >
+              OUT OF STOCK
             </span>
+          ) : (
+            <SaleBadge percent={product.salePercent} />
           )}
-          {product.priceMax && !product.originalPrice
-            ? `${product.price} – ${product.priceMax}`
-            : product.price}
-        </p>
-        {product.preorder && (
-          <p className="mt-1 text-[12px] leading-[1.5] opacity-70" data-testid="product-card-preorder">{PREORDER_LABEL}</p>
-        )}
-      </div>
-    </a>
+          {product.thumbnail ? (
+            <ResponsiveImage
+              src={legacyImageUrl(product.thumbnail)}
+              alt={product.title}
+              sizes={PRODUCT_CARD_IMAGE_SIZES}
+              className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.03]"
+            />
+          ) : (
+            <div className="w-full h-full bg-[#f5f5f4]" />
+          )}
+        </div>
+        <div className="mt-4 pr-4">
+          {showTag && (
+            <p className="mb-1 flex items-center gap-x-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] opacity-70">
+              <span className="inline-block w-[5px] h-[5px] bg-current" />
+              {tagLabel}
+            </p>
+          )}
+          <p
+            className="leading-[1.45] group-hover:underline underline-offset-4"
+            style={{ fontSize: titleSize, fontWeight: boldTitle ? 600 : 400 }}
+          >
+            {product.title}
+          </p>
+          <p
+            className="mt-1 leading-[1.5]"
+            style={{ fontSize: priceSize, fontWeight: boldPrice ? 700 : 400 }}
+          >
+            {product.originalPrice && (
+              <span className="mr-2 line-through opacity-50 font-normal">
+                {product.originalPrice}
+              </span>
+            )}
+            {product.priceMax && !product.originalPrice
+              ? `${product.price} – ${product.priceMax}`
+              : product.price}
+          </p>
+          {product.preorder && (
+            <p className="mt-1 text-[12px] leading-[1.5] opacity-70" data-testid="product-card-preorder">{PREORDER_LABEL}</p>
+          )}
+        </div>
+      </a>
+    </div>
   )
 }
 

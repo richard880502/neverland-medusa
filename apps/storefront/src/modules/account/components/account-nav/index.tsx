@@ -1,10 +1,12 @@
 "use client"
 
-import { ArrowRightOnRectangle } from "@medusajs/icons"
+import { ArrowRightOnRectangle, Heart } from "@medusajs/icons"
 import { HttpTypes } from "@medusajs/types"
 import { useParams, usePathname } from "next/navigation"
+import { useEffect } from "react"
 
 import { signout } from "@lib/data/customer"
+import { notifyAccountChanged } from "@lib/util/account-events"
 import { getCustomerGreeting } from "@lib/util/customer-name"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
 import { clx } from "@modules/common/components/ui"
@@ -32,7 +34,14 @@ const AccountNav = ({
   const route = usePathname()
   const { countryCode } = useParams() as { countryCode: string }
 
+  // 這個選單只有登入後才會出現。從會員頁登入（不是頁首的浮動視窗）時，
+  // 靠這裡通知我的最愛重讀，愛心才會馬上變成已收藏的樣子。
+  useEffect(() => {
+    notifyAccountChanged("signed-in")
+  }, [])
+
   const handleLogout = async () => {
+    notifyAccountChanged("signed-out")
     await signout(countryCode)
   }
 
@@ -101,6 +110,22 @@ const AccountNav = ({
                   </LocalizedClientLink>
                 </li>
                 <li>
+                  <LocalizedClientLink
+                    href="/account/wishlist"
+                    className={MOBILE_ROW_CLASS}
+                    data-testid="wishlist-link"
+                  >
+                    <div className="flex items-center gap-x-2">
+                      {/* 這個圖示比上面幾個小，包一層同樣的寬度，文字才會對齊 */}
+                      <span className="flex w-5 justify-center">
+                        <Heart />
+                      </span>
+                      <span>我的最愛</span>
+                    </div>
+                    <ChevronDown className="transform -rotate-90" />
+                  </LocalizedClientLink>
+                </li>
+                <li>
                   <button
                     type="button"
                     className={clx(MOBILE_ROW_CLASS, "w-full")}
@@ -160,6 +185,15 @@ const AccountNav = ({
               data-testid="orders-link"
             >
               訂單紀錄
+            </AccountNavLink>
+          </li>
+          <li>
+            <AccountNavLink
+              href="/account/wishlist"
+              route={route!}
+              data-testid="wishlist-link"
+            >
+              我的最愛
             </AccountNavLink>
           </li>
           <li>

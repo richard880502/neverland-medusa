@@ -26,12 +26,13 @@
   新串流的加強型評估已關閉「頁面根據瀏覽器記錄事件而變更」，否則換頁會被算兩次。
   重建串流時要記得再關一次。
 - **頁面瀏覽（舊 GA4）**：GTM 負責；程式只把 `page_view` 推進 dataLayer。
-- **電商事件**（`view_item`、`add_to_cart`、`begin_checkout`、`purchase`）和**站內搜尋**（`search`）：
+- **電商事件**（`view_item`、`add_to_cart`、`add_to_wishlist`、`begin_checkout`、`purchase`）和**站內搜尋**（`search`）：
   直接用 gtag 送到 `GA4_SEND_TO`（新舊兩個）。金額規則寫在 `events.ts` 註解。
 - **交易編號**：`purchase` 送給三個平台的都是 `NL…` 訂單編號（`getTransactionId`），可以直接和後台訂單對。
   2026-12-22 以前送的是內部編號 `order_…`。
 - **Google Ads 轉換**：只有 `purchase`，送到 `GOOGLE_ADS_PURCHASE_SEND_TO`。
-- **Meta**：`PageView`、`ViewContent`、`AddToCart`、`InitiateCheckout`、`Purchase`、`Search`。
+- **Meta**：`PageView`、`ViewContent`、`AddToCart`、`AddToWishlist`、`InitiateCheckout`、`Purchase`、`Search`。
+- **加入我的最愛**（`add_to_wishlist`）：真的新增成功才送，已經收藏過、取消收藏不送（`docs/wishlist.md`）。
 
 ## 新增事件
 

@@ -8,7 +8,9 @@ import {
   getAccountSummary,
   signoutInPlace,
   type AccountSummary,
+  type CustomerAuthState,
 } from "@lib/data/customer"
+import { notifyAccountChanged } from "@lib/util/account-events"
 
 export type AccountPopoverProps = {
   open: boolean
@@ -32,6 +34,19 @@ function SubmitButton() {
   )
 }
 
+// 登入成功就通知其他元件（我的最愛要重讀）。寫在送出表單的函式裡、不寫在 effect：
+// 登入後頁首可能整個重新掛載，effect 會來不及執行。
+async function loginAndNotify(
+  currentState: CustomerAuthState,
+  formData: FormData
+): Promise<CustomerAuthState> {
+  const result = await login(currentState, formData)
+  if (result?.state === "success") {
+    notifyAccountChanged("signed-in")
+  }
+  return result
+}
+
 export default function AccountPopover(props: AccountPopoverProps) {
   const { open, onClose, link } = props
   const router = useRouter()
@@ -42,7 +57,7 @@ export default function AccountPopover(props: AccountPopoverProps) {
   )
   const [reloadKey, setReloadKey] = useState(0)
   const [signingOut, setSigningOut] = useState(false)
-  const [state, formAction] = useActionState(login, null)
+  const [state, formAction] = useActionState(loginAndNotify, null)
 
   // 開啟（或登入成功）時重新抓取會員摘要
   useEffect(() => {
@@ -88,6 +103,7 @@ export default function AccountPopover(props: AccountPopoverProps) {
     try {
       await signoutInPlace()
       setSummary(null)
+      notifyAccountChanged("signed-out")
       router.refresh()
     } finally {
       setSigningOut(false)
@@ -254,6 +270,28 @@ export default function AccountPopover(props: AccountPopoverProps) {
                   <path d="M6.5 19a6 6 0 0 1 11 0" />
                 </svg>
                 個人資料
+              </a>
+
+              <a
+                href={link("/account/wishlist")}
+                onClick={onClose}
+                data-testid="popover-wishlist-link"
+                className="col-span-2 flex h-14 items-center justify-center gap-2 rounded-[14px] border border-[#ddd] text-[15px] hover:bg-[#f7f7f7]"
+              >
+                <svg
+                  width="18"
+                  height="18"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.6"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
+                </svg>
+                我的最愛
               </a>
             </div>
 

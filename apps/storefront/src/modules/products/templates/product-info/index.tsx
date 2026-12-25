@@ -4,6 +4,8 @@ import { HttpTypes } from "@medusajs/types"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
 import { convertToLocale } from "@lib/util/money"
 import { buildShortDescriptionHtml } from "@lib/util/product-html"
+import { productToTrackItem } from "@lib/tracking/items"
+import WishlistButton from "@modules/wishlist/components/wishlist-button"
 
 type ProductInfoProps = {
   product: HttpTypes.StoreProduct
@@ -73,13 +75,21 @@ const ProductInfo = ({
 
   return (
     <div id="product-info">
-      <h1
-        className="m-0 mb-4 font-[Arial,sans-serif] text-[20px] font-semibold leading-[1.4] text-[#333333]"
-        style={{ fontSize: titleSize, color: titleColor }}
-        data-testid="product-title"
-      >
-        {product.title}
-      </h1>
+      <div className="mb-4 flex items-start justify-between gap-x-3">
+        <h1
+          className="m-0 font-[Arial,sans-serif] text-[20px] font-semibold leading-[1.4] text-[#333333]"
+          style={{ fontSize: titleSize, color: titleColor }}
+          data-testid="product-title"
+        >
+          {product.title}
+        </h1>
+        <WishlistButton
+          productId={product.id}
+          variant="page"
+          trackItem={productToTrackItem(product)}
+          className="shrink-0"
+        />
+      </div>
 
       {range && (
         <div

@@ -66,6 +66,7 @@ httpSuite(({ api, getContainer }) => {
     "/admin/orders/cancellation-requests",
     "/admin/mcp/connections",
     "/admin/erp-product-candidates",
+    "/admin/products/test-id/wishlist-count",
   ])("管理員打得開 %s", async (url) => {
     expect(await statusOf("GET", url, admin.headers)).toBe(200)
   })

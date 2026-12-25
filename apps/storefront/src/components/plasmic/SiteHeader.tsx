@@ -9,6 +9,7 @@ import AccountPopover from "./AccountPopover"
 import { FULL_BLEED, inter, useCountryPrefix } from "./shared"
 import { legacyImageUrl } from "@lib/util/legacy-image-url"
 import { isPlainClick } from "@lib/util/is-plain-click"
+import { OPEN_ACCOUNT_EVENT } from "@lib/util/account-events"
 import { mediaUrl } from "@lib/util/media-url"
 
 export type HeaderLink = { label: string; href: string }
@@ -384,6 +385,17 @@ export default function SiteHeader({
     null
   )
   const closeAccount = () => setAccountOpen(null)
+
+  // 別的元件請頁首打開會員視窗（例如沒登入就按了愛心）。
+  // 寬度跟 Tailwind 的 small 斷點一致：桌機掛在 ACCOUNT 下方，手機從底部滑出。
+  useEffect(() => {
+    const openAccount = () =>
+      setAccountOpen(
+        window.matchMedia("(min-width: 1024px)").matches ? "desktop" : "mobile"
+      )
+    window.addEventListener(OPEN_ACCOUNT_EVENT, openAccount)
+    return () => window.removeEventListener(OPEN_ACCOUNT_EVENT, openAccount)
+  }, [])
 
   // menu 是空陣列時退回舊的 navLinks
   const items: HeaderMenuItem[] =

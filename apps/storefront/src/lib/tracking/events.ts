@@ -146,6 +146,24 @@ export const trackAddToCart = (item: TrackItem) =>
     })
   })
 
+/** 加入我的最愛（GA4 建議事件 add_to_wishlist、Meta AddToWishlist） */
+export const trackAddToWishlist = (item: TrackItem) =>
+  safe(() => {
+    const value = item.price * item.quantity
+    pushEcommerce("add_to_wishlist", {
+      currency: TRACKING_CURRENCY,
+      value,
+      items: [toGaItem(item)],
+    })
+    fb("track", "AddToWishlist", {
+      content_type: "product",
+      content_ids: [item.id],
+      content_name: item.name,
+      value,
+      currency: TRACKING_CURRENCY,
+    })
+  })
+
 export const trackBeginCheckout = (
   items: TrackItem[],
   value: number,
