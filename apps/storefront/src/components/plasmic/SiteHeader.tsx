@@ -8,8 +8,8 @@ import SearchTrigger from "@modules/search/components/search-trigger"
 import AccountPopover from "./AccountPopover"
 import { FULL_BLEED, inter, useCountryPrefix } from "./shared"
 import { legacyImageUrl } from "@lib/util/legacy-image-url"
-import { isPlainClick } from "@lib/util/is-plain-click"
 import { OPEN_ACCOUNT_EVENT } from "@lib/util/account-events"
+import { useHoverPanel } from "@lib/hooks/use-hover-panel"
 import { mediaUrl } from "@lib/util/media-url"
 
 export type HeaderLink = { label: string; href: string }
@@ -262,7 +262,6 @@ function MobileMenuList({
   openLabels,
   onToggle,
   onNavigate,
-  onAccount,
 }: {
   items: HeaderMenuItem[]
   depth: number
@@ -270,7 +269,6 @@ function MobileMenuList({
   openLabels: string[]
   onToggle: (label: string) => void
   onNavigate: () => void
-  onAccount: () => void
 }) {
   return (
     <ul>
@@ -287,14 +285,7 @@ function MobileMenuList({
             >
               <a
                 href={link(item.href)}
-                onClick={(e) => {
-                  if (isAccountItem(item) && isPlainClick(e)) {
-                    e.preventDefault()
-                    onAccount()
-                    return
-                  }
-                  onNavigate()
-                }}
+                onClick={onNavigate}
                 className="block flex-1 uppercase"
                 style={{
                   padding: depth === 0 ? "12px 0" : "10px 0",
@@ -325,7 +316,6 @@ function MobileMenuList({
                 openLabels={openLabels}
                 onToggle={onToggle}
                 onNavigate={onNavigate}
-                onAccount={onAccount}
               />
             ) : null}
           </li>
@@ -356,7 +346,8 @@ export default function SiteHeader({
   iconOrder = "account-cart-search",
 }: SiteHeaderProps) {
   const link = useCountryPrefix()
-  const inner = isInnerPage(usePathname())
+  const pathname = usePathname()
+  const inner = isInnerPage(pathname)
   const [scrolled, setScrolled] = useState(false)
 
   useEffect(() => {
@@ -380,22 +371,28 @@ export default function SiteHeader({
   const logoH = inner && scrolled ? innerScrolledLogoHeight : logoHeight
   const [menuOpen, setMenuOpen] = useState(false)
   const [openLabels, setOpenLabels] = useState<string[]>([])
-  // 會員浮動視窗：桌機掛在 ACCOUNT 項目下，手機從底部滑出（各自一個，避免手機版被隱藏的選單擋住）
-  const [accountOpen, setAccountOpen] = useState<"desktop" | "mobile" | null>(
-    null
-  )
-  const closeAccount = () => setAccountOpen(null)
+  // 會員浮動視窗，跟購物車同一套規則：滑鼠移上去顯示視窗，點 ACCOUNT 直接進會員頁。
+  // 桌機掛在 ACCOUNT 項目下；手機沒有 hover，只有別的元件要求時才從底部滑出
+  // （各自一個，避免手機版被隱藏的選單擋住）。
+  const desktopAccount = useHoverPanel()
+  const [mobileAccountOpen, setMobileAccountOpen] = useState(false)
+  // 人已經在會員頁（登入頁或會員中心）時，滑過不再跳出視窗：頁面上就有同樣的東西，疊在一起反而亂
+  const onAccountPage = /^\/[^/]+\/account(\/|$)/.test(pathname ?? "")
 
-  // 別的元件請頁首打開會員視窗（例如沒登入就按了愛心）。
+  // 別的元件請頁首打開會員視窗（例如沒登入就按了愛心）。這種情況要固定住，不能滑鼠一移開就關。
   // 寬度跟 Tailwind 的 small 斷點一致：桌機掛在 ACCOUNT 下方，手機從底部滑出。
+  const openDesktopAccount = desktopAccount.openPinned
   useEffect(() => {
-    const openAccount = () =>
-      setAccountOpen(
-        window.matchMedia("(min-width: 1024px)").matches ? "desktop" : "mobile"
-      )
+    const openAccount = () => {
+      if (window.matchMedia("(min-width: 1024px)").matches) {
+        openDesktopAccount()
+      } else {
+        setMobileAccountOpen(true)
+      }
+    }
     window.addEventListener(OPEN_ACCOUNT_EVENT, openAccount)
     return () => window.removeEventListener(OPEN_ACCOUNT_EVENT, openAccount)
-  }, [])
+  }, [openDesktopAccount])
 
   // menu 是空陣列時退回舊的 navLinks
   const items: HeaderMenuItem[] =
@@ -530,18 +527,11 @@ export default function SiteHeader({
                   <div
                     key="account"
                     className="relative hidden small:flex items-center"
+                    {...(onAccountPage ? {} : desktopAccount.hoverProps)}
                   >
                     <a
                       href={link(accountItem.href)}
-                      onClick={(e) => {
-                        if (!isPlainClick(e)) return
-                        e.preventDefault()
-                        setAccountOpen((v) =>
-                          v === "desktop" ? null : "desktop"
-                        )
-                      }}
-                      aria-haspopup="dialog"
-                      aria-expanded={accountOpen === "desktop"}
+                      aria-expanded={desktopAccount.open}
                       data-testid="nav-account-button"
                       className="flex items-center uppercase no-underline transition-opacity hover:opacity-70"
                       style={{
@@ -554,9 +544,12 @@ export default function SiteHeader({
                     >
                       {accountItem.label}
                     </a>
+                    {/* 滑過打開時不擋住頁面；使用者點進視窗（例如要打帳密）才固定住 */}
                     <AccountPopover
-                      open={accountOpen === "desktop"}
-                      onClose={closeAccount}
+                      open={desktopAccount.open}
+                      modal={desktopAccount.pinned}
+                      onInteract={desktopAccount.pin}
+                      onClose={desktopAccount.close}
                       link={link}
                     />
                   </div>
@@ -598,10 +591,6 @@ export default function SiteHeader({
                 )
               }
               onNavigate={closeMenu}
-              onAccount={() => {
-                closeMenu()
-                setAccountOpen("mobile")
-              }}
             />
             <SearchTrigger
               onClick={closeMenu}
@@ -615,8 +604,8 @@ export default function SiteHeader({
       </header>
       <div className="small:hidden">
         <AccountPopover
-          open={accountOpen === "mobile"}
-          onClose={closeAccount}
+          open={mobileAccountOpen}
+          onClose={() => setMobileAccountOpen(false)}
           link={link}
         />
       </div>

@@ -1,6 +1,6 @@
 "use client"
 
-import { useActionState, useEffect, useState } from "react"
+import { useActionState, useEffect, useRef, useState } from "react"
 import { useFormStatus } from "react-dom"
 import { useRouter } from "next/navigation"
 import {
@@ -10,14 +10,30 @@ import {
   type AccountSummary,
   type CustomerAuthState,
 } from "@lib/data/customer"
-import { notifyAccountChanged } from "@lib/util/account-events"
+import {
+  ACCOUNT_CHANGED_EVENT,
+  notifyAccountChanged,
+} from "@lib/util/account-events"
 
 export type AccountPopoverProps = {
   open: boolean
   onClose: () => void
+  /**
+   * 要不要鋪一層點了就關的背景、擋住後面的頁面。預設要。
+   * 滑鼠滑過打開的時候不要（滑鼠移開就會關，不能擋住頁面）。
+   */
+  modal?: boolean
+  /** 使用者點進視窗裡的東西（輸入框、按鈕、連結）時通知，頁首用來把視窗固定住 */
+  onInteract?: () => void
   /** 把站內路徑加上國家代碼，例如 "/account" → "/tw/account" */
   link: (href: string) => string
 }
+
+/**
+ * 會員摘要抓過之後多久內不用重抓（毫秒）。視窗滑過就會開，
+ * 不設的話滑鼠每經過一次 ACCOUNT 就問後端一次。
+ */
+const ACCOUNT_SUMMARY_FRESH_MS = 30_000
 
 /** 送出按鈕：用 useFormStatus 顯示 pending */
 function SubmitButton() {
@@ -48,7 +64,7 @@ async function loginAndNotify(
 }
 
 export default function AccountPopover(props: AccountPopoverProps) {
-  const { open, onClose, link } = props
+  const { open, onClose, link, modal = true, onInteract } = props
   const router = useRouter()
 
   // undefined = 載入中、null = 未登入
@@ -59,14 +75,38 @@ export default function AccountPopover(props: AccountPopoverProps) {
   const [signingOut, setSigningOut] = useState(false)
   const [state, formAction] = useActionState(loginAndNotify, null)
 
-  // 開啟（或登入成功）時重新抓取會員摘要
+  // 上次抓到會員摘要的時間，和當時的 reloadKey
+  const loaded = useRef<{ at: number; key: number } | null>(null)
+
+  // 別處登入、登出了：手上的摘要不能再用
+  useEffect(() => {
+    const invalidate = () => {
+      loaded.current = null
+    }
+    window.addEventListener(ACCOUNT_CHANGED_EVENT, invalidate)
+    return () => window.removeEventListener(ACCOUNT_CHANGED_EVENT, invalidate)
+  }, [])
+
+  // 開啟（或登入成功）時抓取會員摘要；剛抓過就沿用
   useEffect(() => {
     if (!open) return
+
+    const last = loaded.current
+    if (
+      last &&
+      last.key === reloadKey &&
+      Date.now() - last.at < ACCOUNT_SUMMARY_FRESH_MS
+    ) {
+      return
+    }
 
     let alive = true
     getAccountSummary()
       .then((s) => {
-        if (alive) setSummary(s)
+        if (alive) {
+          setSummary(s)
+          loaded.current = { at: Date.now(), key: reloadKey }
+        }
       })
       .catch(() => {
         if (alive) setSummary(null)
@@ -115,17 +155,20 @@ export default function AccountPopover(props: AccountPopoverProps) {
   return (
     <>
       {/* 全螢幕透明背景：點擊外部關閉 */}
-      <button
-        type="button"
-        aria-label="關閉"
-        onClick={onClose}
-        className="fixed inset-0 z-[50] cursor-default bg-black/40 small:bg-transparent"
-      />
+      {modal ? (
+        <button
+          type="button"
+          aria-label="關閉"
+          onClick={onClose}
+          className="fixed inset-0 z-[50] cursor-default bg-black/40 small:bg-transparent"
+        />
+      ) : null}
 
       <div
         role="dialog"
-        aria-modal="true"
+        aria-modal={modal}
         aria-label="會員"
+        onFocusCapture={onInteract}
         style={{ fontFamily: "Arial, sans-serif" }}
         className="fixed inset-x-0 bottom-0 z-[60] max-h-[85vh] overflow-y-auto rounded-t-[20px] bg-white p-6 text-left text-[#333] normal-case shadow-popover small:absolute small:inset-x-auto small:bottom-auto small:right-0 small:top-full small:mt-2 small:max-h-none small:w-[360px] small:overflow-visible small:rounded-popover"
       >
