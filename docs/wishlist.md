@@ -6,7 +6,10 @@
 
 - **收藏的單位是商品，不是尺寸或顏色。** 規格被刪掉重建時編號會變，收藏到規格的話客人的最愛會跟著消失。
 - **要登入才能收藏。** 沒登入按愛心會打開頁首的會員視窗；在那個視窗登入後，剛剛按的那一件會自動補上（10 分鐘內有效）。
-- **只能收藏上架中的商品。** 收藏後商品下架或刪除，紀錄還在，但「我的最愛」頁不會顯示它；重新上架就會再出現。
+- **只能收藏上架中的商品。**
+- **收藏後商品下架**：紀錄留著，但「我的最愛」頁不會顯示它（前台 API 只給上架中的商品）；重新上架就會再出現。
+- **下架的商品不會一直佔名額**：會員看不到、也拿不掉下架的商品，所以收藏滿了、要再加新商品時，會先把他清單裡已下架或已刪除的清掉，再試一次（`workflows/steps/change-wishlist.ts` 的 `removeUnavailableProducts`）。平常不清，免得商品只是暫時下架，重新上架後大家的收藏卻不見了。
+- **收藏後商品被刪除**：所有會員對它的收藏一起刪掉（`src/subscribers/wishlist-product-deleted.ts`）。
 - **一位會員最多 200 件**（`WISHLIST_MAX_ITEMS`）。滿了會提示先移除幾件。
 - 取消收藏是直接刪掉那一筆，不留紀錄。會員帳號被刪除時，他的最愛也一起刪掉。
 
@@ -18,9 +21,9 @@
 | 上限 | `modules/neverland-wishlist/lib/limits.ts` |
 | 會員的 API | `src/api/store/customers/me/wishlist` |
 | 新增／移除（含「只能收藏上架中的商品」的檢查） | `src/workflows/add-wishlist-product.ts`、`remove-wishlist-product.ts`、`workflows/steps/change-wishlist.ts` |
-| 新增／移除（含「只能收藏上架中的商品」的檢查） | `src/workflows/add-wishlist-product.ts`、`remove-wishlist-product.ts`、`workflows/steps/change-wishlist.ts` |
 | 後台收藏人數 | `src/api/admin/products/[id]/wishlist-count`、`src/admin/widgets/product-wishlist-count.tsx` |
 | 帳號刪除時清資料 | `src/subscribers/wishlist-customer-deleted.ts` |
+| 商品刪除時清資料 | `src/subscribers/wishlist-product-deleted.ts` |
 
 API（都要登入，沒登入回 401）：
 
