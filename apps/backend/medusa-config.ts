@@ -173,6 +173,11 @@ module.exports = defineConfig({
       resolve: "./src/modules/neverland-coupon-wallet",
     },
     {
+      // 會員的「我的最愛」：誰收藏了哪件商品（docs/wishlist.md）。容器解析
+      // key 是 "neverland_wishlist"（見該模組的 index.ts）。
+      resolve: "./src/modules/neverland-wishlist",
+    },
+    {
       // Remote MCP Server + OAuth 2.1（issue #1 Phase 1+2）的資料層：
       // client 註冊、待處理授權請求、連線、authorization code、access／
       // refresh token、批次商品 draft 的稽核紀錄。容器解析 key 是

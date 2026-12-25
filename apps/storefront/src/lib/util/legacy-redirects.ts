@@ -65,7 +65,7 @@ export const LEGACY_PAGE_MAP: Record<string, string> = {
   checkout: "/checkout",
   "my-account": "/account",
   login: "/account",
-  "wishlist": "/store",
+  wishlist: "/account/wishlist",
 }
 
 export type LegacyRedirect =

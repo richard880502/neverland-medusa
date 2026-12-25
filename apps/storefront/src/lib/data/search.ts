@@ -4,6 +4,7 @@
 
 import { listProducts } from "@lib/data/products"
 import { getProductPrice } from "@lib/util/get-product-price"
+import { merchantGroupId } from "@lib/util/merchant-item-id"
 import {
   normalizeSearchQuery,
   SEARCH_RESULT_LIMIT,
@@ -16,6 +17,8 @@ export type SearchHit = {
   title: string
   thumbnail: string | null
   price: VariantPrice | null
+  /** 追蹤事件用的商品編號（跟商品頁 view_item 同一個） */
+  trackId: string
 }
 
 export type SearchResult = {
@@ -52,6 +55,7 @@ export async function searchProducts(
       title: product.title ?? "",
       thumbnail: product.thumbnail || product.images?.[0]?.url || null,
       price: getProductPrice({ product }).cheapestPrice ?? null,
+      trackId: merchantGroupId({ id: product.id, metadata: product.metadata }),
     })
   }
 

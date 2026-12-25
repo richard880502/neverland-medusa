@@ -5,6 +5,7 @@ import { getSalePercent } from "@lib/util/sale-percent"
 import { STORE_DATA_REVALIDATE_SECONDS } from "@lib/util/store-data-cache"
 import { isVariantInStock } from "@lib/util/inventory"
 import { isPreorderOnly } from "@lib/util/preorder"
+import { merchantGroupId } from "@lib/util/merchant-item-id"
 
 // Client-side fetch helpers for Plasmic code components (rendered in the
 // Studio canvas and in the published site's browser bundle), mirroring
@@ -51,6 +52,8 @@ export type MedusaPlasmicProduct = {
   /** 選單順序，取自 metadata.wc_menu_order */
   menuOrder: number | null
   createdAt: string
+  /** 追蹤事件用的商品編號（跟商品頁 view_item 同一個） */
+  trackId: string
 }
 
 /** 庫存欄位型別放寬，避免不同 Medusa 版本型別差異 */
@@ -144,6 +147,7 @@ function toPlasmicProduct(
         ?.wc_menu_order
     ),
     createdAt: product.created_at ?? "",
+    trackId: merchantGroupId({ id: product.id!, metadata: product.metadata }),
   }
 }
 
@@ -180,6 +184,43 @@ export async function fetchCategoryProducts(
   }
 
   return fetchProducts(`category_id[]=${categoryId}&limit=${limit}`)
+}
+
+/** 依編號抓商品時，一個請求最多帶幾個編號 */
+const PRODUCTS_BY_ID_BATCH_SIZE = 50
+
+/**
+ * 依商品編號抓商品，順序照傳進來的編號（我的最愛頁用，最新收藏的在前）。
+ * 已下架或刪除的商品後端不會回傳，直接略過。
+ */
+export async function fetchProductsByIds(
+  ids: string[]
+): Promise<MedusaPlasmicProduct[]> {
+  if (ids.length === 0) {
+    return []
+  }
+
+  // 編號放在網址裡，一次太多網址會過長，所以分批抓
+  const batches: string[][] = []
+  for (let i = 0; i < ids.length; i += PRODUCTS_BY_ID_BATCH_SIZE) {
+    batches.push(ids.slice(i, i + PRODUCTS_BY_ID_BATCH_SIZE))
+  }
+
+  const products = (
+    await Promise.all(
+      batches.map((batch) =>
+        fetchProducts(
+          [
+            ...batch.map((id) => `id[]=${encodeURIComponent(id)}`),
+            `limit=${batch.length}`,
+          ].join("&")
+        )
+      )
+    )
+  ).flat()
+  const byId = new Map(products.map((product) => [product.id, product]))
+
+  return ids.flatMap((id) => byId.get(id) ?? [])
 }
 
 export async function fetchLatestProducts(

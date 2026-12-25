@@ -5,6 +5,7 @@ import LocalizedClientLink from "@modules/common/components/localized-client-lin
 import { Text } from "@modules/common/components/ui"
 import PreviewPrice from "@modules/products/components/product-preview/price"
 import Thumbnail from "@modules/products/components/thumbnail"
+import WishlistButton from "@modules/wishlist/components/wishlist-button"
 import type { SearchStatus } from "./use-product-search"
 
 export default function SearchResults({
@@ -75,7 +76,17 @@ export default function SearchResults({
         aria-busy={isLoading}
       >
         {result.hits.map((hit) => (
-          <li key={hit.id}>
+          <li key={hit.id} className="relative">
+            <WishlistButton
+              productId={hit.id}
+              trackItem={{
+                id: hit.trackId,
+                name: hit.title,
+                price: hit.price?.calculated_price_number ?? 0,
+                quantity: 1,
+              }}
+              className="absolute right-2 top-2 z-[2]"
+            />
             <LocalizedClientLink
               href={`/products/${hit.handle}`}
               onClick={onNavigate}
