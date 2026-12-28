@@ -7,6 +7,9 @@ export const STORE_NAME = "Neverland"
 /** IG 和蝦皮用的名稱。只放在給 Google 的品牌資料（alternateName），頁面上不顯示。 */
 export const STORE_ALTERNATE_NAME = "Neverland Studio"
 
+/** 首頁給 Google 和連結預覽（LINE、FB 等）的說明，頁面上不顯示。 */
+export const STORE_DESCRIPTION = `${STORE_NAME} 是台灣潮流服飾品牌，以塗鴉風格的圖像與字型為主要元素。官方商店販售上衣、外套、長褲，以及帽子、包款等配件。`
+
 /** 官方 IG。頁面連結和給 Google 的品牌資料（sameAs）都用這裡，換帳號只改這一處。 */
 export const INSTAGRAM_HANDLE = "neverland.studio_"
 export const INSTAGRAM_URL = `https://www.instagram.com/${INSTAGRAM_HANDLE}/`

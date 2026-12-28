@@ -15,6 +15,7 @@ import {
   INSTAGRAM_URL,
   listCountryCodes,
   STORE_ALTERNATE_NAME,
+  STORE_DESCRIPTION,
   STORE_NAME,
 } from "@lib/util/site"
 import { buildRegionsReturnPolicies } from "@lib/util/store-policies"
@@ -32,7 +33,7 @@ export async function generateMetadata(props: {
 
   return {
     title: STORE_NAME,
-    description: "Neverland",
+    description: STORE_DESCRIPTION,
     alternates: {
       canonical: getHomePageUrl(origin, countryCode, regions),
       languages: {
