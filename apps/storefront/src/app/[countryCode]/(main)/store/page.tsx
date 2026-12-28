@@ -11,7 +11,8 @@ import { prefetchProductListing } from "@lib/plasmic/prefetch-product-listing"
 
 export const generateMetadata = createPageMetadata("/store", {
   title: "商店 - Neverland",
-  description: "Explore all of our products.",
+  description:
+    "Neverland 官方商店的全部商品，包含上衣、外套、長褲，以及帽子、包款、戒指等配件，也有選品品牌 Shao 的牛仔褲與西裝褲。",
 })
 
 // 跟首頁、商品頁同一套快取規則：force-static + 60 秒 revalidate，Plasmic

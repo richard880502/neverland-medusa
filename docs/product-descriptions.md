@@ -37,7 +37,7 @@
 
 Google 商品清單（`/feeds/google-merchant.xml`）、搜尋結果的頁面說明、結構化資料和 markdown 商品頁，都用 `apps/storefront/src/lib/util/product-text.ts` 整理出來的文字。
 
-首頁不是商品，說明寫在 `apps/storefront/src/lib/util/site.ts` 的 `STORE_DESCRIPTION`，Google 摘要和 LINE、FB 的連結預覽共用。賣的品項有變再改這一句。
+首頁不是商品，說明寫在 `apps/storefront/src/lib/util/site.ts` 的 `STORE_DESCRIPTION`，Google 摘要和 LINE、FB 的連結預覽共用。「全部商品」頁的說明寫在 `app/[countryCode]/(main)/store/page.tsx`。賣的品項有變時，兩句都要改。
 
 - 文字來自「商品描述（含圖片）」；那裡沒有文字時才用內建的 Description。短說明不送，因為幾乎都是免運活動。
 - 從「洗滌建議」或「提醒事項」開始的內容不送，每件商品都一樣。提到預購、現貨、免運、價格的整行也不送，Google 不收這些內容。
