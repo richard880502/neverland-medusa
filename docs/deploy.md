@@ -232,6 +232,7 @@ npm install
 - `npm install` 之後 `git diff --stat` 應該只有三個 `package.json` 和 `package-lock.json`，而且鎖定檔只有 `@medusajs` 項目變動。
 - 升級前先讀官方 release notes 的 Behavior change，逐條對照我們的程式。
 - 後台繁中補充翻譯要重新比對，做法寫在 `apps/backend/src/admin/i18n/index.ts` 開頭。
+- 後台預設繁體中文靠的是 Medusa 存語言的位置（`lng`）。升級後用無痕視窗開一次 `/app`，登入頁應該是中文；不是的話看 `apps/backend/src/lib/admin-default-language.ts`。
 - 先推到 `staging` 驗證，再開 PR。
 
 ## 正式站版本（tag）
