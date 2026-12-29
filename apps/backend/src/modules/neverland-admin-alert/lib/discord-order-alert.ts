@@ -11,7 +11,7 @@ import type {
   DiscordWebhookPayload,
 } from "../../../lib/discord-webhook"
 import type { AdminOrderAlertRuntimeConfig } from "./runtime-config"
-import { formatAmount } from "./format-amount"
+import { formatAmount } from "../../../lib/format-amount"
 
 const COLOR_PAID = 0x2e7d32
 const COLOR_AWAITING_PAYMENT = 0xf9a825
