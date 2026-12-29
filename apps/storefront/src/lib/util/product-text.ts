@@ -6,12 +6,14 @@
 export type ProductText = {
   title: string
   subtitle?: string | null
+  options?: { values?: { value: string }[] | null }[] | null
   description?: string | null
   metadata?: Record<string, unknown> | null
 }
 export type ProductAttribute = "color" | "pattern" | "material"
 
 const MAX_DESCRIPTION = 5000
+const MAX_SHOPPING_TITLE = 150
 const MAX_ATTRIBUTE = 100
 const MAX_VALUES = 3
 
@@ -21,6 +23,13 @@ const SYMBOL = "[^\\p{L}\\p{N}]"
 const CARE_HEADING = new RegExp(`^${SYMBOL}{0,3}(洗滌建議|洗滌方式|提醒事項|注意事項)`, "u")
 // Google 不收說明裡的價格、運費和等待時間
 const STOCK_OR_PROMO = /預購|現貨|免運|全店|滿額|price\s*[:：]/i
+
+// 名稱開頭的《NEVERLAND 》這類品牌標記
+const BRAND_MARK = /^《[^》]*》/
+// 選項名稱裡寫給客人看的備註，例如「紅套裝（上下身不同尺寸請留下備註）」
+const BUYER_NOTE = /[（(][^（()）]*備註[^（()）]*[)）]/g
+
+const SET = "套裝"
 
 const LABELS: Record<ProductAttribute, string> = {
   color: "顏色|颜色|colou?r",
@@ -86,6 +95,24 @@ export function productSearchTitle(product: ProductText): string {
   const title = product.title.trim()
   const subtitle = product.subtitle?.trim()
   return subtitle && !title.includes(subtitle) ? `${title} ${subtitle}` : title
+}
+
+/** 同一件商品有賣套裝也有賣單件，而這個規格是單件 */
+const isSinglePiece = (product: ProductText, options: string[]) =>
+  !options.some((value) => value.includes(SET)) &&
+  Boolean(product.options?.some((option) => option.values?.some(({ value }) => value.includes(SET))))
+
+/**
+ * Google 購物用的標題：搜尋標題後面接這個規格的選項。Google 不收裝飾符號和多餘空白，
+ * 所以《品牌》換成品牌名稱，寫給客人的備註不送。單件規格不接寫著「套裝」的副標題，
+ * 免得看起來像整套只賣單件的價格。單一規格的商品 options 傳空陣列。
+ */
+export function productShoppingTitle(product: ProductText, brand: string, options: string[]): string {
+  const misleading = product.subtitle?.includes(SET) && isSinglePiece(product, options)
+  const name = (misleading ? product.title.trim() : productSearchTitle(product)).replace(BRAND_MARK, `${brand} `)
+  const variant = options.map((value) => value.replace(BUYER_NOTE, "").trim()).filter(Boolean).join(" / ")
+  const title = variant ? `${name} - ${variant}` : name
+  return truncate(title.replace(/\s+/g, " ").trim(), MAX_SHOPPING_TITLE)
 }
 
 /** 給搜尋引擎的說明；沒有內容時用商品名稱 */

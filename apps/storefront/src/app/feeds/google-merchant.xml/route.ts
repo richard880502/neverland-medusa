@@ -5,7 +5,7 @@ import { getRequestOrigin } from "@lib/util/site"
 import { isVariantInStock } from "@lib/util/inventory"
 import { isVariantPreorder, preorderAvailabilityDate } from "@lib/util/preorder"
 import { getVariantColor, getVariantOptionValue, OPTION_KINDS } from "@lib/util/variant-options"
-import { productAttribute, productSearchText } from "@lib/util/product-text"
+import { productAttribute, productSearchText, productShoppingTitle } from "@lib/util/product-text"
 import type { HttpTypes } from "@medusajs/types"
 
 // 每次請求時才產生，不在 next build 時預先產生（建置機常連不到後端）。
@@ -15,7 +15,7 @@ const COUNTRY = "tw"
 const CURRENCY = "TWD"
 const PAGE_SIZE = 100
 const FIELDS =
-  "id,handle,title,description,thumbnail,+metadata,*images,*categories,*options,*options.values," +
+  "id,handle,title,subtitle,description,thumbnail,+metadata,*images,*categories,*options,*options.values," +
   "*variants,*variants.calculated_price,+variants.inventory_quantity,+variants.manage_inventory," +
   "+variants.allow_backorder,+variants.metadata,*variants.images,*variants.options"
 
@@ -34,11 +34,6 @@ const esc = (value: string) =>
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;")
     .replace(/'/g, "&apos;")
-
-const truncate = (text: string, max: number) => {
-  const chars = Array.from(text)
-  return chars.length > max ? chars.slice(0, max).join("") : text
-}
 
 const absoluteHttps = (url?: string | null) => {
   if (!url) return undefined
@@ -91,11 +86,8 @@ function buildItem(
   }
 
   const multi = (product.variants?.length ?? 0) > 1
-  const optionValues = (variant.options ?? []).map((o) => o.value).filter(Boolean)
-  const title = truncate(
-    multi && optionValues.length ? `${product.title} - ${optionValues.join(" / ")}` : product.title,
-    150
-  )
+  const optionValues = multi ? (variant.options ?? []).map((o) => o.value) : []
+  const title = productShoppingTitle(product, ctx.brand, optionValues)
 
   const description = productSearchText(product)
 
