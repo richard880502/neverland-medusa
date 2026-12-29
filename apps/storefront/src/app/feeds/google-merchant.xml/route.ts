@@ -1,11 +1,17 @@
 import { sdk } from "@lib/config"
 import { getRegion } from "@lib/data/regions"
 import { merchantGroupId, merchantItemId } from "@lib/util/merchant-item-id"
+import { merchantProductType } from "@lib/util/merchant-product-type"
 import { getRequestOrigin } from "@lib/util/site"
 import { isVariantInStock } from "@lib/util/inventory"
 import { isVariantPreorder, preorderAvailabilityDate } from "@lib/util/preorder"
 import { getVariantColor, getVariantOptionValue, OPTION_KINDS } from "@lib/util/variant-options"
-import { productAttribute, productSearchText, productShoppingTitle } from "@lib/util/product-text"
+import {
+  productAttribute,
+  productKindText,
+  productSearchText,
+  productShoppingTitle,
+} from "@lib/util/product-text"
 import type { HttpTypes } from "@medusajs/types"
 
 // 每次請求時才產生，不在 next build 時預先產生（建置機常連不到後端）。
@@ -71,7 +77,7 @@ async function fetchAll<T, K extends string>(
 function buildItem(
   product: HttpTypes.StoreProduct,
   variant: HttpTypes.StoreProductVariant,
-  ctx: { origin: string; brand: string; productType: string }
+  ctx: { origin: string; brand: string }
 ): string | null {
   const cp = variant.calculated_price
   const original = cp?.original_amount ?? cp?.calculated_amount
@@ -133,7 +139,7 @@ function buildItem(
     tag("color", getVariantColor(product, variant)),
     tag("pattern", productAttribute(product, "pattern")),
     tag("material", productAttribute(product, "material")),
-    tag("product_type", ctx.productType),
+    tag("product_type", merchantProductType(productKindText(product, optionValues))),
     "</item>",
   ].join("")
 }
@@ -174,12 +180,7 @@ export async function GET(request: Request) {
       const isShao = paths.some((p) =>
         p.some((c) => /^shao/i.test(c.name.trim()) || /^shao/i.test(c.handle))
       )
-      const deepest = paths.sort((a, b) => b.length - a.length)[0]
-      const ctx = {
-        origin,
-        brand: isShao ? "Shao" : "Neverland",
-        productType: deepest ? deepest.map((c) => c.name).join(" > ") : "",
-      }
+      const ctx = { origin, brand: isShao ? "Shao" : "Neverland" }
       for (const variant of product.variants ?? []) {
         const item = buildItem(product, variant, ctx)
         if (item) items.push(item)
