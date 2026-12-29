@@ -45,6 +45,9 @@ module.exports = defineConfig({
   admin: {
     disable: process.env.DISABLE_MEDUSA_ADMIN === "true",
     backendUrl: process.env.MEDUSA_BACKEND_URL,
+    // 商品「媒體」欄每張圖的大小上限（Medusa 預設 1 MB，手機照片常超過）。
+    // 為什麼不設成無上限，見 docs/product-images.md「上傳大小」。
+    maxUploadFileSize: 30 * 1024 * 1024,
     // 分檔載入失敗（斷線、部署後舊分頁）時自動重新載入一次，見 lib/admin-chunk-recovery.ts。
     // 後台預設繁體中文，見 lib/admin-default-language.ts。
     vite: () => ({

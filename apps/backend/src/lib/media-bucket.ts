@@ -1,10 +1,7 @@
- // 直接讀寫商品圖的儲存空間：縮圖要放在原圖旁邊、用固定檔名；
- // 相機原檔要放在不公開的儲存桶；這兩件事 Medusa 的檔案模組都做不到。
- // 環境變數和 medusa-config.ts 的檔案模組同一組。
+// 直接讀寫商品圖的儲存空間：縮圖要放在原圖旁邊、用固定檔名，Medusa 的檔案模組做不到。
+// 環境變數和 medusa-config.ts 的檔案模組同一組。
 import {
-  CreateBucketCommand,
   GetObjectCommand,
-  HeadBucketCommand,
   ListObjectsV2Command,
   PutObjectCommand,
   S3Client,
@@ -13,12 +10,6 @@ import { MedusaError } from "@medusajs/framework/utils"
 
 // 和 medusa-config.ts 檔案模組相同，縮圖檔名固定不會變內容
 const CACHE_CONTROL = "public, max-age=31536000, immutable"
-
-/**
- * 相機原檔的儲存桶，不公開：商品圖的桶開放外人讀取和列出檔案，
- * 原檔可能帶拍攝位置。
- */
-export const ORIGINALS_BUCKET = "neverland-originals"
 
 type Storage = { client: S3Client; fileUrl: string; bucket: string }
 
@@ -110,62 +101,4 @@ export function createMediaBucket(
   }
 
   return { fileUrl, listKeys, getObject, putObject }
-}
-
-/** 相機原檔的存放處 */
-export type OriginalsArchive = {
-  put: (key: string, body: Buffer, contentType: string) => Promise<void>
-}
-
-/**
- * 相機原檔的存放處；第一次寫入前確認儲存桶存在，沒有就建立，
- * 新建的桶預設不公開。
- */
-export function createOriginalsArchive(
-  env: NodeJS.ProcessEnv = process.env
-): OriginalsArchive | null {
-  const storage = connect(env)
-  if (!storage) return null
-  const { client } = storage
-
-  let ready: Promise<void> | undefined
-
-  const ensureBucket = async (): Promise<void> => {
-    try {
-      await client.send(new HeadBucketCommand({ Bucket: ORIGINALS_BUCKET }))
-    } catch (error) {
-      const status = (
-        error as { $metadata?: { httpStatusCode?: number } }
-      ).$metadata?.httpStatusCode
-      if (status !== 404) throw error
-      await client.send(
-        new CreateBucketCommand({ Bucket: ORIGINALS_BUCKET })
-      )
-    }
-  }
-
-  const put = async (
-    key: string,
-    body: Buffer,
-    contentType: string
-  ): Promise<void> => {
-    // 失敗就下次再確認
-    ready ??= ensureBucket().catch((error: unknown) => {
-      ready = undefined
-      throw error
-    })
-    await ready
-
-    await client.send(
-      new PutObjectCommand({
-        Bucket: ORIGINALS_BUCKET,
-        Key: key,
-        Body: body,
-        ContentType: contentType,
-        ACL: "private",
-      })
-    )
-  }
-
-  return { put }
 }
