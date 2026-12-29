@@ -115,6 +115,11 @@ export function productShoppingTitle(product: ProductText, brand: string, option
   return truncate(title.replace(/\s+/g, " ").trim(), MAX_SHOPPING_TITLE)
 }
 
+/** 用來判斷是襯衫還是褲子的文字：單件規格看選項（例如「黑褲」），其他看商品名稱和副標題 */
+export function productKindText(product: ProductText, options: string[]): string {
+  return isSinglePiece(product, options) ? options.join(" ") : productSearchTitle(product)
+}
+
 /** 給搜尋引擎的說明；沒有內容時用商品名稱 */
 export function productSearchText(product: ProductText, maxLength = MAX_DESCRIPTION): string {
   return truncate(contentLines(product).join(" ") || product.title.trim(), maxLength)

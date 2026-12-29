@@ -47,3 +47,13 @@ Google 商品清單（`/feeds/google-merchant.xml`）、搜尋結果的頁面說
 - 商品有「顏色」選項時，每個規格送自己的顏色。有「款式」「樣式」這類選項時，說明裡的顏色對不到規格，所以不送，要送就改用「顏色」選項。
 - 不要直接在 Google Merchant Center 改商品，改過的欄位之後不會再跟著網站更新。
 - 改規則之後執行 `node apps/storefront/scripts/test-product-text.mjs`。
+
+## 給 Google 的商品類型
+
+Google 商品清單的 `product_type` 用商品名稱和副標題判斷，例如「上衣 > 襯衫」「褲子 > 長褲」。看報表或投廣告時，可以只挑其中一類。
+
+- 對照表在 `apps/storefront/src/lib/util/merchant-product-type.ts`，由上往下比，先符合的先用。新增類型就加一列，再執行 `node apps/storefront/scripts/test-merchant-product-type.mjs`。
+- 名稱或副標題要寫清楚是什麼，例如「條紋襯衫」。看不出來時不送。
+- 同一件商品有套裝也有單件時（例如 Motion Track），單件規格看選項名稱，「黑褲」算長褲。
+- 和後台分類（NL-Top 等）、網站選單無關，改分類不會影響這裡。
+- 不送 `google_product_category`：Google 會自己判斷，台灣的購物廣告也只能用 `product_type` 分組（[規定](https://support.google.com/merchants/answer/6324436)）。
