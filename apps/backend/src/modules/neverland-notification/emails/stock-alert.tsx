@@ -10,6 +10,7 @@
 import { Section, Text } from "@react-email/components"
 import * as React from "react"
 
+import { formatVariant } from "./shared/format"
 import {
   Divider,
   EmailButton,
@@ -17,8 +18,6 @@ import {
   Paragraph,
   ProductRow,
 } from "./shared/layout"
-import { formatVariant } from "./shared/format"
-import { formatAmount } from "../../../lib/format-amount"
 
 export interface StockAlertEmailProps {
   level: "low" | "out"

@@ -12,7 +12,7 @@ import * as React from "react"
 
 import { formatAmount } from "../../../lib/format-amount"
 import { PREORDER_SHIP_TEXT } from "../../../lib/preorder"
-import { EmailAddress, formatAddress, formatName } from "./shared/format"
+import { type EmailAddress, formatAddress, formatName } from "./shared/format"
 import {
   Divider,
   EmailLayout,
@@ -111,7 +111,7 @@ export function orderPlacedEmail({
         {isCashOnDelivery && (
           <InfoLine>
             付款方式：<strong>取貨付款</strong>
-            {"，請於超商取貨時向店員支付"}
+            {"，請於超商取貨時向店員支付 "}
             {formatAmount(order.total, order.currency_code)}
           </InfoLine>
         )}
