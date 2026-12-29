@@ -7,7 +7,7 @@
 
 import { Body, Container, Head, Heading, Html, Link, Preview, Section, Text } from "@react-email/components"
 import * as React from "react"
-import { formatAmount } from "../lib/format-amount"
+import { formatAmount } from "../../../lib/format-amount"
 
 interface NewOrderAlertItem {
   product_title?: string | null

@@ -3,7 +3,7 @@
  */
 
 import type { NewOrderAlertProps } from "../../emails/new-order-alert"
-import { formatAmount } from "../format-amount"
+import { formatAmount } from "../../../../lib/format-amount"
 import {
   buildDiscordOrderAlert,
   buildDiscordTestMessage,

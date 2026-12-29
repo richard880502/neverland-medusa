@@ -34,6 +34,22 @@ SMTP 是 550）。這代表 Resend 先前已經收下這封信，所以記成 `s
 卡在 `pending` 超過 10 分鐘（寄到一半伺服器停了）也會補寄。訂單相關的信超過 30 分鐘
 還沒寄出，後台鈴鐺提醒一次。
 
+## 版面
+
+範本在 `src/modules/neverland-notification/emails/`，一封信一個檔案，只寫自己的內容。外框、標題、
+按鈕、商品列、頁尾都從 `emails/shared/` 拿，改一個地方全部的信一起變：
+
+| 檔案 | 內容 |
+|---|---|
+| `shared/layout.tsx` | 版面元件：`EmailLayout`、`EmailButton`、`TrackOrderButton`、`ProductRow` 等 |
+| `shared/styles.ts` | 顏色、字級、間距 |
+| `shared/format.ts` | 姓名、地址、款式的寫法 |
+
+- 跟訂單有關、寄給客人的信，最後都放 `TrackOrderButton`（查詢訂單狀態），不要用文字連結。
+- 地址順序是郵遞區號、縣市、鄉鎮市區、路名。
+- 排版用表格（`Row`／`Column`），很多信箱軟體不支援 flex。
+- 新訂單的店家通知在另一個模組（`neverland-admin-alert`），沒有用這套版面。
+
 ## 新增一種信的時候
 
 一定要帶 `idempotency_key`，同一封信永遠算出同一個值，否則不會補寄。跟訂單有關的信再帶

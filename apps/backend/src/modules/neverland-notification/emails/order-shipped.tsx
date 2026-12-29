@@ -11,24 +11,24 @@
  * 漏東西。
  */
 
-import {
-  Body,
-  Container,
-  Head,
-  Heading,
-  Hr,
-  Html,
-  Link,
-  Preview,
-  Section,
-  Text,
-} from "@react-email/components"
 import * as React from "react"
+
+import {
+  Divider,
+  EmailLayout,
+  Greeting,
+  InfoBox,
+  InfoLine,
+  ORDER_FOOTER,
+  ProductRow,
+  TrackOrderButton,
+} from "./shared/layout"
 
 interface OrderShippedEmailItem {
   product_title?: string | null
   variant_title?: string | null
   quantity: number | string
+  thumbnail?: string | null
 }
 
 export interface OrderShippedEmailProps {
@@ -50,115 +50,38 @@ export function orderShippedEmail({
   const numbers = (trackingNumbers ?? []).filter(Boolean)
 
   return (
-    <Html>
-      <Head />
-      <Preview>{`訂單 #${orderCode} 已出貨`}</Preview>
-      <Body style={main}>
-        <Container style={container}>
-          <Heading style={h1}>Neverland</Heading>
+    <EmailLayout preview={`訂單 #${orderCode} 已出貨`} footer={ORDER_FOOTER}>
+      <Greeting name={customerName}>
+        {"您的訂單已經出貨囉，商品正在配送途中。"}
+      </Greeting>
 
-          <Text style={paragraph}>
-            {customerName ? `${customerName}，您好！` : "您好！"}
-            <br />
-            您的訂單已經出貨囉，商品正在配送途中。
-          </Text>
+      <InfoBox>
+        <InfoLine>
+          訂單編號：<strong>#{orderCode}</strong>
+        </InfoLine>
+        {numbers.length > 0 && (
+          <InfoLine>追蹤號碼：{numbers.join("、")}</InfoLine>
+        )}
+      </InfoBox>
 
-          <Section style={orderInfoBox}>
-            <Text style={orderInfoText}>
-              訂單編號：<strong>#{orderCode}</strong>
-            </Text>
-            {numbers.length > 0 && (
-              <Text style={orderInfoText}>
-                追蹤號碼：{numbers.join("、")}
-              </Text>
-            )}
-          </Section>
+      {itemList.length > 0 && (
+        <>
+          <Divider />
+          {itemList.map((item, index) => (
+            <ProductRow
+              key={index}
+              title={item.product_title}
+              variant={item.variant_title}
+              thumbnail={item.thumbnail}
+              notes={[`數量：${item.quantity}`]}
+            />
+          ))}
+        </>
+      )}
 
-          {itemList.length > 0 && (
-            <>
-              <Hr style={hr} />
-              {itemList.map((item, index) => (
-                <Text key={index} style={itemLine}>
-                  {item.product_title ?? "商品"}
-                  {item.variant_title && item.variant_title !== "Default variant"
-                    ? `（${item.variant_title}）`
-                    : ""}{" "}
-                  × {item.quantity}
-                </Text>
-              ))}
-            </>
-          )}
-
-          {trackOrderUrl && (
-            <>
-              <Hr style={hr} />
-              <Text style={paragraph}>
-                想確認目前的配送狀態？
-                <br />
-                <Link href={trackOrderUrl} style={link}>
-                  點此查詢訂單狀態
-                </Link>
-              </Text>
-            </>
-          )}
-        </Container>
-      </Body>
-    </Html>
+      <TrackOrderButton url={trackOrderUrl} />
+    </EmailLayout>
   )
 }
 
-const main = {
-  backgroundColor: "#f6f6f6",
-  fontFamily:
-    '-apple-system,BlinkMacSystemFont,"PingFang TC","Microsoft JhengHei",sans-serif',
-}
-
-const container = {
-  backgroundColor: "#ffffff",
-  margin: "0 auto",
-  padding: "32px 24px",
-  maxWidth: "560px",
-}
-
-const h1 = {
-  fontSize: "20px",
-  fontWeight: 700,
-  color: "#2c2c2c",
-  margin: "0 0 24px",
-}
-
-const paragraph = {
-  fontSize: "14px",
-  lineHeight: "1.6",
-  color: "#333333",
-}
-
-const orderInfoBox = {
-  backgroundColor: "#f9f9f7",
-  border: "1px solid #eaeaea",
-  borderRadius: "6px",
-  padding: "12px 16px",
-  margin: "16px 0",
-}
-
-const orderInfoText = {
-  fontSize: "13px",
-  color: "#555555",
-  margin: "2px 0",
-}
-
-const itemLine = {
-  fontSize: "13px",
-  color: "#333333",
-  margin: "4px 0",
-}
-
-const hr = {
-  borderColor: "#eaeaea",
-  margin: "20px 0",
-}
-
-const link = {
-  color: "#2c2c2c",
-  textDecoration: "underline",
-}
+export default orderShippedEmail

@@ -25,6 +25,7 @@ import {
 } from "@medusajs/framework/workflows-sdk"
 import { useQueryGraphStep } from "@medusajs/medusa/core-flows"
 
+import { buildTrackOrderLink } from "../lib/customer-links"
 import { ECPAY_PROVIDER_ID } from "../modules/ecpay-payment/lib/provider-id"
 import { sendNotificationStep } from "./steps/send-notification"
 
@@ -102,6 +103,15 @@ export const sendAwaitPaymentEmailWorkflow = createWorkflow(
 
     const emailKey = transform({ id }, (data) => `await-payment:${data.id}`)
 
+    const trackOrderUrl = transform({ orders }, ({ orders: [order] }) =>
+      order.email
+        ? buildTrackOrderLink(
+            String(order.metadata?.order_code ?? order.display_id),
+            order.email
+          )
+        : ""
+    )
+
     const notification = when(
       { orders, paymentInfo },
       (data) => !!data.orders[0].email && !!data.paymentInfo
@@ -117,6 +127,7 @@ export const sendAwaitPaymentEmailWorkflow = createWorkflow(
           data: {
             order: orders[0],
             paymentInfo,
+            trackOrderUrl,
           },
         },
       ])
