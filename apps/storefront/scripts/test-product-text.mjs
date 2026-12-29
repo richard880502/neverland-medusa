@@ -1,6 +1,11 @@
 // Run: node apps/storefront/scripts/test-product-text.mjs
 import assert from "node:assert/strict"
-import { productAttribute, productSearchText, productSearchTitle } from "../src/lib/util/product-text.ts"
+import {
+  productAttribute,
+  productSearchText,
+  productSearchTitle,
+  productShoppingTitle,
+} from "../src/lib/util/product-text.ts"
 
 const t = (name, actual, expected) => {
   assert.equal(actual, expected, name)
@@ -27,6 +32,47 @@ t(
   productSearchTitle({ title: "Cloud Angel Tee 雲朵天使上衣", subtitle: "雲朵天使上衣" }),
   "Cloud Angel Tee 雲朵天使上衣"
 )
+
+const shopping = (title, subtitle, options = [], brand = "Neverland") =>
+  productShoppingTitle({ title, subtitle }, brand, options)
+t(
+  "購物標題：品牌、名稱、副標題、規格",
+  shopping("《NEVERLAND 》Pleated Pants", "打摺鉚釘寬版長褲", ["M"]),
+  "Neverland Pleated Pants 打摺鉚釘寬版長褲 - M"
+)
+t("購物標題：兩個選項", shopping("《NEVERLAND 》Apple Tee", "蘋果短袖上衣", ["黑色", "M"]), "Neverland Apple Tee 蘋果短袖上衣 - 黑色 / M")
+t("購物標題：單一規格不加選項", shopping("《NEVERLAND 》SEED CAP", "水洗鉚釘棒球帽"), "Neverland SEED CAP 水洗鉚釘棒球帽")
+t("購物標題：Shao 用自己的品牌", shopping("《Shao》西裝寬褲", null, ["M"], "Shao"), "Shao 西裝寬褲 - M")
+t("購物標題：沒有品牌標記就不加品牌", shopping("NEVERLANDxBLACK96 Hoodies 聯名款", null, ["L"]), "NEVERLANDxBLACK96 Hoodies 聯名款 - L")
+t(
+  "購物標題：給客人的備註不送",
+  shopping("《NEVERLAND 》Motion Track", null, ["S", "紅套裝（上下身不同尺寸請留下備註）"]),
+  "Neverland Motion Track - S / 紅套裝"
+)
+const track = (options) =>
+  productShoppingTitle(
+    {
+      title: "《NEVERLAND 》Motion Track",
+      subtitle: "連帽外套長褲運動套裝",
+      options: [{ values: [{ value: "S" }] }, { values: [{ value: "黑套裝" }, { value: "黑褲" }] }],
+    },
+    "Neverland",
+    options
+  )
+t("購物標題：套裝規格接套裝副標題", track(["S", "黑套裝"]), "Neverland Motion Track 連帽外套長褲運動套裝 - S / 黑套裝")
+t("購物標題：單件規格不叫套裝", track(["黑褲", "S"]), "Neverland Motion Track - 黑褲 / S")
+t(
+  "購物標題：只賣整套的商品每個尺寸都叫套裝",
+  productShoppingTitle(
+    { title: "Suit", subtitle: "西裝套裝", options: [{ values: [{ value: "M" }, { value: "L" }] }] },
+    "Neverland",
+    ["M"]
+  ),
+  "Suit 西裝套裝 - M"
+)
+t("購物標題：其他括號保留", shopping("Tee", null, ["黑（短版）"]), "Tee - 黑（短版）")
+t("購物標題：多餘空白收成一個", shopping("《NEVERLAND 》 NL Shirt  -  短版襯衫", null, ["S"]), "Neverland NL Shirt - 短版襯衫 - S")
+t("購物標題：最多 150 字", Array.from(shopping("長".repeat(200), null)).length, 150)
 
 t("用編輯器的內容，不用 Description", text("<p>星形刺繡</p>", { description: "舊說明" }), "星形刺繡")
 t("編輯器只有圖片時用 Description", text('<p><img src="a.jpg"></p>', { description: "純文字說明" }), "純文字說明")
