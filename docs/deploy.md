@@ -71,6 +71,7 @@ Coolify 部署時的建置容器會讀主機的 `/root/.docker/config.json`，�
 | Include Source Commit in Build | 開 | 開 | 開 |
 | Watch Paths | 後端清單 | 後端清單 | 前台清單 |
 | Custom Docker Options | 不設 | 不設 | `--add-host medusa.neverland-shop.com:host-gateway`（見下方「前台在主機內部連後端」） |
+| Healthcheck | 開（見下方「後端的健康檢查」） | **不開** | 不開 |
 
 後端清單（API、worker）：
 
@@ -97,6 +98,24 @@ package-lock.json
 打開 Include Source Commit in Build 後，Coolify 會把 commit sha 當成 build arg `SOURCE_COMMIT` 傳進去，`Dockerfile.*-release` 用它決定要拉哪個標籤。
 
 切換前（app 還在追 `main` 時），workflow 照樣建映像、移動 `deploy` 分支，但不會影響 Coolify。Coolify 會照舊自己建置，workflow 會在結果頁註明「not tracked」。
+
+### 後端的健康檢查
+
+後端啟動約要 50 秒。沒開健康檢查時，Coolify 一啟動新容器就關掉舊的，這 50 秒 API 全部回 502
+（2026-12-29 實測），結帳和登入會失敗。開啟後，Coolify 等新容器的 `/health` 回 200 才關舊的；新版起不來
+就留著舊版，部署顯示失敗。
+
+| 欄位（app → Healthcheck） | 值 |
+|---|---|
+| Type / Method / Scheme / Host | HTTP / GET / http / localhost |
+| Port | 空白（用 Ports Exposes） |
+| Path | `/health` |
+| Interval / Timeout / Retries | 15 / 5 / 5 |
+| Start Period | 120 |
+
+- 檢查是在容器裡用 `curl` 執行，所以 `Dockerfile` 的執行階段要裝 `curl`。
+- **worker 不開。** 開了會讓新舊兩個背景程式多重疊將近一分鐘，可能重複寄信、重複建物流單。
+- 新版要做很久的資料庫更新、啟動超過 2 分鐘時，先把 Start Period 調大。
 
 ### 前台在主機內部連後端
 
@@ -254,6 +273,9 @@ git fetch --tags && git tag --list 'prod-*' --sort=-refname -n1
 ```
 
 ## 回滾
+
+**退回 `prod-20261229-1120-medusa-2.24.1` 或更早的版本前，先到 Coolify 關掉 `medusa-api-taichung` 的
+Healthcheck。** 那些映像沒有 `curl`，健康檢查一定不會過，部署會失敗。
 
 1. **選版本。** 用上面的指令找到要退回的 tag。
 2. **把 `deploy` 分支移到那個 tag**（把 `<tag>` 換成實際名稱，`^{commit}` 要保留）：

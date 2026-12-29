@@ -28,6 +28,12 @@ RUN --mount=type=cache,target=/root/.npm \
 
 FROM mirror.gcr.io/library/node:22-bookworm-slim AS runtime
 
+# Coolify runs its health check with curl inside this container and keeps the old version
+# running until the new one answers. See "後端的健康檢查" in docs/deploy.md.
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends curl \
+  && rm -rf /var/lib/apt/lists/*
+
 ENV NODE_ENV=production
 WORKDIR /app
 COPY --from=builder /app/apps/backend/.medusa/server ./
