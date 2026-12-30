@@ -62,6 +62,8 @@
 
 三條路最後都進 `src/workflows/ecpay-logistics/record-status-notification.ts`。
 
+**通知比物流單早到**：綠界收到建單請求後，回覆我們的同時就會送出第一則通知（代碼 300），有時比我們把物流單存進資料庫還早幾百毫秒。所以綠界主動通知找不到物流單時，會等一下再找，最多三次、共 2.5 秒（`src/modules/ecpay-logistics/lib/early-notification.ts`，要調時間改那裡）。通知端點是先回 `1|OK` 再處理，等待不會讓綠界重送。等完還是找不到才記一筆警告，通知內容照樣留在紀錄表。
+
 ### 代碼怎麼解讀
 
 代碼對照只有一份：`src/modules/ecpay-logistics/lib/status-table.ts`，內容照綠界官方的

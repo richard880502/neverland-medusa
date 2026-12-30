@@ -8,6 +8,7 @@ import {
 } from "@medusajs/framework/workflows-sdk"
 
 import { ECPAY_LOGISTICS } from "../../modules/ecpay-logistics"
+import { lookupWithRetry } from "../../modules/ecpay-logistics/lib/early-notification"
 import {
   isDuplicateStatusNotification,
   shouldAdvanceCurrentStatus,
@@ -74,20 +75,31 @@ const recordStatusNotificationStep = createStep(
       update_status_date: input.updateStatusDate ?? null,
     }
 
-    let order = input.merchantTradeNo
-      ? await service.findOrderByTradeNo(input.merchantTradeNo)
-      : null
+    const findOrder = async () => {
+      const byTradeNo = input.merchantTradeNo
+        ? await service.findOrderByTradeNo(input.merchantTradeNo)
+        : null
 
-    if (!order && input.allPayLogisticsId) {
-      order = await service.findOrderByAllPayLogisticsId(input.allPayLogisticsId)
+      if (byTradeNo || !input.allPayLogisticsId) {
+        return byTradeNo
+      }
+
+      return service.findOrderByAllPayLogisticsId(input.allPayLogisticsId)
     }
+
+    // 綠界的第一則通知可能比我們存好物流單還早到，被動收到的通知多找幾次
+    // （lib/early-notification.ts）。主動查詢是從已存在的物流單出發，不用等。
+    const order =
+      (input.source ?? "notify") === "notify"
+        ? await lookupWithRetry(findOrder)
+        : await findOrder()
 
     const merchantTradeNo =
       (order?.merchant_trade_no as string | undefined) ?? input.merchantTradeNo
 
     if (!order) {
-      // 找不到對應物流單也要留紀錄：可能是資料庫還沒寫入就先收到通知，
-      // 也可能是別的環境的單被送到這裡。丟掉資料會讓事後完全無從追查。
+      // 等過之後還是找不到也要留紀錄：可能是建單回覆特別慢，也可能是別的
+      // 環境的單被送到這裡。丟掉資料會讓事後完全無從追查。
       await service.appendStatusLog({
         merchantTradeNo,
         allPayLogisticsId: input.allPayLogisticsId,
