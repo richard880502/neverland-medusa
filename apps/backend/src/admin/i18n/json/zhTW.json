@@ -1,8 +1,4 @@
 {
-  "errors": {
-    "passwordLoginBlocked": "登入被擋下。如果這組密碼曾在資料外洩事件中曝光，請重設密碼，或改用其他登入方式。",
-    "passwordChangeBlocked": "這個請求被擋下。請改用一組您沒用過、不與其他網站重複的密碼。"
-  },
   "orders": {
     "fulfillment": {
       "error": {
@@ -34,6 +30,39 @@
           "countOnly_one": "{{count}} 個權限"
         }
       }
+    }
+  },
+  "events": {
+    "retry": {
+      "title_one": "要重試 {{count}} 個事件嗎？",
+      "titleSome_one": "要重試 {{count}} 個事件中的 {{retryable}} 個嗎？",
+      "titleNone_one": "這個事件無法重試",
+      "staysLabel_one": "{{count}} 個事件將保持失敗",
+      "staysMissing_one": "失敗的訂閱者已不再註冊。請重新註冊後再重試。",
+      "confirm_one": "重試 {{count}} 個事件",
+      "success_one": "已將 {{count}} 個事件重新加入佇列",
+      "skipped_one": "{{count}} 個事件仍然失敗",
+      "dropped_one": "這個訂閱者也曾失敗，但已不再註冊。其他訂閱者成功後，它將永遠不會處理這些事件。",
+      "unverified_one": "沒有 ID 的訂閱者在其中 {{count}} 個事件上失敗，且此伺服器未註冊它。如果您的工作程序也未註冊它，這個事件將永遠無法被處理；若再無其他訂閱者，這個事件將被刪除。"
+    },
+    "discard": {
+      "title_one": "要捨棄 {{count}} 個事件嗎？",
+      "description_one": "這個事件將被刪除，其失敗的訂閱者將永遠不會處理它。此操作無法復原。",
+      "success_one": "已捨棄 {{count}} 個事件"
+    },
+    "delivered": {
+      "keptFor_one": "送達後保留 {{count}} 分鐘。",
+      "subscribers_one": "{{count}} 個訂閱者"
+    },
+    "detail": {
+      "cantRetry": {
+        "missing_one": "{{ids}} 已失敗，且已不再註冊。請重新註冊後再重試。"
+      }
+    }
+  },
+  "workflowExecutions": {
+    "notice": {
+      "revertFailedTitle_one": "{{count}} 個步驟無法回復，因此資料可能不一致"
     }
   }
 }
