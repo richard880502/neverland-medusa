@@ -2,7 +2,7 @@ import { ECPAY_LOGISTICS } from "../../src/modules/ecpay-logistics"
 import type EcpayLogisticsModuleService from "../../src/modules/ecpay-logistics/service"
 import { calculateCheckMacValue } from "../../src/modules/ecpay-payment/lib/checkmacvalue"
 import { TEST_ENV } from "../helpers/env"
-import { httpSuite, waitUntilIdle } from "../helpers/store"
+import { httpSuite, waitFor, waitUntilIdle } from "../helpers/store"
 
 const TRADE_NO = "LTEST0001"
 
@@ -89,6 +89,42 @@ httpSuite(({ api, getContainer }) => {
   it("別家商店的通知不會改貨態", async () => {
     const params = signed(payload({ MerchantID: "9999999" }))
     expect(await statusAfter(params)).toBe("300")
+  })
+
+  it("通知比物流單早到，等物流單存好後一樣會更新貨態", async () => {
+    const early = "LTEST0002"
+    const params = signed(
+      payload({ MerchantTradeNo: early, AllPayLogisticsID: "7654321" })
+    )
+
+    // 不等回應處理完：通知送出後才把物流單寫進資料庫
+    const posted = api.post(
+      "/ecpay/logistics/notify",
+      new URLSearchParams(params).toString(),
+      { headers: { "content-type": "application/x-www-form-urlencoded" } }
+    )
+    await new Promise((resolve) => setTimeout(resolve, 150))
+    expect(await service().findOrderByTradeNo(early)).toBeNull()
+
+    await service().recordCreatedOrder({
+      merchantTradeNo: early,
+      logisticsType: "CVS",
+      logisticsSubType: "UNIMARTC2C",
+      receiverStoreId: "131386",
+      goodsAmount: 560,
+      allPayLogisticsId: "7654321",
+      rtnCode: "300",
+      rtnMsg: "訂單處理中",
+      updateStatusDate: "2026/12/15 10:00:00",
+    })
+
+    expect((await posted).data).toBe("1|OK")
+
+    const order = await waitFor(
+      () => service().findOrderByTradeNo(early),
+      (row) => row?.current_rtn_code === "2067"
+    )
+    expect(order?.current_rtn_code).toBe("2067")
   })
 
   it("晚到的舊通知不會把貨態倒退", async () => {
