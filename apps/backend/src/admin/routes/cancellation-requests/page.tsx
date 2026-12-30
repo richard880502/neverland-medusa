@@ -75,9 +75,14 @@ const CancellationRequestsPage = () => {
 
   return (
     <Container className="p-0">
-      <div className="flex items-center justify-between px-6 py-4">
-        <Heading level="h1">取消請求</Heading>
-        <Text size="small" className="text-ui-fg-subtle">
+      <div className="flex items-center justify-between gap-x-4 px-6 py-4">
+        <div>
+          <Heading level="h1">取消請求</Heading>
+          <Text size="small" className="text-ui-fg-subtle">
+            顧客提出取消、還沒處理的訂單。
+          </Text>
+        </div>
+        <Text size="small" className="text-ui-fg-subtle whitespace-nowrap">
           {isLoading ? "載入中…" : `共 ${orders.length} 筆待處理`}
         </Text>
       </div>
@@ -92,8 +97,8 @@ const CancellationRequestsPage = () => {
       )}
 
       {!isLoading && orders.length === 0 && (
-        <div className="px-6 pb-6">
-          <Text className="text-ui-fg-subtle">目前沒有待處理的取消請求。</Text>
+        <div className="border-t px-6 py-8 text-center">
+          <Text size="small" className="text-ui-fg-subtle">目前沒有待處理的取消請求。</Text>
         </div>
       )}
 
