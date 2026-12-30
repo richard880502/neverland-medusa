@@ -56,7 +56,7 @@ export async function authenticateMcpRequest(
   }
 
   // fire-and-forget，不擋回應。連線本身的 last_used_at 也要一起更新——
-  // 後台「AI Assistants / MCP」那頁顯示的是 McpConnection.last_used_at，
+  // 後台「AI 助手」那頁顯示的是 McpConnection.last_used_at，
   // 不是 access token 的，只更新 token 那邊會讓那頁永遠顯示「尚未使用」。
   const usedAt = new Date()
   void service.updateMcpAccessTokens({

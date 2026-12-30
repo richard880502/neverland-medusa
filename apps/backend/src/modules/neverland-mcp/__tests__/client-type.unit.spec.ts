@@ -29,4 +29,9 @@ describe("inferMcpClientType", () => {
   it("空字串歸類為 generic_mcp", () => {
     expect(inferMcpClientType("")).toBe("generic_mcp")
   })
+
+  it("辨識 Claude", () => {
+    expect(inferMcpClientType("Claude")).toBe("claude")
+    expect(inferMcpClientType("claude.ai connector")).toBe("claude")
+  })
 })
