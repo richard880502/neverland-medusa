@@ -252,6 +252,7 @@ npm install
 - 升級前先讀官方 release notes 的 Behavior change，逐條對照我們的程式。
 - 後台繁中補充翻譯要重新比對，做法寫在 `apps/backend/src/admin/i18n/index.ts` 開頭。
 - 後台預設繁體中文靠的是 Medusa 存語言的位置（`lng`）。升級後用無痕視窗開一次 `/app`，登入頁應該是中文；不是的話看 `apps/backend/src/lib/admin-default-language.ts`。
+- **選項值的順序**：2.24.2 起尺寸、顏色依 `rank` 排序，沒有 `rank` 的舊資料順序會亂。升級到 2.25.7 時已用 `scripts/one-off/rank-option-values.js` 把當時的順序寫進去（用法在檔案開頭）；之後新建的商品 Medusa 會自己給 `rank`，要調整順序在後台商品頁拖曳。從更舊的備份還原資料後，要再確認一次。
 - 先推到 `staging` 驗證，再開 PR。
 
 ## 正式站版本（tag）
