@@ -63,7 +63,7 @@ function formatAmount(total: number, currencyCode: string): string {
 }
 
 const CancellationRequestsPage = () => {
-  const { data, isLoading } = useQuery<CancellationRequestsResponse>({
+  const { data, isLoading, isError } = useQuery<CancellationRequestsResponse>({
     queryKey: ["cancellation-requests"],
     queryFn: () =>
       sdk.client.fetch<CancellationRequestsResponse>(
@@ -72,6 +72,13 @@ const CancellationRequestsPage = () => {
   })
 
   const orders = data?.orders ?? []
+  // 讀取失敗時不能顯示「共 0 筆」或「目前沒有」——那會讓管理員以為真的沒有
+  // 待處理的請求。只有連舊資料都沒有時才把筆數換成「讀取失敗」。
+  const countLabel = isLoading
+    ? "載入中…"
+    : isError && !data
+      ? "讀取失敗"
+      : `共 ${orders.length} 筆待處理`
 
   return (
     <Container className="p-0">
@@ -83,9 +90,17 @@ const CancellationRequestsPage = () => {
           </Text>
         </div>
         <Text size="small" className="text-ui-fg-subtle whitespace-nowrap">
-          {isLoading ? "載入中…" : `共 ${orders.length} 筆待處理`}
+          {countLabel}
         </Text>
       </div>
+
+      {isError && (
+        <div className="px-6 pb-4">
+          <Alert variant="error">
+            讀不到取消請求的資料，請重新整理頁面。
+          </Alert>
+        </div>
+      )}
 
       {data?.scan_limit_reached && (
         <div className="px-6 pb-4">
@@ -96,7 +111,7 @@ const CancellationRequestsPage = () => {
         </div>
       )}
 
-      {!isLoading && orders.length === 0 && (
+      {!isLoading && !isError && orders.length === 0 && (
         <div className="border-t px-6 py-8 text-center">
           <Text size="small" className="text-ui-fg-subtle">目前沒有待處理的取消請求。</Text>
         </div>
