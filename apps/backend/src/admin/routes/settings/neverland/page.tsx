@@ -296,7 +296,14 @@ const NeverlandSettingsPage = () => {
   }
 
   return (
-    <Container className="p-0">
+    <Container className="divide-y p-0">
+      <div className="px-6 py-4">
+        <Heading>Neverland 設定</Heading>
+        <Text size="small" className="text-ui-fg-subtle">
+          商店的金流、物流、通知與系統整合設定。
+        </Text>
+      </div>
+
       <ProgressAccordion
         type="multiple"
         value={openGroups}

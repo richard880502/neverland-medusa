@@ -37,10 +37,24 @@ The connect flow:
 4. Client exchanges the authorization code at `/oauth/token` for an access
    token + refresh token.
 
-The admin can see and revoke connections under **Settings → AI Assistants**
-(`src/admin/routes/settings/mcp`), which also shows step-by-step instructions
-for connecting ChatGPT and Codex (there is no stable one-click deep link for
-either client today, so this is manual copy-paste of the `/mcp` URL).
+The admin can see and revoke their own connections under
+**Settings → AI 助手** (`src/admin/routes/settings/mcp`). The page lists each
+connection (client, permissions, status, last used) and shows install steps
+for the clients that can currently connect: Claude and ChatGPT. There is no
+one-click "Add to ..." button because we are not a listed connector in either
+directory, and scopes cannot be changed after connecting (revoke and connect
+again). The per-client steps and their source documents live in
+`client-guides.ts`.
+
+### Clients that cannot connect yet
+
+`/oauth/register` only accepts `https` redirect URIs. Claude Code, Codex,
+Cursor (desktop) and VS Code sign in through a loopback callback
+(`http://localhost` or `http://127.0.0.1`), so their registration is rejected.
+Supporting them means allowing loopback redirect URIs (RFC 8252) in
+`register-mcp-client.ts` and matching them with any port in
+`create-mcp-authorization-request.ts`. That loosens an authorization check, so
+decide it deliberately before adding their steps to the admin page.
 
 ## Scopes
 

@@ -4,6 +4,7 @@ describe("getMcpClientTypeLabel", () => {
   it("已知的 client_type 顯示中文標籤", () => {
     expect(getMcpClientTypeLabel("chatgpt")).toBe("ChatGPT")
     expect(getMcpClientTypeLabel("codex")).toBe("Codex")
+    expect(getMcpClientTypeLabel("claude")).toBe("Claude")
     expect(getMcpClientTypeLabel("generic_mcp")).toBe("其他 MCP 用戶端")
   })
 
@@ -12,6 +13,6 @@ describe("getMcpClientTypeLabel", () => {
   })
 
   it("找不到對照的字串直接回傳原始值，不會壞掉", () => {
-    expect(getMcpClientTypeLabel("claude")).toBe("claude")
+    expect(getMcpClientTypeLabel("unknown_type")).toBe("unknown_type")
   })
 })

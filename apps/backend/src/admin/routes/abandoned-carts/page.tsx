@@ -96,9 +96,16 @@ const AbandonedCartsPage = () => {
   return (
     <div className="flex flex-col gap-y-3">
       <Container className="p-0">
-        <div className="flex items-center justify-between px-6 py-4">
-          <Heading level="h1">未結帳購物車</Heading>
-          <div className="flex gap-x-2">
+        <div className="flex items-center justify-between gap-x-4 px-6 py-4">
+          <div>
+            <Heading level="h1">未結帳購物車</Heading>
+            {data && (
+              <Text size="small" className="text-ui-fg-subtle">
+                {`超過 ${data.idle_minutes} 分鐘沒有動作、還沒結帳的購物車。金額是商品金額，不含運費和折扣。只供查看，不會寄信給客人。`}
+              </Text>
+            )}
+          </div>
+          <div className="flex shrink-0 gap-x-2">
             {data &&
               data.periods.map((n) => (
                 <Button
@@ -112,14 +119,6 @@ const AbandonedCartsPage = () => {
               ))}
           </div>
         </div>
-
-        {data && (
-          <div className="px-6 pb-4">
-            <Text size="small" className="text-ui-fg-subtle">
-              {`超過 ${data.idle_minutes} 分鐘沒有動作、還沒結帳的購物車。金額是商品金額，不含運費和折扣。只供查看，不會寄信給客人。`}
-            </Text>
-          </div>
-        )}
 
         {isLoading && (
           <div className="px-6 pb-6">
@@ -207,8 +206,10 @@ const AbandonedCartsPage = () => {
           </div>
 
           {data.products.length === 0 ? (
-            <div className="px-6 pb-6">
-              <Text>這段期間沒有未結帳的購物車。</Text>
+            <div className="border-t px-6 py-8 text-center">
+              <Text size="small" className="text-ui-fg-subtle">
+                這段期間沒有未結帳的購物車。
+              </Text>
             </div>
           ) : (
             <Table>

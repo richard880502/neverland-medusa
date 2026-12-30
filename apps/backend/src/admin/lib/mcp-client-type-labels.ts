@@ -7,6 +7,7 @@
 export const MCP_CLIENT_TYPE_LABELS: Record<string, string> = {
   chatgpt: "ChatGPT",
   codex: "Codex",
+  claude: "Claude",
   generic_mcp: "其他 MCP 用戶端",
 }
 
