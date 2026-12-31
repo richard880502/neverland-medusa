@@ -2,6 +2,7 @@
 
 import { Table, Text, clx } from "@modules/common/components/ui"
 import { updateLineItem } from "@lib/data/cart"
+import { MAX_SHOPPER_QUANTITY } from "@lib/util/inventory"
 import { HttpTypes } from "@medusajs/types"
 import ErrorMessage from "@modules/checkout/components/error-message"
 import DeleteButton from "@modules/common/components/delete-button"
@@ -10,6 +11,7 @@ import { isVariantPreorder, PREORDER_LABEL, PREORDER_SHIP_TEXT } from "@lib/util
 import LineItemPrice from "@modules/common/components/line-item-price"
 import LineItemUnitPrice from "@modules/common/components/line-item-unit-price"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
+import QuantityStepper from "@modules/common/components/quantity-stepper"
 import Spinner from "@modules/common/icons/spinner"
 import Thumbnail from "@modules/products/components/thumbnail"
 import { useState } from "react"
@@ -39,10 +41,6 @@ const Item = ({ item, type = "full", currencyCode }: ItemProps) => {
         setUpdating(false)
       })
   }
-
-  // TODO: Update this to grab the actual max inventory
-  const maxQtyFromInventory = 10
-  const maxQuantity = item.variant?.manage_inventory ? 10 : maxQtyFromInventory
 
   const isPreview = type === "preview"
 
@@ -160,32 +158,13 @@ const Item = ({ item, type = "full", currencyCode }: ItemProps) => {
       {!isPreview && (
         <Table.Cell className="order-4 w-[92px] !p-0 align-middle small:order-none small:table-cell small:w-[120px]">
           <div className="flex items-center gap-2">
-            <div
-              className="flex h-[30px] w-[92px] items-center border border-[#e6e6e6]"
+            <QuantityStepper
+              value={item.quantity}
+              max={MAX_SHOPPER_QUANTITY}
+              onChange={changeQuantity}
+              disabled={updating}
               data-testid="product-select-button"
-            >
-              <button
-                type="button"
-                aria-label="減少數量"
-                disabled={item.quantity <= 1 || updating}
-                onClick={() => changeQuantity(item.quantity - 1)}
-                className="h-full w-[30px] text-[16px] leading-none text-[#606060] hover:text-[#333] disabled:text-[#aaaaaa]"
-              >
-                −
-              </button>
-              <span className="flex-1 text-center text-[13px] text-[#202020]">
-                {item.quantity}
-              </span>
-              <button
-                type="button"
-                aria-label="增加數量"
-                disabled={item.quantity >= maxQuantity || updating}
-                onClick={() => changeQuantity(item.quantity + 1)}
-                className="h-full w-[30px] text-[16px] leading-none text-[#606060] hover:text-[#333] disabled:text-[#aaaaaa]"
-              >
-                ＋
-              </button>
-            </div>
+            />
             {updating && <Spinner />}
           </div>
           <ErrorMessage error={error} data-testid="product-error-message" />

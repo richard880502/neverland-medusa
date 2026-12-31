@@ -5,11 +5,12 @@ import { useIntersection } from "@lib/hooks/use-in-view"
 import { notifyCartUpdated } from "@lib/util/cart-events"
 import { trackAddToCart } from "@lib/tracking/events"
 import { variantToTrackItem } from "@lib/tracking/items"
-import { isVariantInStock } from "@lib/util/inventory"
+import { isVariantInStock, maxPurchasableQuantity } from "@lib/util/inventory"
 import { isVariantPreorder, PREORDER_LABEL, PREORDER_SHIP_TEXT } from "@lib/util/preorder"
 import { HttpTypes } from "@medusajs/types"
 import { Button } from "@modules/common/components/ui"
 import Divider from "@modules/common/components/divider"
+import QuantityStepper from "@modules/common/components/quantity-stepper"
 import OptionSelect from "@modules/products/components/product-actions/option-select"
 import { isEqual } from "lodash"
 import { useParams, usePathname } from "next/navigation"
@@ -45,6 +46,7 @@ export default function ProductActions({
   const [isUrlVariantApplied, setIsUrlVariantApplied] = useState(false)
   const [isAdding, setIsAdding] = useState(false)
   const [addError, setAddError] = useState<string | null>(null)
+  const [quantity, setQuantity] = useState(1)
   const countryCode = useParams().countryCode as string
 
   const selectedVariant = useMemo(() => {
@@ -58,9 +60,10 @@ export default function ProductActions({
     })
   }, [product.variants, options])
 
-  // 更新單一選項
+  // 更新單一選項；換規格就從 1 件重新選，避免帶著超過新規格庫存的數量
   const setOptionValue = (optionId: string, value: string) => {
     setAddError(null)
+    setQuantity(1)
     setOptions((prev) => ({
       ...prev,
       [optionId]: value,
@@ -70,6 +73,7 @@ export default function ProductActions({
   // 清除所有選項
   const clearOptions = () => {
     setAddError(null)
+    setQuantity(1)
     setOptions({})
   }
 
@@ -142,6 +146,16 @@ export default function ProductActions({
     [selectedVariant]
   )
 
+  const maxQuantity = useMemo(
+    () => maxPurchasableQuantity(selectedVariant),
+    [selectedVariant]
+  )
+
+  const changeQuantity = (next: number) => {
+    setAddError(null)
+    setQuantity(Math.min(Math.max(next, 1), Math.max(maxQuantity, 1)))
+  }
+
   const actionsRef = useRef<HTMLDivElement>(null)
 
   const inView = useIntersection(actionsRef, "0px")
@@ -156,15 +170,19 @@ export default function ProductActions({
     try {
       await addToCart({
         variantId: selectedVariant.id,
-        quantity: 1,
+        quantity,
         countryCode,
       })
-      trackAddToCart(variantToTrackItem(product, selectedVariant, 1))
+      trackAddToCart(variantToTrackItem(product, selectedVariant, quantity))
       notifyCartUpdated()
 
       return true
     } catch {
-      setAddError("加入購物車失敗，請稍後再試一次。")
+      setAddError(
+        quantity > 1
+          ? "加入購物車失敗，可能是庫存不足，請減少數量後再試一次。"
+          : "加入購物車失敗，請稍後再試一次。"
+      )
 
       return false
     } finally {
@@ -210,7 +228,7 @@ export default function ProductActions({
             value={isValidVariant ? selectedVariant?.id ?? "" : ""}
           />
 
-          <input type="hidden" name="quantity" value="1" />
+          <input type="hidden" name="quantity" value={quantity} />
 
           {(product.variants?.length ?? 0) > 1 && (
             <div className="flex flex-col gap-y-4 mt-2">
@@ -258,6 +276,28 @@ export default function ProductActions({
                   ? `${PREORDER_LABEL}｜${PREORDER_SHIP_TEXT}`
                   : "有庫存"}
               </p>
+            </div>
+          )}
+
+          {isValidVariant && selectedVariant && inStock && (
+            <div className="mt-4 flex items-center gap-x-3">
+              <span className="text-[13px] text-[#333]">數量</span>
+              <QuantityStepper
+                value={quantity}
+                max={maxQuantity}
+                onChange={changeQuantity}
+                disabled={!!disabled || isAdding}
+                size="md"
+                data-testid="product-quantity"
+              />
+              {quantity >= maxQuantity && (
+                <span
+                  className="text-[12px] text-[#777]"
+                  data-testid="product-quantity-limit"
+                >
+                  已達可購買數量上限
+                </span>
+              )}
             </div>
           )}
 
